@@ -36,7 +36,13 @@ describe('login', () => {
   });
 
   it('counts down from Retry-After and blocks sign-in while locked', async () => {
-    resetMockDb(seededOwner({ session: false, lockedUntil: Date.now() + 30_000 }));
+    resetMockDb(
+      seededOwner({
+        session: false,
+        loginAttempts: 5,
+        loginWindowStart: Date.now() - 15 * 60_000 + 30_000,
+      }),
+    );
     renderApp('/login');
     await signIn();
     expect(await screen.findByText(/try again in 30 s/i)).toBeInTheDocument();

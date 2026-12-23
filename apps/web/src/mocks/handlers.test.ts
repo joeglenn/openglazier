@@ -1,3 +1,4 @@
+import { CompanySettingsSchema } from '@openglazier/contracts';
 import { describe, expect, it } from 'vitest';
 import { apiFetch } from '../api/client.js';
 import { isPngOrJpeg } from './handlers.js';
@@ -51,7 +52,52 @@ describe('mock api refuses what the real api refuses', () => {
     expect(err).toMatchObject({ status: 400, errors: [{ path: 'owner.password' }] });
   });
 
-  it('login asks for TOTP, then locks out with Retry-After', async () => {
+  it('expired setup token → 403 INVALID_SETUP_TOKEN', async () => {
+    resetMockDb({ setupTokenExpiresAt: Date.now() - 1 });
+    expect(await rejected(apiFetch('/setup', { method: 'POST', body: setupBody }))).toMatchObject({
+      status: 403,
+      code: 'INVALID_SETUP_TOKEN',
+    });
+  });
+
+  it('second setup with a bad body → 400 before 409', async () => {
+    await apiFetch('/setup', { method: 'POST', body: setupBody });
+    const body = { ...setupBody, owner: { ...setupBody.owner, password: 'short' } };
+    expect(await rejected(apiFetch('/setup', { method: 'POST', body }))).toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('CSRF is checked before the body', async () => {
+    resetMockDb(seededOwner());
+    document.cookie = 'og_csrf=; path=/; max-age=0';
+    const body = { currentPassword: 'x', newPassword: 'y' };
+    expect(await rejected(apiFetch('/auth/password', { method: 'POST', body }))).toMatchObject({
+      status: 403,
+      code: 'CSRF_FAILED',
+    });
+  });
+
+  it('password change rotates the CSRF token', async () => {
+    resetMockDb(seededOwner());
+    const body = { currentPassword: 'correct horse battery', newPassword: 'another long password' };
+    await apiFetch('/auth/password', { method: 'POST', body });
+    expect(document.cookie).not.toContain('seeded-csrf');
+    await apiFetch('/auth/logout', { method: 'POST' });
+  });
+
+  it('PUT company clears omitted fields', async () => {
+    resetMockDb(seededOwner());
+    const body = { units: 'metric', currency: 'CAD', timezone: 'America/Edmonton' };
+    const saved = await apiFetch('/settings/company', {
+      method: 'PUT',
+      body,
+      schema: CompanySettingsSchema,
+    });
+    expect(saved).not.toHaveProperty('name');
+  });
+
+  it('every attempt counts: the 6th in 15 min is 429 with Retry-After to the window end', async () => {
     resetMockDb(seededOwner({ totpEnabled: true, session: false }));
     const login = { email: 'owner@example.com', password: 'correct horse battery' };
     expect(await rejected(apiFetch('/auth/login', { method: 'POST', body: login }))).toMatchObject({
@@ -63,10 +109,14 @@ describe('mock api refuses what the real api refuses', () => {
     const bad = { ...login, password: 'wrong password!' };
     for (let i = 0; i < 4; i++)
       await rejected(apiFetch('/auth/login', { method: 'POST', body: bad }));
-    expect(await rejected(apiFetch('/auth/login', { method: 'POST', body: bad }))).toMatchObject({
+    // TOTP_REQUIRED (a good password) is the 5th attempt, so it still counts.
+    expect(await rejected(apiFetch('/auth/login', { method: 'POST', body: login }))).toMatchObject({
+      code: 'TOTP_REQUIRED',
+    });
+    expect(await rejected(apiFetch('/auth/login', { method: 'POST', body: login }))).toMatchObject({
       status: 429,
       code: 'TOO_MANY_ATTEMPTS',
-      retryAfter: 60,
+      retryAfter: 900,
     });
   });
 

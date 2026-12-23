@@ -14,14 +14,19 @@ export interface MockDb {
   csrf: string | null;
   company: CompanySettings;
   instance: InstanceSettings;
-  failedLogins: number;
-  lockedUntil: number;
+  /** Login attempts in the window that began at loginWindowStart (epoch ms). */
+  loginAttempts: number;
+  loginWindowStart: number;
+  setupTokenExpiresAt: number;
   /** Simulates a plain-HTTP request from a public IP. */
   httpsRequired: boolean;
 }
 
 export const MOCK_DB_KEY = 'og-mock-db';
 export const MOCK_SETUP_TOKEN = 'mock-setup-token';
+const SETUP_TOKEN_TTL_MS = 24 * 3600_000;
+export const LOGIN_LIMIT = 5;
+export const LOGIN_WINDOW_MS = 15 * 60_000;
 export const MOCK_TOTP_CODE = '123456';
 export const MOCK_TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
 /** RFC 5737 documentation addresses. */
@@ -37,8 +42,9 @@ function freshDb(): MockDb {
     csrf: null,
     company: { units: 'imperial', currency: 'CAD', timezone: 'America/Edmonton' },
     instance: {},
-    failedLogins: 0,
-    lockedUntil: 0,
+    loginAttempts: 0,
+    loginWindowStart: 0,
+    setupTokenExpiresAt: Date.now() + SETUP_TOKEN_TTL_MS,
     httpsRequired: false,
   };
 }

@@ -19,15 +19,18 @@ import {
   MOCK_SETUP_TOKEN,
   MOCK_TOTP_CODE,
   MOCK_TOTP_SECRET,
+  LOGIN_LIMIT,
+  LOGIN_WINDOW_MS,
   loadDb,
   saveDb,
   type MockDb,
 } from './db.js';
 
 /**
- * Stateful MSW mock of docs/contracts/auth-setup.md v1.2. It refuses what the real api refuses.
- * Mock-only rules: the valid TOTP code is MOCK_TOTP_CODE; domains starting `wrong.` resolve
- * elsewhere and `nxdomain.` resolve to nothing; 5 bad logins lock for 60 s.
+ * Stateful MSW mock of docs/contracts/auth-setup.md v1.3. It refuses what the real api refuses.
+ * Mock-only rules: the valid TOTP code is always MOCK_TOTP_CODE (no time steps, so no replay
+ * check); domains starting `wrong.` resolve elsewhere and `nxdomain.` resolve to nothing; one
+ * browser is one client IP, so the lockout keeps a single counter; the logo is a data: URL.
  */
 
 const TITLES: Readonly<Record<number, string>> = {
@@ -39,8 +42,6 @@ const TITLES: Readonly<Record<number, string>> = {
   413: 'Content Too Large',
   429: 'Too Many Requests',
 };
-const LOCKOUT_SECONDS = 60;
-const MAX_FAILED_LOGINS = 5;
 
 interface FieldError {
   path: string;
@@ -165,21 +166,21 @@ export const handlers: HttpHandler[] = [
     withDb(async (db, request) => {
       const refused = preSession(request, db);
       if (refused) return refused;
-      if (db.configured) return problem(409, 'ALREADY_CONFIGURED', 'Setup is already done.');
       const body = await parse(request, SetupRequestSchema);
       if (!body.ok) return body.res;
+      if (db.configured) return problem(409, 'ALREADY_CONFIGURED', 'Setup is already done.');
       const { setupToken, owner, company, units, currency, timezone, domain } = body.data;
-      if (setupToken !== MOCK_SETUP_TOKEN) {
+      if (setupToken !== MOCK_SETUP_TOKEN || Date.now() >= db.setupTokenExpiresAt) {
         return problem(403, 'INVALID_SETUP_TOKEN', 'The setup token is wrong.');
       }
       Object.assign(db, {
         configured: true,
-        owner,
+        owner: { ...owner, email: owner.email.toLowerCase() },
         company: { ...company, units, currency, timezone },
         instance: instanceFor(domain),
       });
       startSession(db);
-      return HttpResponse.json({ email: owner.email }, { status: 201 });
+      return HttpResponse.json({ email: owner.email.toLowerCase() }, { status: 201 });
     }),
   ),
 
@@ -188,33 +189,32 @@ export const handlers: HttpHandler[] = [
     withDb(async (db, request) => {
       const refused = preSession(request, db);
       if (refused) return refused;
-      const waitSeconds = Math.ceil((db.lockedUntil - Date.now()) / 1000);
-      if (waitSeconds > 0) {
-        return problem(429, 'TOO_MANY_ATTEMPTS', 'Too many attempts.', [], {
-          'retry-after': String(waitSeconds),
-        });
-      }
       const body = await parse(request, LoginRequestSchema);
       if (!body.ok) return body.res;
+      // Every attempt counts; the window runs from its first attempt.
+      const now = Date.now();
+      if (now - db.loginWindowStart >= LOGIN_WINDOW_MS) {
+        db.loginWindowStart = now;
+        db.loginAttempts = 0;
+      }
+      db.loginAttempts += 1;
+      if (db.loginAttempts > LOGIN_LIMIT) {
+        const wait = Math.max(1, Math.ceil((db.loginWindowStart + LOGIN_WINDOW_MS - now) / 1000));
+        return problem(429, 'TOO_MANY_ATTEMPTS', 'Too many attempts.', [], {
+          'retry-after': String(wait),
+        });
+      }
       const { email, password, totp } = body.data;
-      const passwordOk = db.owner?.email === email && db.owner.password === password;
+      const passwordOk = db.owner?.email === email.toLowerCase() && db.owner.password === password;
       if (passwordOk && db.totpEnabled && totp === undefined) {
         return problem(401, 'TOTP_REQUIRED', 'Enter the code from your authenticator app.');
       }
       if (!passwordOk || (db.totpEnabled && totp !== MOCK_TOTP_CODE)) {
-        db.failedLogins += 1;
-        if (db.failedLogins >= MAX_FAILED_LOGINS) {
-          db.failedLogins = 0;
-          db.lockedUntil = Date.now() + LOCKOUT_SECONDS * 1000;
-          return problem(429, 'TOO_MANY_ATTEMPTS', 'Too many attempts.', [], {
-            'retry-after': String(LOCKOUT_SECONDS),
-          });
-        }
         return problem(401, 'INVALID_CREDENTIALS', 'Email, password or code is wrong.');
       }
-      db.failedLogins = 0;
+      db.loginAttempts = 0;
       startSession(db);
-      return HttpResponse.json({ email });
+      return HttpResponse.json({ email: email.toLowerCase() });
     }),
   ),
 
@@ -246,6 +246,7 @@ export const handlers: HttpHandler[] = [
         ]);
       }
       db.owner.password = body.data.newPassword;
+      startSession(db);
       return noContent();
     }),
   ),
