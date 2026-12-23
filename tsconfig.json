@@ -1,0 +1,8 @@
+{
+  "extends": "@openglazier/tsconfig/base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}

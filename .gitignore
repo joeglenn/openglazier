@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.eslintcache
+.env
+!.env.example

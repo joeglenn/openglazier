@@ -1,0 +1,7 @@
+{
+  "extends": "@openglazier/tsconfig/node-app.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src"]
+}
