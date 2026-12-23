@@ -64,8 +64,8 @@ What the module checks and models, and where its SYNTHETIC defaults come from. *
 
 **Hardware conventions (SYNTHETIC defaults):**
 
-- **Base shoe (dry or wet glaze).** manufacturer base-shoe locks tempered glass in an aluminium base shoe with tapered plates (dry glaze) or cement (wet glaze) ([manufacturer GRS base-shoe report](manufacturer-data)); tapers exist for 12, 15 and 19 mm monolithic and 13.52–25.52 mm laminated glass ([manufacturer base-shoe brochure](manufacturer-data)); "A top rail is required for a code-compliant guard installation" (ICC-ES [ESR-3269 §4.2.4](manufacturer-data)) → `TOP_RAIL_REQUIRED` warning on a base shoe with no cap and tempered glass. Setting bases are pre-cut 10" segments placed between anchors ([base-shoe XA guide](manufacturer-data)). Max glass panel widths under a top rail run to 96" in published tables ([handrail bracket table](https://archives.corvallisoregon.gov/public/0/edoc/1881162/DFS19-00092%20REVIEWED%20HANDRAIL.pdf)); SYNTHETIC 60" for handling.
-- **Standoffs (side mount).** manufacturer standoffs take 1/2" and 3/4" monolithic tempered glass, 2" diameter ([manufacturer standoff](manufacturer-data)). SYNTHETIC: 4 per panel (2 columns, 2 rows), 7/8" holes 4" in from each side edge, rows 2" and 5" above the glass bottom, glass 6" below the deck.
+- **Base shoe (dry or wet glaze).** A tapered-plate system locks tempered glass in an aluminium base shoe with tapered plates (dry glaze) or cement (wet glaze); tapers exist for 12, 15 and 19 mm monolithic and 13.52–25.52 mm laminated glass; "A top rail is required for a code-compliant guard installation" (manufacturer evaluation report) → `TOP_RAIL_REQUIRED` warning on a base shoe with no cap and tempered glass. Setting bases are pre-cut 10" segments placed between anchors. Max glass panel widths under a top rail run to 96" in published tables ([handrail bracket table](https://archives.corvallisoregon.gov/public/0/edoc/1881162/DFS19-00092%20REVIEWED%20HANDRAIL.pdf)); SYNTHETIC 60" for handling.
+- **Standoffs (side mount).** Common standoffs take 1/2" and 3/4" monolithic tempered glass, 2" diameter. SYNTHETIC: 4 per panel (2 columns, 2 rows), 7/8" holes 4" in from each side edge, rows 2" and 5" above the glass bottom, glass 6" below the deck.
 - **Spigots (pool fence).** "normally specified with two spigots per panel at roughly 800 to 1,000 mm centres" ([spigot balustrade guide](https://princerailing.com/blog/spigot-balustrade-guide)). SYNTHETIC: 2 per panel at 1/4 and 3/4 of its width, clamp-on (no glass prep), max panel 1200 mm, joints 20 mm, glass 50 mm above the ground.
 - **Post and clamp.** SYNTHETIC: 1 1/2" square posts, 1/4" glass to post, 2 clamps per panel side, max panel 48", glass 3" above the deck.
 - **Pool gates.** Self-closing glass-to-glass and wall/post-to-glass pool hinges ([Richelieu G2G](https://www.richelieu.com/us/en/category/builders-hardware/tubular-hardware-for-glass-railing-handrail-and-footrail-in-stainless-steel-and-brass/pool-gate-fittings-and-glass-fencing-hardware/self-closing-pool-gate-hinges/spring-loaded-adjustable-180-glass-to-glass-pool-hinge/1198964/sku-PGHGG180170?unit=m), [Richelieu W2G](https://www.richelieu.com/ca/en/architect-designer/category/architectural-hardware/builders-hardware/glass-railing-balustrade-and-handrail-hardware/pool-gate-fittings/self-closing-pool-gate-hinges/spring-loaded-adjustable-90-wall-post-to-glass-pool-hinge/1198963/sku-PGHSQPG03170)); a published hinge-pair table gives self-closing gate maxima of 40, 80 and 120 kg by combination ([hinge data sheet](https://railroads.fra.dot.gov/sites/fra.dot.gov/files/fra_net/3523/Buy%20America%20Waiver%20%20-%20Hinges%20-%2012-12-13%20to%20FRA%20r0.pdf)). SYNTHETIC: 80 kg per hinge pair, 10 mm hinge and latch gaps, max gate glass 1000 mm, latch 100 mm below the glass top, clamp-on (no glass prep).
@@ -1132,7 +1132,7 @@ SYNTHETIC params (`TODO(real-data)`; sources in the research section):
 | `railing.code.handrailMaxTicks`         | 308800 | 965 mm                                     |
 | `railing.code.poolFenceHeightTicks`     | 576000 | 1.8 m (Alberta private pool)               |
 | `railing.code.poolLatchHeightTicks`     | 480000 | 1.5 m latch                                |
-| `railing.minGlassTicks`                 | 3840   | 12 mm (base-shoe, standoffs)               |
+| `railing.minGlassTicks`                 | 3840   | 12 mm (tapered-plate base shoe, standoffs) |
 | `railing.capDropTicks`                  | 8128   | 1": cap top to glass top                   |
 | `railing.wallGapTicks`                  | 2032   | 1/4" glass to wall                         |
 | `railing.cornerGapTicks`                | 4064   | 1/2" each side of a run-to-run junction    |
@@ -1402,18 +1402,18 @@ export function codeChecks(
 ): readonly Diagnostic[];
 ```
 
-| Code                          | Severity | When                                                                                                           | Message cites                              |
-| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `GUARD_TOO_LOW`               | warning  | per run: `height` < the level value for `location`, or on a rake < the stair value (`other`: level)            | NBC 2020 9.8.8.3 (NBC(AE) 2023)            |
-| `OPENING_OVER_SPHERE`         | warning  | any designed gap ≥ `sphere`: joint, wall, 2 × corner, gate hinge/latch, glass bottom above the walking surface | NBC 9.8.8.5(1); pool fence: Alberta 100 mm |
-| `TOP_RAIL_REQUIRED`           | warning  | `base-shoe`, `cap: 'none'`, `tempered`                                                                         | manufacturer ESR-3269 §4.2.4 (manufacturer report)  |
-| `HANDRAIL_HEIGHT`             | warning  | `round-handrail` on a raked run and `height` outside `handrailMin…Max`                                         | NBC 9.8.7.4                                |
-| `POOL_FENCE_TOO_LOW`          | warning  | `pool-fence` and `height` < `poolFenceHeight`                                                                  | Alberta private pool guidance (1.8 m)      |
-| `POOL_GATE_NOT_SELF_CLOSING`  | warning  | `pool-fence` and a gate with `selfClosing: false`                                                              | same                                       |
-| `POOL_LATCH_TOO_LOW`          | warning  | `pool-fence` and `glassBottom + gh − latchDrop` < `poolLatchHeight`                                            | same (1.5 m)                               |
-| `GATE_TOO_WIDE`               | warning  | gate glass > `gate.maxWidth`                                                                                   | hardware convention (SYNTHETIC)            |
-| `GLASS_THICKNESS_UNSUPPORTED` | warning  | `thicknessTicks` < `minGlass`                                                                                  | base-shoe / standoff glass range           |
-| `LOADS_NOT_CHECKED`           | info     | always, once                                                                                                   | NBC Table 9.8.8.2                          |
+| Code                          | Severity | When                                                                                                           | Message cites                                  |
+| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `GUARD_TOO_LOW`               | warning  | per run: `height` < the level value for `location`, or on a rake < the stair value (`other`: level)            | NBC 2020 9.8.8.3 (NBC(AE) 2023)                |
+| `OPENING_OVER_SPHERE`         | warning  | any designed gap ≥ `sphere`: joint, wall, 2 × corner, gate hinge/latch, glass bottom above the walking surface | NBC 9.8.8.5(1); pool fence: Alberta 100 mm     |
+| `TOP_RAIL_REQUIRED`           | warning  | `base-shoe`, `cap: 'none'`, `tempered`                                                                         | manufacturer evaluation report                 |
+| `HANDRAIL_HEIGHT`             | warning  | `round-handrail` on a raked run and `height` outside `handrailMin…Max`                                         | NBC 9.8.7.4                                    |
+| `POOL_FENCE_TOO_LOW`          | warning  | `pool-fence` and `height` < `poolFenceHeight`                                                                  | Alberta private pool guidance (1.8 m)          |
+| `POOL_GATE_NOT_SELF_CLOSING`  | warning  | `pool-fence` and a gate with `selfClosing: false`                                                              | same                                           |
+| `POOL_LATCH_TOO_LOW`          | warning  | `pool-fence` and `glassBottom + gh − latchDrop` < `poolLatchHeight`                                            | same (1.5 m)                                   |
+| `GATE_TOO_WIDE`               | warning  | gate glass > `gate.maxWidth`                                                                                   | hardware convention (SYNTHETIC)                |
+| `GLASS_THICKNESS_UNSUPPORTED` | warning  | `thicknessTicks` < `minGlass`                                                                                  | Tapered-plate base shoe / standoff glass range |
+| `LOADS_NOT_CHECKED`           | info     | always, once                                                                                                   | NBC Table 9.8.8.2                              |
 
 Every warning message ends "Check with the authority having jurisdiction." and prints lengths with `formatMeasured` in the design's units (e.g. "Guard 42\" is under 1070 mm required for this location (NBC 2020 9.8.8.3(1)). Check with the authority having jurisdiction."). Targets: the run's first panel id or the gate id.
 
@@ -1677,7 +1677,7 @@ Expected: exit 0, `packages/core` and `packages/pricing` coverage ≥ 90%. Then 
 2. Should customers get a reminder the day before (24 h today), and should moving a confirmed visit always ask them to confirm again?
 3. An OpenRouteService API key (free tier) for drive times? Without one, times are straight-line estimates. Do you want sites geocoded from their address automatically (one more call per new site)?
 4. Do you want a map view of the day's visits, or are the "Directions" links enough? A map adds one code-split library.
-5. Which railing systems do you install (manufacturer base-shoe base shoe, standoffs, spigots, post and clamp, or another line)? Their glass tables (max panel width by height and thickness, tempered vs laminated) replace the SYNTHETIC 60"/48"/1200 mm maxima and gaps.
+5. Which railing systems do you install (base shoe, standoffs, spigots, post and clamp, or another line)? Their glass tables (max panel width by height and thickness, tempered vs laminated) replace the SYNTHETIC 60"/48"/1200 mm maxima and gaps.
 6. What guard heights does your permit office expect on decks and stairs (1070 mm everywhere, or 900 mm for single houses)? Which pool-fence rule do you build to (1.8 m and a 1.5 m latch today), which pool gate hinges and latches, and which way must gates swing?
 7. Cap and handrail: which profiles, do you mitre corners on site or use corner fittings, and how do you join a cap from level to a stair rake (adjustable connector today)?
 

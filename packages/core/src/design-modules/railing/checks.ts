@@ -94,7 +94,7 @@ export function codeChecks(
   if (input.system === 'base-shoe' && input.cap === 'none' && input.glass.safety === 'tempered') {
     warn(
       'TOP_RAIL_REQUIRED',
-      'Tempered glass in a base shoe needs a top rail or cap (manufacturer report ICC-ES ESR-3269 §4.2.4).',
+      'Tempered glass in a base shoe needs a top rail or cap (base-shoe manufacturer evaluation report).',
     );
   }
   if (input.cap === 'round-handrail') {
@@ -145,7 +145,7 @@ export function codeChecks(
   if (input.glass.thicknessTicks < minGlass) {
     warn(
       'GLASS_THICKNESS_UNSUPPORTED',
-      `Glass ${fm(input.glass.thicknessTicks)} is thinner than the ${mm(minGlass)} the railing hardware takes (base-shoe and standoff glass range).`,
+      `Glass ${fm(input.glass.thicknessTicks)} is thinner than the ${mm(minGlass)} the railing hardware takes (tapered-plate base shoe and standoff glass range).`,
     );
   }
   out.push({

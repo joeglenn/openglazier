@@ -17,7 +17,7 @@ export const RAILING_DEFAULT_RULES: RuleSet = {
     'railing.code.handrailMaxTicks': 308800, // 965 mm
     'railing.code.poolFenceHeightTicks': 576000, // 1.8 m, Alberta private pool guidance
     'railing.code.poolLatchHeightTicks': 480000, // 1.5 m latch
-    'railing.minGlassTicks': 3840, // 12 mm (base-shoe, standoffs)
+    'railing.minGlassTicks': 3840, // 12 mm (tapered-plate base shoe, standoffs)
     'railing.capDropTicks': 8128, // 1": cap top to glass top
     'railing.wallGapTicks': 2032, // 1/4" glass to wall
     'railing.cornerGapTicks': 4064, // 1/2" each side of a run-to-run junction

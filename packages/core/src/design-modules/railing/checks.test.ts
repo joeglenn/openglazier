@@ -127,7 +127,9 @@ describe('codeChecks', () => {
   it('base shoe without a cap in tempered glass → TOP_RAIL_REQUIRED; laminated → none', () => {
     const bare = railing({ ...DECK_2_CORNERS, cap: 'none' });
     expect(codes(bare)).toEqual(['TOP_RAIL_REQUIRED']);
-    expect(check(bare).find((d) => d.code === 'TOP_RAIL_REQUIRED')?.message).toContain('ESR-3269');
+    expect(check(bare).find((d) => d.code === 'TOP_RAIL_REQUIRED')?.message).toContain(
+      'evaluation report',
+    );
     expect(codes(railing({ ...bare, glass: { ...bare.glass, safety: 'laminated' } }))).toEqual([]);
   });
 

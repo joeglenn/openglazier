@@ -18,15 +18,15 @@ export const ENTRANCE_DEFAULT_RULES: RuleSet = {
     'entrance.fixedHeightDeductTicks': 2032, // 1/4" off the opening height for fixed lites and fins
     'entrance.transomTopDeductTicks': 1016, // 1/8" transom top to the head
     'entrance.doorWidthTicks': 292608, // 36"
-    'entrance.maxDoorWidthTicks': 341376, // 42" (manufacturer PH20C)
-    'entrance.maxDoorHeightTicks': 829056, // 102" (manufacturer PH20C)
-    'entrance.patchRatingGrams': 88000, // per door's patch set (manufacturer PH20C 194 lb)
+    'entrance.maxDoorWidthTicks': 341376, // 42" (manufacturer data)
+    'entrance.maxDoorHeightTicks': 829056, // 102" (manufacturer data)
+    'entrance.patchRatingGrams': 88000, // per door's patch set (manufacturer data, 194 lb)
     'entrance.floorSpringRatingGrams': 300000, // dormakaba BTS 80
     'entrance.freePivotRatingGrams': 100000,
-    'entrance.pivotSetbackTicks': 21336, // 2 5/8" pivot from the glass edge (manufacturer)
+    'entrance.pivotSetbackTicks': 21336, // 2 5/8" pivot from the glass edge (manufacturer data)
     'entrance.patchNotchWidthTicks': 12192, // 1 1/2" along the top or bottom edge
     'entrance.patchNotchDepthTicks': 8128, // 1"
-    'entrance.patchHoleDiameterTicks': 6096, // 3/4" (manufacturer)
+    'entrance.patchHoleDiameterTicks': 6096, // 3/4" (manufacturer data)
     'entrance.patchHoleXTicks': 28448, // 3 1/2" from the corner's side edge
     'entrance.patchHoleYTicks': 16256, // 2" from the corner's top or bottom edge
     'entrance.pullCentreHeightTicks': 341376, // 42" above the glass bottom
