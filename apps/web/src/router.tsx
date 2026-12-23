@@ -215,6 +215,24 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'SavedEntrancePage',
     ),
   });
+  const railingRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/railing',
+    validateSearch: (search: Record<string, unknown>): { template?: string } =>
+      typeof search['template'] === 'string' ? { template: search['template'] } : {},
+    component: lazyRouteComponent(
+      () => import('./features/design/RailingDesignerPage.js'),
+      'RailingDesignerPage',
+    ),
+  });
+  const savedRailingRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/railing/$designId',
+    component: lazyRouteComponent(
+      () => import('./features/design/RailingDesignerPage.js'),
+      'SavedRailingPage',
+    ),
+  });
   const dxfImportRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs/import-dxf',
@@ -351,6 +369,8 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       savedFlatGlassRoute,
       entranceRoute,
       savedEntranceRoute,
+      railingRoute,
+      savedRailingRoute,
       dxfImportRoute,
       ...workRoutes,
       sectionRoute,

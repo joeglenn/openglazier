@@ -56,8 +56,11 @@ export function Viewer3D({
   result,
   units = 'imperial',
   height = 360,
+  leaf = 'door',
 }: {
   result: DesignResult;
+  /** What a hinged panel is called: door, gate. */
+  leaf?: string;
   units?: UnitSystem;
   /** CSS height of the canvas. */
   height?: number | string;
@@ -245,7 +248,7 @@ export function Viewer3D({
               setOpen((o) => !o);
             }}
           >
-            {`${open ? 'Close' : 'Open'} door${doors > 1 ? 's' : ''}`}
+            {`${open ? 'Close' : 'Open'} ${leaf}${doors > 1 ? 's' : ''}`}
           </Button>
         )}
         <Switch

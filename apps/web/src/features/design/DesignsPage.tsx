@@ -11,6 +11,7 @@ const DESIGNERS = [
   { group: 'Shower', moduleId: 'shower', to: '/designs/shower' },
   { group: 'Flat glass', moduleId: 'flat-glass', to: '/designs/flat-glass' },
   { group: 'Entrance & partition', moduleId: 'entrance', to: '/designs/entrance' },
+  { group: 'Railing & pool fence', moduleId: 'railing', to: '/designs/railing' },
 ] as const;
 const TEMPLATE_GROUPS = DESIGNERS.map(({ group, moduleId }) => ({
   group,
@@ -22,7 +23,7 @@ const TEMPLATE_GROUPS = DESIGNERS.map(({ group, moduleId }) => ({
 const MODULE_NAMES = {
   shower: 'Shower',
   entrance: 'Entrance & partition',
-  railing: 'Railing',
+  railing: 'Railing & pool fence',
   'flat-glass': 'Flat glass',
   'test-panel': 'Test panel',
 } as const;

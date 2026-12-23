@@ -32,6 +32,7 @@ import { designQuery } from './api.js';
 import {
   DESKTOP,
   LengthInput,
+  Pick,
   ResultColumn,
   SaveBar,
   Views,
@@ -63,32 +64,6 @@ const parse = (raw: unknown) => {
   const r = EntranceInput.safeParse(raw);
   return r.success ? r.data : undefined;
 };
-
-/** A Select whose value is one of `data`'s; `onPick` gets it typed. */
-function Pick<T extends string>({
-  label,
-  data,
-  value,
-  onPick,
-}: {
-  label: string;
-  data: readonly { value: T; label: string }[];
-  value: T;
-  onPick: (v: T) => void;
-}) {
-  return (
-    <Select
-      label={label}
-      data={data}
-      value={value}
-      allowDeselect={false}
-      onChange={(v) => {
-        const hit = data.find((o) => o.value === v);
-        if (hit) onPick(hit.value);
-      }}
-    />
-  );
-}
 
 function ElementCard({
   d,

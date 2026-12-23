@@ -1,6 +1,7 @@
 import type { Design, DesignCreate } from '@openglazier/contracts';
 import {
   RuleSet,
+  type BomLine,
   type DesignResult,
   type SolveContext,
   type Template,
@@ -14,6 +15,7 @@ import {
   Group,
   Loader,
   SegmentedControl,
+  Select,
   SimpleGrid,
   Stack,
   Table,
@@ -46,7 +48,11 @@ export type Start<I> =
 
 /** After the first save: the design opens at its own url, already in the query cache. */
 export function useOpenSaved(
-  to: '/designs/shower/$designId' | '/designs/flat-glass/$designId' | '/designs/entrance/$designId',
+  to:
+    | '/designs/shower/$designId'
+    | '/designs/flat-glass/$designId'
+    | '/designs/entrance/$designId'
+    | '/designs/railing/$designId',
 ) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -62,7 +68,7 @@ interface Field {
 }
 
 export function useDesignDraft<I>(
-  moduleId: 'shower' | 'flat-glass' | 'entrance',
+  moduleId: 'shower' | 'flat-glass' | 'entrance' | 'railing',
   start: Start<I>,
   opts: {
     readonly units: UnitSystem;
@@ -181,6 +187,8 @@ export function LengthInput<I>({
     ticks: number | undefined;
     placeholder?: string;
     description?: string;
+    /** An error the typed text cannot show alone (a stair steeper than the schema allows). */
+    error?: string;
   };
 }) {
   return (
@@ -190,9 +198,35 @@ export function LengthInput<I>({
       placeholder={f.placeholder}
       inputMode="decimal"
       value={d.texts[f.key] ?? (f.ticks === undefined ? '' : formatMeasured(f.ticks, 64, d.units))}
-      error={d.errors[f.key]}
+      error={d.errors[f.key] ?? f.error}
       onChange={(e) => {
         d.edit(f, e.currentTarget.value);
+      }}
+    />
+  );
+}
+
+/** A Select whose value is one of `data`'s; `onPick` gets it typed. */
+export function Pick<T extends string>({
+  label,
+  data,
+  value,
+  onPick,
+}: {
+  label: string;
+  data: readonly { value: T; label: string }[];
+  value: T;
+  onPick: (v: T) => void;
+}) {
+  return (
+    <Select
+      label={label}
+      data={data}
+      value={value}
+      allowDeselect={false}
+      onChange={(v) => {
+        const hit = data.find((o) => o.value === v);
+        if (hit) onPick(hit.value);
       }}
     />
   );
@@ -287,12 +321,15 @@ export function Views({
   units,
   drawings,
   columns = 2,
+  leaf,
 }: {
   result: DesignResult | null;
   units: UnitSystem;
   drawings: readonly Drawing[];
   /** Drawings side by side on a desktop. */
   columns?: number;
+  /** What a hinged panel is called on the 3D view's open button. */
+  leaf?: string;
 }) {
   const [view, setView] = useState('3d');
   const show = (v: string) => ({ base: view === v ? 'block' : 'none', md: 'block' });
@@ -313,7 +350,14 @@ export function Views({
         <Title order={5} mb={4}>
           3D view
         </Title>
-        {result && <Viewer3D result={result} units={units} height="clamp(320px, 60vh, 720px)" />}
+        {result && (
+          <Viewer3D
+            result={result}
+            units={units}
+            height="clamp(320px, 60vh, 720px)"
+            {...(leaf ? { leaf } : {})}
+          />
+        )}
       </Box>
       <SimpleGrid cols={{ base: 1, md: columns }}>
         {drawings.map((dr) => (
@@ -362,8 +406,13 @@ export function CutList({ result, units }: { result: DesignResult; units: UnitSy
   );
 }
 
+/** "R1: 0° / 45°": the plan mark and each end's mitre off square (tenths of a degree). */
+const cutText = ({ mark, mitreDeciDeg: [a, b] }: NonNullable<BomLine['cut']>) =>
+  `${mark}: ${String(a / 10)}° / ${String(b / 10)}°`;
+
 function Bom({ result, units }: { result: DesignResult; units: UnitSystem }) {
   const lengths = result.hardware.some((l) => l.lengthTicks !== undefined);
+  const cuts = result.hardware.some((l) => l.cut !== undefined);
   return (
     <Table.ScrollContainer minWidth={320}>
       <Table aria-label="Hardware" striped>
@@ -373,19 +422,25 @@ function Bom({ result, units }: { result: DesignResult; units: UnitSystem }) {
             <Table.Th>Qty</Table.Th>
             <Table.Th>Panel</Table.Th>
             {lengths && <Table.Th>Length</Table.Th>}
+            {cuts && <Table.Th>Cut</Table.Th>}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {result.hardware.map((l) => (
-            <Table.Tr key={`${l.sku}|${l.panelId ?? ''}`}>
+          {result.hardware.map((l, i) => (
+            // A design may list the same SKU twice (a wall bracket at each end).
+            <Table.Tr key={`${l.sku}|${l.panelId ?? ''}|${String(i)}`}>
               <Table.Td>{l.sku}</Table.Td>
               <Table.Td>{l.qty}</Table.Td>
               <Table.Td>{l.panelId ?? ''}</Table.Td>
               {lengths && (
                 <Table.Td>
-                  {l.lengthTicks === undefined ? '' : formatMeasured(l.lengthTicks, 16, units)}
+                  {l.lengthTicks === undefined
+                    ? ''
+                    : // A piece cut to length prints rounded down, like glass.
+                      (l.cut ? formatCut : formatMeasured)(l.lengthTicks, 16, units)}
                 </Table.Td>
               )}
+              {cuts && <Table.Td>{l.cut ? cutText(l.cut) : ''}</Table.Td>}
             </Table.Tr>
           ))}
         </Table.Tbody>

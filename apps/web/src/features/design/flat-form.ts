@@ -128,7 +128,7 @@ export function fieldsOf(input: FlatGlassInput): readonly FlatField[] {
 }
 
 /** `v` with the number at `path` replaced; a path that is not there (stale key) changes nothing. */
-function setIn(v: unknown, path: readonly string[], value: number): unknown {
+export function setIn(v: unknown, path: readonly string[], value: number): unknown {
   const [head, ...rest] = path;
   if (head === undefined) return value;
   if (Array.isArray(v))
