@@ -4,6 +4,7 @@ import type {
   HardwareItemInputSchema,
   HardwareStyleInputSchema,
   ImportProfileInputSchema,
+  ItemCategoryInputSchema,
   SupplierInputSchema,
   TaxCodeInputSchema,
 } from '@openglazier/contracts';
@@ -14,6 +15,7 @@ import {
   HardwareItemSchema,
   HardwareStyleSchema,
   ImportProfileSchema,
+  ItemCategorySchema,
   PriceBookSchema,
   PriceBookSummarySchema,
   SupplierSchema,
@@ -24,6 +26,7 @@ import {
   type HardwareItem,
   type HardwareStyle,
   type ImportProfileDto,
+  type ItemCategory,
   type PriceBookDto,
   type PriceBookSummary,
   type Supplier,
@@ -34,6 +37,10 @@ import type { PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { z } from 'zod';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
+import type { ObjectStorage } from '../../shared/storage/object-storage.js';
+
+// Like the company logo: re-signed on every read.
+const IMAGE_URL_TTL_S = 7 * 86_400;
 
 /** One CRUD table with optimistic locking on `version`. */
 export interface Resource<In, Out> {
@@ -113,14 +120,22 @@ export interface CatalogService {
   taxCodes: Resource<In<typeof TaxCodeInputSchema>, TaxCodeDto>;
   /** `profile` is already validated by ImportProfileRules. */
   importProfiles: Resource<In<typeof ImportProfileInputSchema>, ImportProfileDto>;
+  itemCategories: Resource<In<typeof ItemCategoryInputSchema>, ItemCategory>;
+  /** `bytes` are already checked to be PNG or JPEG. */
+  setItemCategoryImage(id: string, bytes: Uint8Array, mime: string): Promise<ItemCategory>;
   priceBooks(supplierId?: string): Promise<PriceBookSummary[]>;
   priceBook(id: string): Promise<PriceBookDto>;
   /** Every supplier's active book, ready for `priceDesign`, oldest supplier first. */
   activeBooks(): Promise<PriceBook[]>;
 }
 
-export function createCatalogService(prisma: PrismaClient): CatalogService {
+export function createCatalogService(prisma: PrismaClient, storage: ObjectStorage): CatalogService {
   const byName = { orderBy: { name: 'asc' } } as const;
+  const categoryDto = (row: { imageKey: string | null }) =>
+    ItemCategorySchema.parse({
+      ...row,
+      imageUrl: row.imageKey && storage.signedUrl(row.imageKey, IMAGE_URL_TTL_S),
+    });
   return {
     suppliers: resource('Supplier', parser(SupplierSchema), {
       list: () => prisma.supplier.findMany(byName),
@@ -213,6 +228,29 @@ export function createCatalogService(prisma: PrismaClient): CatalogService {
         }),
       remove: (id) => prisma.importProfile.deleteMany({ where: { id } }),
     }),
+
+    itemCategories: resource('Item category', categoryDto, {
+      list: () => prisma.itemCategory.findMany(byName),
+      find: (id) => prisma.itemCategory.findUnique({ where: { id } }),
+      create: (data) =>
+        prisma.itemCategory.create({ data: { ...data, fields: json(data.fields) } }),
+      update: (id, version, data) =>
+        prisma.itemCategory.updateMany({
+          where: { id, version },
+          data: { ...data, fields: json(data.fields), ...bump },
+        }),
+      remove: (id) => prisma.itemCategory.deleteMany({ where: { id } }),
+    }),
+
+    async setItemCategoryImage(id, bytes, mime) {
+      if ((await prisma.itemCategory.count({ where: { id } })) === 0) {
+        throw new NotFoundError('Item category', id);
+      }
+      const { key } = await storage.put(bytes, mime);
+      return categoryDto(
+        await prisma.itemCategory.update({ where: { id }, data: { imageKey: key } }),
+      );
+    },
 
     async priceBooks(supplierId) {
       const rows = await prisma.priceBook.findMany({

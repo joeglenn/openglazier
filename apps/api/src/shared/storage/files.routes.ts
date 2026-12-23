@@ -21,6 +21,11 @@ export function filesRoutes(app: FastifyInstance, { storage }: { storage: Object
         ? await storage.head(key)
         : null;
       if (meta === null) throw new NotFoundError('File', key);
+      // Opened directly, an upload is never a page of ours: no script, no same-origin access.
+      // Not on PDFs: Chrome refuses to show a sandboxed PDF, and its viewer runs no page script.
+      if (meta.mime !== 'application/pdf') {
+        reply.header('content-security-policy', "default-src 'none'; sandbox");
+      }
       return reply
         .type(meta.mime)
         .header('x-content-type-options', 'nosniff')

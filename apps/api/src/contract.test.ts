@@ -42,6 +42,13 @@ import {
   TotpConfirmSchema,
   TotpDisableSchema,
   TotpEnrollSchema,
+  ItemCategoryInputSchema,
+  ItemCategorySchema,
+  JobDetailSchema,
+  JobInputSchema,
+  JobItemInputSchema,
+  JobItemSchema,
+  JobSchema,
 } from '@openglazier/contracts';
 import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -619,6 +626,136 @@ describe('auth-setup contract v1.3', () => {
       ProblemSchema,
     );
     expect(fresh.code).toBe('NOT_FOUND');
+  });
+
+  it('sales v1: jobs and job items; catalog v1.1: item categories', async () => {
+    const cats = '/api/catalog/item-categories';
+    const [framed] = await ok({ url: cats, auth }, 200, ItemCategorySchema.array());
+    const cat = await ok(
+      {
+        method: 'POST',
+        url: cats,
+        payload: ItemCategoryInputSchema.parse({
+          name: 'Contract category',
+          fields: [{ key: 'width', label: 'Width', type: 'length' }],
+        }),
+        auth,
+      },
+      201,
+      ItemCategorySchema,
+    );
+    const catRoute = `${cats}/:id`;
+    const catPut = {
+      method: 'PUT' as const,
+      url: `${cats}/${cat.id}`,
+      route: catRoute,
+      payload: { name: 'Contract category 2', fields: cat.fields, version: cat.version },
+      auth,
+    };
+    await ok(catPut, 200, ItemCategorySchema);
+    await problem(catPut, 409, 'CONFLICT');
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    const image = (bytes: Buffer) => ({
+      method: 'PUT' as const,
+      url: `${cats}/${cat.id}/image`,
+      route: `${catRoute}/image`,
+      payload: Buffer.concat([
+        Buffer.from('--b\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\n\r\n'),
+        bytes,
+        Buffer.from('\r\n--b--\r\n'),
+      ]),
+      headers: { 'content-type': 'multipart/form-data; boundary=b' },
+      auth,
+    });
+    expect((await ok(image(png), 200, ItemCategorySchema)).imageUrl).not.toBeNull();
+    await problem(image(Buffer.from('GIF89a')), 400, 'VALIDATION_FAILED');
+
+    const customer = await db.prisma.customer.create({
+      data: { name: 'Contract Customer', type: 'commercial' },
+    });
+    const job = await ok(
+      {
+        method: 'POST',
+        url: '/api/jobs',
+        payload: JobInputSchema.parse({ customerId: customer.id, title: 'Storefront' }),
+        auth,
+      },
+      201,
+      JobSchema,
+    );
+    await problem(
+      {
+        method: 'POST',
+        url: '/api/jobs',
+        payload: { customerId: customer.id, siteId: job.id, title: 'x' },
+        auth,
+      },
+      400,
+      'VALIDATION_FAILED',
+    );
+    await ok(
+      { url: `/api/jobs?customerId=${customer.id}`, route: '/api/jobs', auth },
+      200,
+      JobSchema.array(),
+    );
+    const jobPut = {
+      method: 'PUT' as const,
+      url: `/api/jobs/${job.id}`,
+      route: '/api/jobs/:id',
+      payload: { ...JobInputSchema.parse({ customerId: customer.id, title: 'Store' }), version: 0 },
+      auth,
+    };
+    await ok(jobPut, 200, JobSchema);
+    await problem(jobPut, 409, 'CONFLICT');
+    const item = await ok(
+      {
+        method: 'POST',
+        url: `/api/jobs/${job.id}/items`,
+        route: '/api/jobs/:id/items',
+        payload: JobItemInputSchema.parse({
+          description: 'Door glass',
+          categoryId: framed?.id,
+          fields: { width: 243_840 },
+        }),
+        auth,
+      },
+      201,
+      JobItemSchema,
+    );
+    await problem(
+      {
+        method: 'POST',
+        url: `/api/jobs/${job.id}/items`,
+        route: '/api/jobs/:id/items',
+        payload: { description: 'x', fields: { colour: 'red' } },
+        auth,
+      },
+      400,
+      'VALIDATION_FAILED',
+    );
+    const itemRoute = '/api/job-items/:id';
+    await ok(
+      {
+        method: 'PUT',
+        url: `/api/job-items/${item.id}`,
+        route: itemRoute,
+        payload: { description: 'Door glass', qty: 2, version: item.version },
+        auth,
+      },
+      200,
+      JobItemSchema,
+    );
+    expect(
+      (await ok({ url: `/api/jobs/${job.id}`, route: '/api/jobs/:id', auth }, 200, JobDetailSchema))
+        .items,
+    ).toHaveLength(1);
+    await noContent({ method: 'DELETE', url: `/api/job-items/${item.id}`, route: itemRoute, auth });
+    await problem(
+      { method: 'DELETE', url: `/api/job-items/${item.id}`, route: itemRoute, auth },
+      404,
+      'NOT_FOUND',
+    );
+    await noContent({ method: 'DELETE', url: `${cats}/${cat.id}`, route: catRoute, auth });
   });
 
   it('covers every route the api registers', () => {

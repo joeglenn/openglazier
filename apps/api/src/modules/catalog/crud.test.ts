@@ -100,6 +100,53 @@ describe('catalogue CRUD', () => {
     expect(off.json()).toMatchObject({ active: false, version: 1 });
   });
 
+  it('item categories: 5 SYNTHETIC seeds, CRUD with unique field keys, a PNG image', async () => {
+    const seeded = (await req('GET', '/api/catalog/item-categories')).json<{ name: string }[]>();
+    expect(seeded.map((c) => c.name)).toContain('Framed shower');
+    expect(seeded).toHaveLength(5);
+    const fields = [{ key: 'width', label: 'Width', type: 'length' }];
+    const made = await req('POST', '/api/catalog/item-categories', { name: 'Tabletop', fields });
+    expect([made.statusCode, made.json()]).toEqual([
+      201,
+      expect.objectContaining({ name: 'Tabletop', fields, imageUrl: null, version: 0 }),
+    ]);
+    const dupKeys = await req('POST', '/api/catalog/item-categories', {
+      name: 'Dup',
+      fields: [...fields, ...fields],
+    });
+    expect(dupKeys.statusCode).toBe(400);
+    const { id } = made.json<{ id: string }>();
+    const boundary = 'b';
+    const upload = (bytes: Buffer) =>
+      t.app.inject({
+        method: 'PUT',
+        url: `/api/catalog/item-categories/${id}/image`,
+        cookies: auth.cookies,
+        headers: { ...auth.headers, 'content-type': `multipart/form-data; boundary=${boundary}` },
+        payload: Buffer.concat([
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n`,
+          ),
+          bytes,
+          Buffer.from(`\r\n--${boundary}--\r\n`),
+        ]),
+      });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    const img = await upload(png);
+    expect([img.statusCode, img.json<{ imageUrl: string }>().imageUrl]).toEqual([
+      200,
+      expect.stringMatching(/^\/api\/files\//),
+    ]);
+    // A served file can never run as a page of ours (spec §6 item 8).
+    const file = await t.app.inject({ url: img.json<{ imageUrl: string }>().imageUrl });
+    expect([file.statusCode, file.headers['content-security-policy']]).toEqual([
+      200,
+      "default-src 'none'; sandbox",
+    ]);
+    expect((await upload(Buffer.from('<svg/>'))).statusCode).toBe(400);
+    expect((await req('DELETE', `/api/catalog/item-categories/${id}`)).statusCode).toBe(204);
+  });
+
   it('price books are read-only: there is no PUT', async () => {
     expect((await req('GET', '/api/catalog/price-books')).json()).toEqual([]);
     const res = await req('PUT', '/api/catalog/price-books/x', {});

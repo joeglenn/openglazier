@@ -21,6 +21,7 @@ import { importRoutes } from './modules/catalog/import.routes.js';
 import { createImportService } from './modules/catalog/import.service.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
 import { createCatalogService } from './modules/catalog/service.js';
+import { createJobService, salesRoutes } from './modules/sales/index.js';
 import type { CpuPool } from './shared/cpu/cpu-pool.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
@@ -91,7 +92,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
   });
   void app.register(settingsRoutes, { settings, config });
-  const catalog = createCatalogService(prisma);
+  const catalog = createCatalogService(prisma, storage);
   const designs = createDesignService({
     repo: createDesignRepo(prisma),
     cpu: deps.cpu,
@@ -110,6 +111,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(importRoutes, {
     imports: createImportService(prisma, cpu, storage, clock),
     config,
+  });
+  // ── sales (Phase 5a lane C)
+  void app.register(salesRoutes, {
+    jobs: createJobService(prisma, () => Promise.resolve([])),
   });
   return app;
 }
