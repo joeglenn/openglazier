@@ -35,6 +35,14 @@ const TABS = {
       })),
     ),
   },
+  field: {
+    label: 'Field',
+    panel: lazy(() =>
+      import('../features/schedule/SchedulingSettings.js').then((m) => ({
+        default: m.FieldSettingsPanel,
+      })),
+    ),
+  },
 } as const;
 export type SettingsTab = keyof typeof TABS;
 

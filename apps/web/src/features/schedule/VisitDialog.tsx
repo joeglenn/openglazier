@@ -5,6 +5,7 @@ import {
   type CrewMember,
   type SchedulingSettings,
   type Visit,
+  type VisitTask,
   type WorkOrderKind,
 } from '@openglazier/contracts';
 import {
@@ -12,13 +13,16 @@ import {
   Badge,
   Button,
   CopyButton,
+  Fieldset,
   Group,
+  Image,
   Loader,
   Modal,
   MultiSelect,
   NumberInput,
   Select,
   Stack,
+  Table,
   Text,
   TextInput,
   Textarea,
@@ -27,6 +31,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { applyFieldErrors, errorMessage } from '../../api/client.js';
 import { companyQuery } from '../../api/endpoints.js';
+import { visitFieldQuery } from '../field/api.js';
 import { WriteError } from '../jobs/WriteError.js';
 import {
   blocksApi,
@@ -162,6 +167,8 @@ function VisitForm({
       Number(arrival) !== v.arrivalWindowMinutes);
   const warnings = (saved ?? v)?.conflicts ?? [];
   const crewError = Object.entries(errors).find(([k]) => k.startsWith('crewMemberIds'))?.[1];
+  // A DONE visit can't be edited, moved or cancelled (409 ILLEGAL_TRANSITION).
+  const done = v?.status === 'DONE';
 
   if (saved)
     return (
@@ -218,81 +225,86 @@ function VisitForm({
           onClose();
         }}
       />
-      <Group grow align="start">
-        <TextInput
-          type="date"
-          label="Date"
-          value={date}
-          onChange={(e) => {
-            setDate(e.currentTarget.value);
-          }}
-        />
-        <TextInput
-          type="time"
-          label="Start"
-          step={900}
-          value={time}
-          onChange={(e) => {
-            setTime(e.currentTarget.value);
-          }}
-        />
-      </Group>
-      <Text size="xs" c="dimmed">{`Times are in ${tz}.`}</Text>
-      {moved && (v.status === 'CONFIRMED' || v.status === 'CHANGE_REQUESTED') && (
-        <Text c="orange" size="sm">
-          Needs the customer to confirm again
-        </Text>
-      )}
-      <Group grow align="start">
-        <NumberInput
-          label="Length (minutes)"
-          min={15}
-          max={960}
-          step={15}
-          allowDecimal={false}
-          value={minutes}
-          error={errors['endsAt']}
-          onChange={setMinutes}
-        />
-        <NumberInput
-          label="Arrival window (minutes)"
-          min={0}
-          max={480}
-          step={15}
-          allowDecimal={false}
-          value={arrival}
-          error={errors['arrivalWindowMinutes']}
-          onChange={setArrival}
-        />
-      </Group>
-      <MultiSelect
-        label="Crew"
-        data={crewData(crew, crewIds)}
-        renderOption={swatch(crew)}
-        value={crewIds}
-        error={crewError}
-        onChange={setCrewIds}
-        maxValues={10}
-      />
-      <TextInput
-        label="Highlight"
-        description="A short flag on the calendar card, such as Bring the big ladder"
-        maxLength={80}
-        value={highlight}
-        onChange={(e) => {
-          setHighlight(e.currentTarget.value);
-        }}
-      />
-      <Textarea
-        label="Notes"
-        autosize
-        minRows={2}
-        maxLength={2000}
-        value={notes}
-        onChange={(e) => {
-          setNotes(e.currentTarget.value);
-        }}
-      />
+      {v && <OnSite visitId={v.id} tz={tz} />}
+      <Fieldset variant="unstyled" disabled={done}>
+        <Stack gap="sm">
+          <Group grow align="start">
+            <TextInput
+              type="date"
+              label="Date"
+              value={date}
+              onChange={(e) => {
+                setDate(e.currentTarget.value);
+              }}
+            />
+            <TextInput
+              type="time"
+              label="Start"
+              step={900}
+              value={time}
+              onChange={(e) => {
+                setTime(e.currentTarget.value);
+              }}
+            />
+          </Group>
+          <Text size="xs" c="dimmed">{`Times are in ${tz}.`}</Text>
+          {moved && (v.status === 'CONFIRMED' || v.status === 'CHANGE_REQUESTED') && (
+            <Text c="orange" size="sm">
+              Needs the customer to confirm again
+            </Text>
+          )}
+          <Group grow align="start">
+            <NumberInput
+              label="Length (minutes)"
+              min={15}
+              max={960}
+              step={15}
+              allowDecimal={false}
+              value={minutes}
+              error={errors['endsAt']}
+              onChange={setMinutes}
+            />
+            <NumberInput
+              label="Arrival window (minutes)"
+              min={0}
+              max={480}
+              step={15}
+              allowDecimal={false}
+              value={arrival}
+              error={errors['arrivalWindowMinutes']}
+              onChange={setArrival}
+            />
+          </Group>
+          <MultiSelect
+            label="Crew"
+            data={crewData(crew, crewIds)}
+            renderOption={swatch(crew)}
+            value={crewIds}
+            error={crewError}
+            onChange={setCrewIds}
+            maxValues={10}
+          />
+          <TextInput
+            label="Highlight"
+            description="A short flag on the calendar card, such as Bring the big ladder"
+            maxLength={80}
+            value={highlight}
+            onChange={(e) => {
+              setHighlight(e.currentTarget.value);
+            }}
+          />
+          <Textarea
+            label="Notes"
+            autosize
+            minRows={2}
+            maxLength={2000}
+            value={notes}
+            onChange={(e) => {
+              setNotes(e.currentTarget.value);
+            }}
+          />
+        </Stack>
+      </Fieldset>
       {/* Sticky: on a phone the form outgrows the dialog, and Save must not need a scroll. */}
       <Group
         justify="space-between"
@@ -327,6 +339,7 @@ function VisitForm({
               <Button
                 variant="subtle"
                 color="red"
+                disabled={done}
                 loading={cancel.isPending}
                 onClick={() => {
                   if (cancelling) cancel.mutate();
@@ -339,6 +352,7 @@ function VisitForm({
           )}
         </Group>
         <Button
+          disabled={done}
           loading={save.isPending}
           onClick={() => {
             if (startsAt === null) setErrors({ endsAt: 'Pick a date and start time' });
@@ -356,6 +370,73 @@ function VisitForm({
             setSharing(false);
           }}
         />
+      )}
+    </Stack>
+  );
+}
+
+const OUTCOME: Readonly<Record<VisitTask['outcome'], [string, string]>> = {
+  pending: ['Pending', 'gray'],
+  complete: ['Complete', 'green'],
+  partial: ['Partial', 'orange'],
+  unsuccessful: ['Unsuccessful', 'red'],
+};
+const stamp = (t: string, tz: string) => {
+  const p = zonedParts(t, tz);
+  return `${dayLabel(p.date)} ${p.time}`;
+};
+
+/** What the field app recorded (read-only): task outcomes, time logs and the sign-off. */
+function OnSite({ visitId, tz }: { visitId: string; tz: string }) {
+  const { data: r } = useQuery(visitFieldQuery(visitId));
+  if (!r) return null;
+  const touched = r.tasks.some((t) => t.outcome !== 'pending');
+  if (!touched && r.timeLogs.length === 0 && r.signOff === null) return null;
+  return (
+    <Stack gap="xs" component="section" aria-label="On site">
+      <Text fw={600}>On site</Text>
+      {r.tasks.map((t) => (
+        <Stack key={t.id} gap={0}>
+          <Group gap="xs" wrap="nowrap">
+            <Badge size="sm" color={OUTCOME[t.outcome][1]}>
+              {OUTCOME[t.outcome][0]}
+            </Badge>
+            <Text size="sm">{t.title}</Text>
+          </Group>
+          {t.outcomeNote !== '' && (
+            <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
+              {t.outcomeNote}
+            </Text>
+          )}
+        </Stack>
+      ))}
+      {r.timeLogs.length > 0 && (
+        <Table aria-label="Time on site">
+          <Table.Tbody>
+            {r.timeLogs.map((l) => (
+              <Table.Tr key={l.id}>
+                <Table.Td>{l.who}</Table.Td>
+                <Table.Td>{`${stamp(l.clockIn, tz)} – ${l.clockOut ? zonedParts(l.clockOut, tz).time : 'still on site'}`}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+      {r.signOff && (
+        <Stack gap={4}>
+          <Text size="sm">{`Signed off by ${r.signOff.name}, ${stamp(r.signOff.at, tz)}`}</Text>
+          {r.signOff.signatureUrl && (
+            <Image
+              src={r.signOff.signatureUrl}
+              alt={`Signature of ${r.signOff.name}`}
+              h={80}
+              w="auto"
+              fit="contain"
+              bg="white"
+              radius="sm"
+            />
+          )}
+        </Stack>
       )}
     </Stack>
   );

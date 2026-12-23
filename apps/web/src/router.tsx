@@ -158,6 +158,9 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'ImportPage',
     ),
   });
+  // D19: a design opened from a job item shows that job's measurement photos.
+  const jobSearch = (search: Record<string, unknown>): { jobId?: string } =>
+    typeof search['jobId'] === 'string' ? { jobId: search['jobId'] } : {};
   const designsRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs',
@@ -176,6 +179,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const savedShowerRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs/shower/$designId',
+    validateSearch: jobSearch,
     component: lazyRouteComponent(
       () => import('./features/design/ShowerDesignerPage.js'),
       'SavedShowerPage',
@@ -194,6 +198,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const savedFlatGlassRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs/flat-glass/$designId',
+    validateSearch: jobSearch,
     component: lazyRouteComponent(
       () => import('./features/design/FlatGlassDesignerPage.js'),
       'SavedFlatGlassPage',
@@ -212,6 +217,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const savedEntranceRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs/entrance/$designId',
+    validateSearch: jobSearch,
     component: lazyRouteComponent(
       () => import('./features/design/EntranceDesignerPage.js'),
       'SavedEntrancePage',
@@ -230,6 +236,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const savedRailingRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs/railing/$designId',
+    validateSearch: jobSearch,
     component: lazyRouteComponent(
       () => import('./features/design/RailingDesignerPage.js'),
       'SavedRailingPage',

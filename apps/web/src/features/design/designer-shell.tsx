@@ -13,7 +13,9 @@ import {
   Box,
   Button,
   Group,
+  Image,
   Loader,
+  Modal,
   SegmentedControl,
   Select,
   SimpleGrid,
@@ -22,11 +24,13 @@ import {
   Text,
   TextInput,
   Title,
+  UnstyledButton,
 } from '@mantine/core';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError, errorMessage } from '../../api/client.js';
+import { diaryQuery } from '../jobs/api.js';
 import { designApi, designQuery, designsQuery, downloadDxf } from './api.js';
 import { cutListCsv, downloadCsv } from './cut-list-csv.js';
 import { Diagnostics } from './Diagnostics.js';
@@ -480,12 +484,60 @@ function Bom({ result, units }: { result: DesignResult; units: UnitSystem }) {
   );
 }
 
+/** D19: opened from a job item (`?jobId=`), the job's measurement photos; tap one for full size. */
+function MeasurementPhotos() {
+  const { jobId } = useSearch({ strict: false });
+  const { data: diary = [] } = useQuery({
+    ...diaryQuery(jobId ?? ''),
+    enabled: jobId !== undefined,
+  });
+  const [open, setOpen] = useState<{ url: string; alt: string } | null>(null);
+  const photos = diary.flatMap((e) =>
+    e.kind === 'photo'
+      ? e.attachments
+          .filter((a) => a.tags.includes('measurement'))
+          .map((a) => ({ id: a.id, url: a.url, alt: e.body || 'Measurement photo' }))
+      : [],
+  );
+  if (photos.length === 0) return null;
+  return (
+    <section aria-label="Measurement photos">
+      <Title order={4} mb="xs">
+        Measurement photos
+      </Title>
+      <Group gap="xs" wrap="nowrap" style={{ overflowX: 'auto' }}>
+        {photos.map((p) => (
+          <UnstyledButton
+            key={p.id}
+            onClick={() => {
+              setOpen(p);
+            }}
+          >
+            <Image src={p.url} alt={p.alt} h={80} w="auto" radius="sm" />
+          </UnstyledButton>
+        ))}
+      </Group>
+      <Modal
+        opened={open !== null}
+        onClose={() => {
+          setOpen(null);
+        }}
+        title={open?.alt}
+        size="xl"
+      >
+        {open && <Image src={open.url} alt={open.alt} />}
+      </Modal>
+    </section>
+  );
+}
+
 /** Price as of the last save, diagnostics, cut list, hardware, and the hash behind Details. */
 export function ResultColumn<I>({ d }: { d: Draft<I> }) {
   const { result, live, saved, mismatch, units } = d;
   const blocking = result?.diagnostics.filter((x) => x.severity === 'error').length ?? 0;
   return (
     <Stack gap="sm">
+      <MeasurementPhotos />
       <PricePanel price={saved?.design.price ?? null} stale={d.dirty} />
       <Title order={4}>Diagnostics {live.pending && <Loader size="xs" />}</Title>
       <Stack gap="xs" aria-live="polite">

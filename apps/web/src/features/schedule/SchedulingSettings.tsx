@@ -1,6 +1,7 @@
 import {
   type CalendarFeedCreated,
   type CrewMember,
+  type PairingLink,
   type SchedulingSettings,
 } from '@openglazier/contracts';
 import {
@@ -11,6 +12,7 @@ import {
   ColorInput,
   CopyButton,
   Group,
+  Modal,
   NumberInput,
   Select,
   Stack,
@@ -19,9 +21,10 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { applyFieldErrors, errorMessage } from '../../api/client.js';
+import { devicesApi, devicesQuery, fieldSettingsApi, fieldSettingsQuery } from '../field/api.js';
 import {
   calendarFeedQuery,
   crewApi,
@@ -93,7 +96,188 @@ function CrewRow({ member }: { member?: CrewMember }) {
       >
         {member ? 'Save' : 'Add crew member'}
       </Button>
+      {member && <Phones member={member} />}
     </Group>
+  );
+}
+
+const seenFormat = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** ADR-013: a crew member's paired phones; pair one (a single-use 15-minute link) or revoke one. */
+function Phones({ member }: { member: CrewMember }) {
+  const queryClient = useQueryClient();
+  const devices = useQuery(devicesQuery(member.id));
+  const [link, setLink] = useState<PairingLink | null>(null);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: devicesQuery(member.id).queryKey });
+  const pair = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: () => devicesApi.pair(member.id),
+    onSuccess: setLink,
+  });
+  const revoke = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: devicesApi.revoke,
+    onSuccess: refresh,
+  });
+  const live = (devices.data ?? []).filter((d) => d.revokedAt === null);
+  return (
+    <Stack gap={4} w="100%" component="section" aria-label={`${member.name}: phones`}>
+      <Group gap="xs">
+        <Text size="sm" fw={500}>
+          Phones
+        </Text>
+        {member.active && (
+          <Button
+            size="xs"
+            variant="light"
+            loading={pair.isPending}
+            onClick={() => {
+              pair.mutate();
+            }}
+          >
+            Pair a phone
+          </Button>
+        )}
+      </Group>
+      {live.length === 0 && (
+        <Text size="xs" c="dimmed">
+          No phone paired.
+        </Text>
+      )}
+      {live.map((d) => (
+        <Group key={d.id} gap="xs">
+          <Text size="sm">{d.label}</Text>
+          <Text size="xs" c="dimmed">
+            {d.lastSeenAt
+              ? `Last seen ${seenFormat.format(new Date(d.lastSeenAt))}`
+              : 'Not used yet'}
+          </Text>
+          <Button
+            size="xs"
+            variant="subtle"
+            color="red"
+            aria-label={`Revoke ${d.label}`}
+            onClick={() => {
+              revoke.mutate(d.id);
+            }}
+          >
+            Revoke
+          </Button>
+        </Group>
+      ))}
+      {(pair.error ?? revoke.error) && (
+        <Text c="red" size="sm">
+          {errorMessage(pair.error ?? revoke.error)}
+        </Text>
+      )}
+      {link && (
+        <PairDialog
+          name={member.name}
+          link={link}
+          onClose={() => {
+            setLink(null);
+            void refresh();
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/** The pairing link, shown once: copy, text or email it, before the countdown runs out. */
+function PairDialog({
+  name,
+  link,
+  onClose,
+}: {
+  name: string;
+  link: PairingLink;
+  onClose: () => void;
+}) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(t);
+    };
+  }, []);
+  const left = Math.max(0, Math.ceil((Date.parse(link.expiresAt) - now) / 1000));
+  const message = `Open this on your phone to get your visits: ${link.url}`;
+  return (
+    <Modal opened onClose={onClose} title={`Pair a phone for ${name}`}>
+      <Stack gap="sm">
+        <Text size="sm">
+          Open the link on the crew member's phone. It works once; after that the phone sees only
+          their own visits, and you can revoke it here.
+        </Text>
+        <TextInput
+          label="Pairing link"
+          readOnly
+          value={link.url}
+          onFocus={(e) => {
+            e.currentTarget.select();
+          }}
+        />
+        <Group gap="xs">
+          <CopyButton value={link.url}>
+            {({ copied, copy }) => (
+              <Button onClick={copy} color={copied ? 'teal' : undefined}>
+                {copied ? 'Copied' : 'Copy link'}
+              </Button>
+            )}
+          </CopyButton>
+          <Button
+            component="a"
+            variant="default"
+            href={`sms:?&body=${encodeURIComponent(message)}`}
+          >
+            Text
+          </Button>
+          <Button
+            component="a"
+            variant="default"
+            href={`mailto:?subject=${encodeURIComponent('Your OpenGlazier phone link')}&body=${encodeURIComponent(message)}`}
+          >
+            Email
+          </Button>
+        </Group>
+        <Text size="sm" c={left > 0 ? 'orange' : 'red'} role="timer">
+          {left > 0
+            ? `Expires in ${String(Math.floor(left / 60))}:${String(left % 60).padStart(2, '0')}. This link is shown once.`
+            : 'This link has expired. Close and pair again.'}
+        </Text>
+      </Stack>
+    </Modal>
+  );
+}
+
+/** Settings → Field: whether a clock-in stamps the phone's location (F4). */
+export function FieldSettingsPanel() {
+  const queryClient = useQueryClient();
+  const { data } = useSuspenseQuery(fieldSettingsQuery);
+  const save = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: fieldSettingsApi.save,
+    onSuccess: (v) => {
+      queryClient.setQueryData(fieldSettingsQuery.queryKey, v);
+    },
+  });
+  return (
+    <Stack gap="sm">
+      <Switch
+        label="Stamp the location on clock-in"
+        description="The phone sends one location fix, rounded to about 11 m, when someone clocks in. Off: no location is sent."
+        checked={data.stampLocation}
+        disabled={save.isPending}
+        onChange={(e) => {
+          save.mutate({ stampLocation: e.currentTarget.checked });
+        }}
+      />
+      {save.error && <Alert color="red">{errorMessage(save.error)}</Alert>}
+    </Stack>
   );
 }
 
@@ -326,7 +510,8 @@ export function SchedulingSettingsPanel() {
           Crew
         </Title>
         <Text size="sm" c="dimmed" mb="xs">
-          People or trucks you book. They have no login; turn one off instead of deleting it.
+          People or trucks you book. They have no login: pair a phone to give one their own visits,
+          and turn one off instead of deleting it.
         </Text>
         <Stack gap="xs">
           {crew.map((m) => (

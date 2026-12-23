@@ -66,15 +66,17 @@ export function VisitCard({
     .flatMap((id) => crew.get(id) ?? []);
   const status = STATUS[v.status];
   const n = v.conflicts.length;
+  // A DONE visit can't move (409 ILLEGAL_TRANSITION), so it is neither dragged nor nudged.
+  const done = v.status === 'DONE';
   const describe = [
     members.length > 0 ? `Crew: ${members.map((m) => m.name).join(', ')}` : 'No crew',
     ...v.conflicts.map((c) => c.message),
-    'Alt and the arrow keys move it by 15 minutes or a day',
+    done ? 'Done' : 'Alt and the arrow keys move it by 15 minutes or a day',
   ].join('. ');
   return (
     <>
       <UnstyledButton
-        draggable
+        draggable={!done}
         // Native title, not Mantine's Tooltip: its floating-ui hooks would land in the initial bundle.
         title={[
           `${KIND[v.kind]} · ${v.workOrderNumber} · ${v.customerName}`,
@@ -87,7 +89,9 @@ export function VisitCard({
         data-conflicts={n}
         data-visit={v.id}
         aria-describedby={descId}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+        aria-keyshortcuts={
+          done ? undefined : 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'
+        }
         onClick={() => {
           events.onOpen(v);
         }}
@@ -98,7 +102,7 @@ export function VisitCard({
         }}
         onKeyDown={(e) => {
           const nudge = NUDGE[e.key];
-          if (!e.altKey || nudge === undefined) return;
+          if (done || !e.altKey || nudge === undefined) return;
           e.preventDefault();
           events.onNudge(v, nudge[0], nudge[1]);
         }}
@@ -114,17 +118,17 @@ export function VisitCard({
           borderLeft: `6px solid ${members[0]?.color ?? '#adb5bd'}`,
           outline: n > 0 ? '2px solid var(--mantine-color-red-6)' : undefined,
           outlineOffset: -2,
-          opacity: v.status === 'CANCELLED' ? 0.5 : 1,
+          opacity: v.status === 'CANCELLED' ? 0.5 : done ? 0.7 : 1,
         }}
       >
         {compact ? (
           <Text size="xs" truncate>
-            {`${zonedParts(v.startsAt, tz).time} ${v.workOrderNumber} ${v.customerName}`}
+            {`${done ? '✓ ' : ''}${zonedParts(v.startsAt, tz).time} ${v.workOrderNumber} ${v.customerName}`}
           </Text>
         ) : (
           <>
             <Text size="xs" fw={600} truncate>
-              {`${clip}${KIND[v.kind]} · ${v.workOrderNumber}`}
+              {`${clip}${done ? '✓ ' : ''}${KIND[v.kind]} · ${v.workOrderNumber}`}
             </Text>
             <Text size="xs" truncate>
               {v.customerName}

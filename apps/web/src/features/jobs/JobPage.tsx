@@ -1,4 +1,4 @@
-import type { ItemCategory, Job, JobItem } from '@openglazier/contracts';
+import type { DesignSummary, ItemCategory, Job, JobItem } from '@openglazier/contracts';
 import { formatMeasured, parseLength, type UnitSystem } from '@openglazier/core/units';
 import {
   Button,
@@ -37,6 +37,20 @@ import { WriteError } from './WriteError.js';
 type Source = 'design' | 'category' | 'plain';
 
 /** "Width 36 1/2" · Finish chrome" from a category item's fields. */
+/** D19: the item's design opens with `?jobId=`, so the designer shows the job's measurement photos. */
+function designLink(d: DesignSummary | undefined, jobId: string) {
+  if (d === undefined || d.moduleId === 'test-panel') return `Design: ${d?.name ?? 'saved design'}`;
+  return (
+    <RouterAnchor
+      to={`/designs/${d.moduleId}/$designId` as const}
+      params={{ designId: d.id }}
+      search={{ jobId }}
+    >
+      {`Design: ${d.name}`}
+    </RouterAnchor>
+  );
+}
+
 function fieldsText(item: JobItem, cat: ItemCategory | undefined, units: UnitSystem) {
   return (cat?.fields ?? [])
     .filter((f) => item.fields[f.key] !== undefined)
@@ -268,7 +282,10 @@ export function JobPage() {
                           <Table.Td>{`× ${i.qty}`}</Table.Td>
                           <Table.Td>
                             {i.designId !== null
-                              ? `Design: ${designs.find((d) => d.id === i.designId)?.name ?? 'saved design'}`
+                              ? designLink(
+                                  designs.find((d) => d.id === i.designId),
+                                  job.id,
+                                )
                               : fieldsText(
                                   i,
                                   categories.find((c) => c.id === i.categoryId),
