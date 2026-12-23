@@ -1,10 +1,10 @@
 import {
   DESIGN_MODULES,
+  GENERIC_SHOWER_CATALOG,
   RAILING_DEFAULT_RULES,
   solveById,
   type RailingInput,
 } from '@openglazier/core/design-modules';
-import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
 import { describe, expect, it } from 'vitest';
 import {
   addRun,

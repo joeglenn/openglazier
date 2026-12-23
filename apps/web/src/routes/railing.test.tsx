@@ -79,7 +79,7 @@ describe('/designs/railing', () => {
     await user.clear(height);
     await user.type(height, '42');
     const [warning] = await screen.findAllByText('GUARD_TOO_LOW');
-    const alert = warning?.closest('[role="alert"]') as HTMLElement;
+    const alert = warning?.closest('[role="alert"]');
     expect(alert).toHaveTextContent('NBC 2020 9.8.8.3(1)');
     expect(alert).toHaveTextContent('authority having jurisdiction');
     expect(screen.queryByText('Blocking')).not.toBeInTheDocument();

@@ -227,7 +227,7 @@ function RunCard({
 
 function GuardInputs({ d }: { d: Draft<RailingInput> }) {
   const { input, setInput } = d;
-  const height = fieldsOf(input)[0];
+  const height = fieldsOf(input).find((f) => f.key === 'height.valueTicks');
   const set = (p: Partial<RailingInput>) => {
     setInput((i) => ({ ...i, ...p }));
   };
