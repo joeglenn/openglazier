@@ -133,7 +133,7 @@ test('railing: the deck template saves, the server prices its glass, the DXF has
   const hash = page.getByTestId('result-hash');
   await expect(hash).not.toBeEmpty({ timeout: 30_000 }); // cold worker
   await page.getByLabel('Design name').fill('Ridge deck');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/designs\/railing\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
   await expect(page.getByTestId('sell-price')).toHaveText(/^\$[\d,]+\.\d\d$/);

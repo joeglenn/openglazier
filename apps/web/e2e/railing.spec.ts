@@ -45,7 +45,7 @@ test('deck with 2 corners → 6 cut-list rows, caps with 45° mitres, plan label
   const plan = await page.evaluate(async (s) => (await fetch(s)).text(), src);
   for (const mark of ['R1', 'R2', 'R3']) expect(plan).toContain(`>${mark}<`);
 
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/designs\/railing\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
   const [download] = await Promise.all([
