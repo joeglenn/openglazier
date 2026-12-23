@@ -1,0 +1,34 @@
+import { fromPrisma, type PgBoss, type Queue } from 'pg-boss';
+import type { Tx } from '../db/prisma.js';
+import type { JobData, QueueName } from './queues.js';
+
+export interface SendOptions {
+  readonly singletonKey?: string;
+  readonly startAfter?: Date;
+  readonly retryLimit?: number;
+}
+
+export interface JobQueue {
+  send<Q extends QueueName>(tx: Tx, queue: Q, data: JobData[Q], opts?: SendOptions): Promise<void>;
+}
+
+/** The Record type makes a queue without an entry a compile error. */
+const QUEUE_OPTIONS: Readonly<Record<QueueName, Omit<Queue, 'name'>>> = {
+  noop: {},
+};
+
+/** pg-boss refuses sends to a queue that does not exist; run once after `boss.start()`. */
+export async function createQueues(boss: PgBoss): Promise<void> {
+  for (const [name, options] of Object.entries(QUEUE_OPTIONS)) {
+    await boss.createQueue(name, options);
+  }
+}
+
+/** The job row is written through `tx`, so it exists only if the caller's transaction commits. */
+export function createJobQueue(boss: PgBoss): JobQueue {
+  return {
+    async send(tx, queue, data, opts = {}) {
+      await boss.send(queue, data, { ...opts, db: fromPrisma(tx) });
+    },
+  };
+}

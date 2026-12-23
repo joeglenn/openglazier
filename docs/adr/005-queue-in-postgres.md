@@ -17,7 +17,7 @@ Emails, SMS, PDFs, accounting sync and reminders must happen if and only if the 
 
 ## Spike result
 
-_Filled in by Phase 1, Task 5: which path is in use, the pg-boss version, and the exact `db` adapter shape._
+The primary path works; there is no `job_outbox`. With pg-boss 12.43, `JobQueue.send(tx, …)` calls `boss.send(queue, data, { ...opts, db: fromPrisma(tx) })`, where `fromPrisma` is pg-boss's own adapter: `{ executeSql: (text, values) => tx.$queryRawUnsafe(text, ...(values ?? [])).then((rows) => ({ rows })) }`. `apps/api/src/shared/jobs/job-queue.test.ts` pins it: a committed transaction leaves exactly one row in `pgboss.job`, a rolled-back one leaves none, and the row is invisible outside the transaction until it commits. Queues must exist before a send, so `createQueues(boss)` runs once after `boss.start()`. Use `fromPrisma` only per call: the constructor `db` must stay pg-boss's own pool, because migrations send multi-statement queries that Prisma rejects.
 
 ## Consequences
 
