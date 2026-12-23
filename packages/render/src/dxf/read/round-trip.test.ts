@@ -12,7 +12,11 @@ import { writeDxf } from '../writer.js';
 import { OPENGLAZIER_DXF_PROFILE, readDxf } from './index.js';
 
 const IN = 8128;
-const ctx = { rules: DESIGN_DEFAULT_RULES, catalog: GENERIC_SHOWER_CATALOG, units: 'imperial' };
+const ctx = {
+  rules: DESIGN_DEFAULT_RULES,
+  catalog: GENERIC_SHOWER_CATALOG,
+  units: 'imperial',
+} as const;
 const opts = { includeCutouts: true, cutouts: GENERIC_SHOWER_CATALOG.cutouts } as const;
 
 /** Each vertex within `ticks`, each bulge within 1e-9, same order. */
