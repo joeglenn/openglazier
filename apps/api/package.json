@@ -24,14 +24,18 @@
     "@node-rs/argon2": "^2.2.2",
     "@openglazier/contracts": "workspace:*",
     "@openglazier/core": "workspace:*",
+    "@openglazier/pricing": "workspace:*",
     "@prisma/client": "^6.19.3",
+    "csv-parse": "^7.0.3",
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
     "otpauth": "^9.6.0",
+    "pdfjs-dist": "^6.5.438",
     "pg-boss": "^12.43.0",
     "pino": "^10.4.0",
     "piscina": "^5.4.0",
     "prisma": "^6.19.3",
+    "read-excel-file": "^9.3.31",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 import { Piscina } from 'piscina';
-import { DomainError } from '../errors.js';
+import { DomainError, type ErrorDetails } from '../errors.js';
 import type { CpuTasks } from './tasks.js';
 
 export interface CpuPool {
@@ -16,6 +16,12 @@ export class CpuTimeoutError extends DomainError {
     super('CPU_TIMEOUT', `${task} took longer than ${timeoutMs} ms`, { task, timeoutMs });
   }
 }
+
+/** A DomainError thrown in a worker, as worker.ts sends it back. */
+const isDomainCause = (
+  c: unknown,
+): c is { readonly domainError: string; readonly details?: ErrorDetails } =>
+  typeof c === 'object' && c !== null && 'domainError' in c && typeof c.domainError === 'string';
 
 // Source under tsx in tests, compiled dist/shared/cpu/worker.js in production.
 const WORKER = new URL(
@@ -47,6 +53,9 @@ export function createCpuPool(opts: {
         // Piscina terminates the thread running an aborted task, so a runaway loop dies too.
         if (err instanceof Error && err.name === 'AbortError')
           throw new CpuTimeoutError(task, timeoutMs);
+        const cause: unknown = err instanceof Error ? err.cause : undefined;
+        if (isDomainCause(cause) && err instanceof Error)
+          throw new DomainError(cause.domainError, err.message, cause.details);
         throw err;
       }
     },
