@@ -10,9 +10,9 @@ export type InchDenominator = 16 | 32 | 64;
 /** `nearest` for display (ties away from zero); `down` for cut sizes, which must never print oversize. */
 export type FractionRounding = 'nearest' | 'down';
 
-/** Round to an integer, ties away from zero, so negatives mirror positives. */
+/** Round to an integer, ties away from zero, so negatives mirror positives (`|| 0` drops -0). */
 function roundHalfAway(v: number): number {
-  return Math.sign(v) * Math.round(Math.abs(v));
+  return Math.sign(v) * Math.round(Math.abs(v)) || 0;
 }
 
 /**

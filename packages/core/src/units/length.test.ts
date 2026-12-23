@@ -86,6 +86,8 @@ describe('Length construction', () => {
     expect(Length.mm(0.001).ticks).toBe(0);
     expect(Length.mm(0.0015625).ticks).toBe(1);
     expect(Length.mm(-0.0015625).ticks).toBe(-1);
+    expect(Object.is(Length.mm(-0.0000005).ticks, 0)).toBe(true);
+    expect(Object.is(Length.ticks(1).mul(-0.1).ticks, 0)).toBe(true);
   });
 });
 

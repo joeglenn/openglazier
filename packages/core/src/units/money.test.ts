@@ -11,8 +11,10 @@ describe('Money construction', () => {
     expect(Money.zero().isZero()).toBe(true);
   });
 
-  it('rejects fractional cents', () => {
+  it('rejects fractional and unsafe-integer cents', () => {
     expect(() => cad(1.5)).toThrow(RangeError);
+    expect(() => cad(2 ** 53)).toThrow(RangeError);
+    expect(cad(2n ** 60n).cents).toBe(2n ** 60n);
   });
 });
 

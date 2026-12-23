@@ -11,8 +11,11 @@ export interface MoneyJSON {
 export class Money {
   private constructor(readonly cents: bigint) {}
 
-  /** Throws RangeError for non-integer numbers. */
+  /** Throws RangeError for numbers that are not safe integers (pass a bigint for larger amounts). */
   static cents(c: bigint | number): Money {
+    if (typeof c === 'number' && !Number.isSafeInteger(c)) {
+      throw new RangeError(`Money.cents needs a safe integer, got ${c}`);
+    }
     return new Money(BigInt(c));
   }
 
