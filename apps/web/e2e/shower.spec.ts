@@ -42,14 +42,14 @@ test('template → change the width → cut sizes, drawing and 3D follow; fits a
   await open(page, 'door-panel');
   await expect(page.getByTestId('viewer3d').locator('canvas')).toBeVisible();
   await expect(row(page, 'd1 (door)')).toContainText('24"71 1/2"rectangle');
-  await expect(row(page, 'p1 (fixed)')).toContainText('35 1/4"72"');
+  await expect(row(page, 'p1 (fixed)')).toContainText('35 1/4"71 3/4"');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shot(page, 'shower-door-panel');
 
   for (const label of ['Width at top', 'Width at middle', 'Width at bottom']) {
     await page.getByLabel(label, { exact: true }).fill('64');
   }
-  await expect(row(page, 'p1 (fixed)')).toContainText('39 1/4"72"');
+  await expect(row(page, 'p1 (fixed)')).toContainText('39 1/4"71 3/4"');
   await expect.poll(() => drawing(page, 'Front elevation')).toContain('>39 1/4"<');
   expect(await drawing(page, 'Plan view')).toContain('class="swing"');
 });

@@ -57,6 +57,8 @@ function Designer({
 }) {
   const d = useDesignDraft('shower', start, {
     units,
+    // shortcut: an unsaved design previews with the defaults, not the owner's hardware profile (the
+    // server's answer wins on the first save); fetch the active rules when that preview matters.
     defaultRules: SHOWER_DEFAULT_RULES,
     parse,
     setField,

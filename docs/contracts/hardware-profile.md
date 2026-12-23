@@ -31,7 +31,7 @@ New designs pin `rules = defaults overridden by the profile`, with the profile's
 | `items`          | HardwareSpec[]           | Below. An item with a generic SKU replaces it.                                                                                                                                                                                                      |
 | `cutouts`        | `{ id, name, shape }[]`  | `shape: { outer: { vertices: { x, y, bulge }[] }, holes? }`, origin at the fitting's centre, x in from the glass edge, y along it.                                                                                                                  |
 
-Unknown keys are rejected.
+Unknown keys at the top level and in `rules` are rejected; unknown keys inside items, styles and cutouts are dropped.
 
 ### HardwareSpec
 

@@ -66,7 +66,8 @@ test('editable hinge position and notch: the elevation shows the notches', async
 test('stacked operable transom: sizes by hand, and its door and transom open', async ({ page }) => {
   await open(page, 'steam-transom-operable');
   await expect(row(page, 'Cut list', 'd1 (door)')).toContainText('24"59 1/4"');
-  await expect(row(page, 'Cut list', 't1 (transom)')).toContainText('24"12"');
+  // 1/8" clear all round inside its 24" × 12" slot, for the side pivots.
+  await expect(row(page, 'Cut list', 't1 (transom)')).toContainText('23 3/4"11 3/4"');
   await view(page, '3D');
   await page.getByRole('button', { name: 'Open doors' }).click();
   await expect(page.getByRole('button', { name: 'Close doors' })).toHaveAttribute(

@@ -351,6 +351,7 @@ export function placeHardware(
       const each = specFor('hinge')?.ratingGrams;
       ratings.set(p.id, capacity?.grams ?? (each === undefined ? undefined : hinges.length * each));
       fit(p, 'handle', element.hingeSide === 'left' ? 'right' : 'left', {
+        count: 1,
         fromCurb: paramTicks(ctx.rules, 'shower.handleHeightTicks', diagnostics),
         inset: paramTicks(ctx.rules, 'shower.handleInsetTicks', diagnostics),
       });
