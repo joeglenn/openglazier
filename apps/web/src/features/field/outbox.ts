@@ -99,8 +99,14 @@ export function drain(
 ): Promise<DrainResult> {
   const run = () => drainOnce(o.fetch ?? fetch, o.now ?? Date.now);
   // Without Web Locks (plain HTTP) two tabs may send one item twice; the Idempotency-Key makes that harmless.
-  return 'locks' in navigator ? navigator.locks.request('og-field-drain', run) : run();
+  if (!('locks' in navigator)) return run();
+  // ifAvailable: a drain already running (maybe stuck on a slow upload) is not queued behind; it reports the queue.
+  return navigator.locks.request('og-field-drain', { ifAvailable: true }, async (lock) =>
+    lock === null ? { sent: 0, waiting: (await waiting()).length, stopped: 'done' } : run(),
+  );
 }
+
+const waiting = async () => (await items()).filter((i) => i.status !== 'dropped');
 
 async function drainOnce(send: typeof fetch, now: () => number): Promise<DrainResult> {
   const meta = await tx(

@@ -234,6 +234,18 @@ describe('field outbox', () => {
     expect((await items()).map((i) => i.id)).toEqual([failed?.id]);
   });
 
+  it('a drain while another holds the Web Lock sends nothing and reports the queue', async () => {
+    await note(V1);
+    const request = vi.fn((_n: string, _o: LockOptions, cb: (l: Lock | null) => unknown) =>
+      cb(null),
+    );
+    vi.stubGlobal('navigator', { locks: { request } });
+    const { fetch, sent } = fakeFetch();
+    expect(await drain({ fetch })).toEqual({ sent: 0, waiting: 1, stopped: 'done' });
+    expect(sent).toHaveLength(0);
+    expect(request.mock.calls[0]?.[1]).toEqual({ ifAvailable: true });
+  });
+
   it('items survive a reopened database (reload)', async () => {
     await note(V1, 'kept');
     // A reload is a fresh module and a fresh connection on the same database.
