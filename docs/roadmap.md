@@ -17,7 +17,7 @@
 | 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9       | [`plans/phase-06-statuses-tasks-procurement-entrance.md`](plans/phase-06-statuses-tasks-procurement-entrance.md) |
 | 7     | Scheduling and railing designer                                | 8       | [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md)                           |
 | 8     | Field PWA                                                      | 7       | [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md)                                                     |
-| 9     | Invoicing, payments, messages, reminders                       | 8       | just in time                                                                                                     |
+| 9     | Invoicing, payments, messages, reminders                       | 8       | [`plans/phase-09-invoicing-payments-messages.md`](plans/phase-09-invoicing-payments-messages.md)                 |
 | 10    | Reporting                                                      | 3       | just in time                                                                                                     |
 | 11    | Accountant export and stock                                    | 3       | just in time                                                                                                     |
 | 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                                     |
@@ -139,6 +139,7 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 
 - **Goal:** invoice, get paid online, and message customers, with reminders that survive a restore.
 - **Scope:** I1, I2, I3, I4, I5, I6, I7, Q13, S7, F8, G6, G7, A3 (fixed reminders), A4, A5 (send), A6.
+- **Plan:** [`plans/phase-09-invoicing-payments-messages.md`](plans/phase-09-invoicing-payments-messages.md) (8 h): invoices and credit notes from the accepted quote (immutable once issued), a customer invoice page with tagged photos, Stripe card payments through the Payment Element with Canadian surcharge guardrails, idempotent webhooks, refunds, aging, real email through `MailTransport`, optional Twilio SMS, and a restore-safe reminder sweep. Migration `0010_billing_comms`.
 - **Exit criteria:**
   - A replayed Stripe webhook gives one payment; a bad signature gives 400.
   - Surcharge tests: debit 0, prepaid 0, credit at 3% configured → 2.4%, Quebec 0, disabled 0. A spike first pins Stripe's current Canadian surcharge flow.
