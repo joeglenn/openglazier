@@ -209,4 +209,51 @@ describe('applyFeatures', () => {
     expect(r.diagnostics.map((d) => d.code)).toEqual(['FEATURES_SPLIT_PANEL']);
     expect(r.shape).toBe(panel);
   });
+
+  describe('corner notches (a notch side flush with the end of its edge)', () => {
+    const r16 = (3 * IN) / 16;
+    const fillet = (1 - Math.PI / 4) * r16 * r16; // the glass one rounded inside corner keeps
+    const cornerNotch = (id: string, offsetTicks: number, w: number, d: number): Feature => ({
+      kind: 'notch',
+      id,
+      edge: 0,
+      offsetTicks,
+      widthTicks: w,
+      depthTicks: d,
+      radiusTicks: r16,
+    });
+
+    it('open that side: one fillet at the inside corner, no sliver left at the panel edge', () => {
+      for (const offset of [0, 18 * IN]) {
+        const r = applyFeatures(panel, [cornerNotch('n1', offset, 2 * IN, IN)], none);
+        const removed = PANEL_AREA - area(r.shape);
+        expect(r.diagnostics).toEqual([]);
+        expect(removed).toBeLessThanOrEqual(2 * IN * IN - fillet);
+        expect(removed).toBeGreaterThan(2 * IN * IN - fillet - 127 * Math.PI * r16);
+        expect(bbox(r.shape)).toEqual(bbox(panel));
+      }
+    });
+
+    it('nested notches at one corner make a stair-step, not FEATURES_OVERLAP', () => {
+      const r = applyFeatures(
+        panel,
+        [cornerNotch('n1', 0, 2 * IN, 6 * IN), cornerNotch('n2', 0, 8 * IN, 2 * IN)],
+        none,
+      );
+      // 2 × 6 + (8 − 2) × 2 = 24 in², less two inside fillets
+      const removed = PANEL_AREA - area(r.shape);
+      expect(r.diagnostics).toEqual([]);
+      expect(removed).toBeLessThanOrEqual(24 * IN * IN - 2 * fillet);
+      expect(removed).toBeGreaterThan(24 * IN * IN - 2 * fillet - 2 * 127 * Math.PI * r16);
+    });
+
+    it('notches at different corners that overlap still → FEATURES_OVERLAP', () => {
+      const r = applyFeatures(
+        panel,
+        [cornerNotch('n1', 0, 12 * IN, IN), cornerNotch('n2', 8 * IN, 12 * IN, IN)],
+        none,
+      );
+      expect(r.diagnostics.map((d) => d.code)).toEqual(['FEATURES_OVERLAP']);
+    });
+  });
 });

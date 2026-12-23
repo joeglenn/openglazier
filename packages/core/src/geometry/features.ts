@@ -55,7 +55,13 @@ const NOTCH_OVERCUT_TICKS = 8128;
 const FILLET_90_BULGE = Math.tan(Math.PI / 8);
 
 type Cutter =
-  | { readonly ok: true; readonly shape: Shape; readonly mustBeInside: boolean }
+  | {
+      readonly ok: true;
+      readonly shape: Shape;
+      readonly mustBeInside: boolean;
+      /** Corner notches with the same key nest into a stair-step instead of overlapping. */
+      readonly corner?: string;
+    }
   | { readonly ok: false; readonly code: string; readonly message: string };
 
 const fail = (code: string, message: string): Cutter => ({ ok: false, code, message });
@@ -85,7 +91,11 @@ function notchCutter(base: Shape, f: Extract<Feature, { kind: 'notch' }>): Cutte
   if (2 * r > w || r > d) {
     return fail('FEATURE_INVALID', `Notch ${f.id}: radius is too big for its width or depth`);
   }
-  if (o < 0 || o + w > e.len) {
+  // A side flush with an end of the edge is open: it runs past the corner, with no fillet, so no
+  // sliver of glass is left standing at the panel edge (a knee-wall notch, a nib).
+  const openStart = o === 0;
+  const openEnd = Math.abs(o + w - e.len) < 1;
+  if (o < 0 || (o + w > e.len && !openEnd)) {
     return fail('FEATURE_OUTSIDE_PANEL', `Notch ${f.id} runs past the end of edge ${f.edge}`);
   }
   const ux = (e.b.x - e.a.x) / e.len;
@@ -94,18 +104,31 @@ function notchCutter(base: Shape, f: Extract<Feature, { kind: 'notch' }>): Cutte
   const at = (s: number, t: number, bulge = 0) =>
     pt(e.a.x + ux * s - uy * t, e.a.y + uy * s + ux * t, bulge);
   const m = NOTCH_OVERCUT_TICKS;
-  const vertices =
-    r === 0
-      ? [at(o, -m), at(o + w, -m), at(o + w, d), at(o, d)]
-      : [
-          at(o, -m),
-          at(o + w, -m),
-          at(o + w, d - r, FILLET_90_BULGE),
-          at(o + w - r, d),
-          at(o + r, d, FILLET_90_BULGE),
-          at(o, d - r),
-        ];
-  return { ok: true, shape: { outer: { vertices }, holes: [] }, mustBeInside: false };
+  const reach = m + d; // past a corner, far enough for a neighbouring edge leaning up to 45°
+  const start = openStart
+    ? [at(o - reach, d)]
+    : r === 0
+      ? [at(o, d)]
+      : [at(o + r, d, FILLET_90_BULGE), at(o, d - r)];
+  const end = openEnd
+    ? [at(o + w + reach, d)]
+    : r === 0
+      ? [at(o + w, d)]
+      : [at(o + w, d - r, FILLET_90_BULGE), at(o + w - r, d)];
+  const vertices = [
+    at(openStart ? o - reach : o, -m),
+    at(openEnd ? o + w + reach : o + w, -m),
+    ...end,
+    ...start,
+  ];
+  const corner =
+    openStart !== openEnd ? `${String(f.edge)}:${openStart ? 'start' : 'end'}` : undefined;
+  return {
+    ok: true,
+    shape: { outer: { vertices }, holes: [] },
+    mustBeInside: false,
+    ...(corner ? { corner } : {}),
+  };
 }
 
 function clipCutter(base: Shape, f: Extract<Feature, { kind: 'corner-clip' }>): Cutter {
@@ -184,7 +207,11 @@ export function applyFeatures(
   defs: ReadonlyMap<string, CutoutDef>,
 ): { readonly shape: Shape; readonly diagnostics: readonly Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
-  const cuts: { readonly id: string; readonly inPanel: readonly Shape[] }[] = [];
+  const cuts: {
+    readonly id: string;
+    readonly inPanel: readonly Shape[];
+    readonly corner: string | undefined;
+  }[] = [];
   for (const f of features) {
     const c = cutterFor(base, f, defs);
     if (!c.ok) {
@@ -194,11 +221,12 @@ export function applyFeatures(
         error('FEATURE_OUTSIDE_PANEL', `Feature ${f.id} is not inside the panel`, [f.id]),
       );
     } else {
-      cuts.push({ id: f.id, inPanel: intersect([c.shape], [base]) });
+      cuts.push({ id: f.id, inPanel: intersect([c.shape], [base]), corner: c.corner });
     }
   }
   cuts.forEach((a, i) => {
     for (const b of cuts.slice(i + 1)) {
+      if (a.corner !== undefined && a.corner === b.corner) continue;
       if (intersect(a.inPanel, b.inPanel).some((s) => area(s) > 0)) {
         diagnostics.push(
           error('FEATURES_OVERLAP', `Features ${a.id} and ${b.id} overlap`, [a.id, b.id]),
