@@ -275,6 +275,9 @@ importers:
       '@openglazier/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@openglazier/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@openglazier/pricing':
         specifier: workspace:*
         version: link:../../packages/pricing
@@ -474,6 +477,25 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 5.0.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/documents:
+    dependencies:
+      '@openglazier/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@openglazier/core':
+        specifier: workspace:*
+        version: link:../core
+      uqr:
+        specifier: ^0.1.3
+        version: 0.1.3
+    devDependencies:
+      '@openglazier/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -4854,6 +4876,9 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
+
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
 
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
@@ -9569,6 +9594,8 @@ snapshots:
       browserslist: 4.30.0
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  uqr@0.1.3: {}
 
   uri-js@4.4.1:
     dependencies:

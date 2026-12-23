@@ -27,6 +27,7 @@
     "@node-rs/argon2": "^2.2.2",
     "@openglazier/contracts": "workspace:*",
     "@openglazier/core": "workspace:*",
+    "@openglazier/documents": "workspace:*",
     "@openglazier/pricing": "workspace:*",
     "@openglazier/render": "workspace:*",
     "@prisma/client": "^6.19.3",

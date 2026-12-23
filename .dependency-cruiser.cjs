@@ -1,6 +1,6 @@
 /** Layering rules from plan §2.1. */
 
-const PURE_PACKAGES = '^packages/(core|pricing)/';
+const PURE_PACKAGES = '^packages/(core|pricing|documents)/';
 // Full layering only in these contexts; CRUD contexts are routes.ts + service.ts (spec §2.1).
 const API_DOMAIN = '^apps/api/src/modules/(sales|billing|procurement|design)/domain/';
 
@@ -61,6 +61,7 @@ module.exports = {
     onlyImports('pricing', ['core', 'contracts']),
     onlyImports('contracts', ['core']),
     onlyImports('render', ['core']),
+    onlyImports('documents', ['core', 'pricing', 'render', 'contracts']),
     coreFolders('units', '^packages/core/src/units/', ['units']),
     coreFolders('geometry', '^packages/core/src/geometry/', ['geometry', 'units']),
     coreFolders('design-engine', '^packages/core/src/design-engine/', [
