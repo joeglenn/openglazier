@@ -20,7 +20,7 @@ const CSS = `
 body { font: 10pt/1.4 system-ui, sans-serif; color: #111; margin: 0 }
 header { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 2px solid #111; padding-bottom: 0.5rem; margin-bottom: 1rem }
 header img { max-height: 0.9in; max-width: 2.5in }
-h1 { font-size: 16pt; margin: 0 } h2 { font-size: 12pt; margin: 1.2rem 0 0.4rem }
+h1 { font-size: 16pt; margin: 0 } h2 { font-size: 12pt; margin: 1.2rem 0 0.4rem; break-after: avoid }
 .muted { color: #555 } .pre { white-space: pre-wrap }
 table { width: 100%; border-collapse: collapse; page-break-inside: auto }
 tr { page-break-inside: avoid }

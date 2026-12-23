@@ -59,7 +59,7 @@ export function workOrderHtml(
   const views = o.views
     .map(
       (v) =>
-        `<section class="views"><h2>${esc(v.item)}</h2><div class="cols"><figure><figcaption>Plan</figcaption>${v.plan}</figure><figure><figcaption>Elevation</figcaption>${v.elevation}</figure></div></section>`,
+        `<section class="views"><h2>${esc(v.item)}</h2><figure><figcaption>Plan</figcaption>${v.plan}</figure><figure><figcaption>Elevation</figcaption>${v.elevation}</figure></section>`,
     )
     .join('');
   const body = `<h1>${esc(title)}</h1>
