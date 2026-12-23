@@ -433,14 +433,16 @@ function Bom({ result, units }: { result: DesignResult; units: UnitSystem }) {
               <Table.Td>{l.qty}</Table.Td>
               <Table.Td>{l.panelId ?? ''}</Table.Td>
               {lengths && (
-                <Table.Td>
+                <Table.Td style={{ whiteSpace: 'nowrap' }}>
                   {l.lengthTicks === undefined
                     ? ''
                     : // A piece cut to length prints rounded down, like glass.
                       (l.cut ? formatCut : formatMeasured)(l.lengthTicks, 16, units)}
                 </Table.Td>
               )}
-              {cuts && <Table.Td>{l.cut ? cutText(l.cut) : ''}</Table.Td>}
+              {cuts && (
+                <Table.Td style={{ whiteSpace: 'nowrap' }}>{l.cut ? cutText(l.cut) : ''}</Table.Td>
+              )}
             </Table.Tr>
           ))}
         </Table.Tbody>

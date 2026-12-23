@@ -24,13 +24,14 @@ function extent(points: readonly Vec2[]) {
     : { minX: 0, maxX: 0, minY: 0, maxY: 0 };
 }
 
-function svg(points: readonly Vec2[], els: readonly string[]): string {
+/** `scale` grows the text and glass lines for drawings much larger than a shower. */
+function svg(points: readonly Vec2[], els: readonly string[], scale = 1): string {
   const { minX, maxX, minY, maxY } = extent(points);
   const [w, h] = [num(maxX - minX + 2 * MARGIN), num(maxY - minY + 2 * MARGIN)];
   // width/height give the drawing an intrinsic aspect ratio, so an <img> scales it whole.
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X(minX - MARGIN)} ${Y(maxY + MARGIN)} ${w} ${h}" width="${w}" height="${h}" font-size="40">`,
-    `  <style>${STYLE}</style>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X(minX - MARGIN)} ${Y(maxY + MARGIN)} ${w} ${h}" width="${w}" height="${h}" font-size="${String(Math.round(40 * scale))}">`,
+    `  <style>${STYLE}${scale > 1 ? `.glass{stroke-width:${String(Math.round(6 * scale))}}` : ''}</style>`,
     ...els.map((e) => `  ${e}`),
     '</svg>',
     '',
@@ -74,7 +75,13 @@ export function drawPlanSvg(r: DesignResult): string {
       `<text class="label" x="${X(l.at.x)}" y="${Y(l.at.y)}" text-anchor="middle">${esc(l.text)}</text>`,
     );
   }
-  return svg(points, els);
+  // Sized for a shower up to 60" across; a deck or fence plan scales up so it stays readable.
+  const e = extent(points);
+  return svg(
+    points,
+    els,
+    Math.max(1, Math.max(e.maxX - e.minX, e.maxY - e.minY) / (60 * TICKS_PER_INCH)),
+  );
 }
 
 /** Front view: each panel's cut outline seen from the room, with its cut size if it faces front. */

@@ -1,6 +1,7 @@
 import {
   DESIGN_MODULES,
   GENERIC_SHOWER_CATALOG,
+  RAILING_DEFAULT_RULES,
   SHOWER_DEFAULT_RULES,
   solveById,
 } from '@openglazier/core/design-modules';
@@ -66,6 +67,19 @@ describe('drawPlanSvg', () => {
     );
     expect(inside(svg, { x: 16, y: 640 })).toBe(true); // 1/16" units
     expect(drawPlanSvg(r)).not.toContain('class="label"');
+  });
+
+  it('a deck-sized plan scales its text and glass lines with the drawing; a shower keeps 40', () => {
+    const deck = DESIGN_MODULES.railing.templates().find((t) => t.id === 'deck-2-corners');
+    if (!deck) throw new Error('deck-2-corners');
+    const svg = drawPlanSvg(
+      solveById('railing', deck.input, { ...ctx, rules: RAILING_DEFAULT_RULES }),
+    );
+    const root = /<svg [^>]*font-size="([\d.]+)"/;
+    // 120" across: twice the 60" the 40-unit font was sized for.
+    expect(root.exec(svg)?.[1]).toBe('80');
+    expect(svg).toContain('.glass{stroke-width:12}');
+    expect(root.exec(drawPlanSvg(solve('door-panel')))?.[1]).toBe('40');
   });
 
   it('no panels: an empty but valid drawing', () => {

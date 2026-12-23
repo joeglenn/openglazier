@@ -51,6 +51,7 @@ import {
   removeRun,
   runElevations,
   setField,
+  type RailingField,
 } from './railing-form.js';
 
 const TEMPLATES = DESIGN_MODULES.railing.templates();
@@ -80,7 +81,12 @@ function RunCard({
   invalid: Readonly<Record<string, string>>;
 }) {
   const at = `runs.${String(index)}.`;
-  const fields = fieldsOf(d.input).filter((f) => f.key.startsWith(at));
+  // The length (or gate opening) first, then a stair's rise and going under its switch.
+  const [length, ...rake] = fieldsOf(d.input).filter((f) => f.key.startsWith(at));
+  const input = (f: RailingField) => {
+    const error = invalid[f.key];
+    return <LengthInput key={f.key} d={d} f={{ ...f, ...(error ? { error } : {}) }} />;
+  };
   // Structural edits renumber the field keys, so typed text is dropped with them.
   const restructure = (f: (i: RailingInput) => RailingInput) => {
     d.resetTexts();
@@ -135,10 +141,7 @@ function RunCard({
             </Button>
           </Group>
         </Group>
-        {fields.map((f) => {
-          const error = invalid[f.key];
-          return <LengthInput key={f.key} d={d} f={{ ...f, ...(error ? { error } : {}) }} />;
-        })}
+        {length && input(length)}
         {run.kind === 'panels' && (
           <>
             <Switch
@@ -164,6 +167,7 @@ function RunCard({
             />
             {run.rake && (
               <>
+                {rake.map(input)}
                 <Text size="xs" c="dimmed">{`Rake ${rakeDegrees(
                   run.rake.riseTicks,
                   run.rake.goingTicks,
