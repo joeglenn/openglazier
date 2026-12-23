@@ -42,6 +42,18 @@ describe('entranceScene', () => {
     expect(fin.transform.slice(0, 12)).toEqual([0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0]);
     expect(fin.transform.slice(0, 12).every((v) => [0, 1, -1].includes(v))).toBe(true);
     expect(fin.fittings).toHaveLength(4);
+    const input = ENTRANCE_TEMPLATES.find((t) => t.id === 'storefront-fins')?.input;
+    const out =
+      input &&
+      solveById(
+        'entrance',
+        { ...input, fins: input.fins.map((f) => ({ ...f, side: 'outside' })) },
+        ctx,
+      );
+    expect(out?.scene.panels.find((p) => p.panelId === 'fin1')?.transform.slice(0, 12)).toEqual([
+      0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0,
+    ]);
+    expect(out?.plan.segments.find((s) => s.panelId === 'fin1')?.to.y).toBe(1016 + 96520);
   });
 
   it('plan: a segment per panel on the glass line, fins perpendicular inside, no transom', () => {

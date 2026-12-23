@@ -184,6 +184,9 @@ describe('sizePanels', () => {
     const high = entrance({ ...X, transom: { doorHeight: m(108 * IN) } });
     expect(codes(high)).toEqual(['DOOR_TOO_TALL', 'PANEL_TOO_SMALL']);
     expect(size(high).panels.map((p) => p.id)).toEqual(['s1', 'd1', 's2']);
+    // A door height measured above the head sizes the door to the head, never taller.
+    const above = size(entrance({ ...X, transom: { doorHeight: m(120 * IN) } }));
+    expect(above.panels.find((p) => p.id === 'd1')?.cutSize.heightTicks).toBe(108 * IN - 3556);
   });
 
   it('a missing rule is RULE_MISSING, not a throw', () => {

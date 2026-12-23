@@ -1276,6 +1276,16 @@ it("roadmap exit: the exit template's DXF has 4 CUT outlines; buildScene has doo
 - [ ] **Step 4: Run** the same command + `pnpm exec vitest run packages/render` → PASS, shower and flat-glass goldens unchanged; `packages/core` coverage ≥ 90%.
 - [ ] **Step 5: Commit** — `git add packages && git commit -m "feat(entrance): module, six templates with pinned hashes, 3D scene with pivot swing, plan, merged default rules"`
 
+### Deviations (Tasks 16–19, branch `p6-laneE-entrance-core`)
+
+- Every hand-calc above holds exactly in tests: sidelites 241808 × 875792 (29 3/4" × 107 3/4"), door 292608 × 679196 (36" × 83 9/16"), transom 292608 × 194056 (36" × 23 7/8"), exit door 61 620 g; the 3/4" × 42" × 95 9/16" door weighs 123 321 g against the 88 kg patch rating; pair transom 586232, sidelites 192532; slider 311808 × 764608; fin 96520 × 875792. None needed correcting.
+- A 0 measure is `MEASURE_MISSING` (the schema requires every measure). Given widths over the opening are `OPENING_TOO_NARROW` (every fixed slot dropped; doors and sliders keep their asked width, so `DOOR_TOO_WIDE` still shows); `WIDTHS_DONT_FILL_OPENING` is only for a run short by more than the tolerance.
+- A door height above the head sizes the door to the head; the transom is clamped inside the wall gaps when the run is over-full (both found by the fuzz test).
+- The lock patch uses the patch notch and hole. Pull holes sit at centre − ⌊spacing/2⌋ and + spacing. A corner patch is a hole 3 1/2" × 2" in from the transom's top end corner plus one in the sidelite's adjoining top corner; its 3D box is on the transom. Patch boxes sit at their hole centres.
+- Fins stand on the joint's centre line, their glass edge a joint gap off the glass line; fin clamps are drawn along that edge. Plan y is −z as in the shower plan, so inside fins run to −y. A slider hangs at z = +`sliderOffset`; its track runs 2 × the glass width from the glass's left edge (park right) or one glass width left of it (park left), at the glass top.
+- Result panels keep `PlacedPanel`'s integer `kind`, `x` and `y` (`DesignResultSchema` is a loose object). Labour codes are `entrance.install.<kind>`. `action` (single/double) is stored only.
+- SAMPLE prices: `pricing` may not import `design-modules` (dependency-cruiser `pricing-core-folders`), so `pricing/src/sample-book.test.ts` checks the 17 SKUs (U-channel and slide track by the lin ft), `clear|4064`, `clear|6096`, `notch:patch`, `notch:lock`, `hole:upto-1in` and edgework, and `entrance/module.test.ts` pins the templates' SKU set to the same list. The solved-template `priceDesign` check belongs in Task 20's api price test.
+
 ---
 
 ## Lane F: entrance web and parity
