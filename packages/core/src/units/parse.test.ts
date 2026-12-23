@@ -136,3 +136,25 @@ describe('parseLength properties', () => {
     );
   });
 });
+
+describe('designer input (Phase 3 Task 10)', () => {
+  it.each([
+    ['36⅜', 36 * 8128 + 3048],
+    ['36 3/8', 36 * 8128 + 3048],
+    ['36-3/8"', 36 * 8128 + 3048],
+    ["36''", 36 * 8128],
+    ['36 inches', 36 * 8128],
+    ['36 in.', 36 * 8128],
+    ['36 3/8in.', 36 * 8128 + 3048],
+    ['−36', -36 * 8128],
+    ['924mm', 295_680],
+  ])('parseLength(%j, "in") = %s ticks', (s, t) => {
+    expect(parsedTicks(s, 'in')).toBe(t);
+  });
+  it('still rejects inexact fractions', () => {
+    for (const s of ['36 1/3', '1/128"']) {
+      const r = parseLength(s, 'in');
+      expect(r.ok ? 'ok' : r.error.kind).toBe('INEXACT_FRACTION');
+    }
+  });
+});

@@ -40,7 +40,7 @@ type Quantity =
 
 const DECIMAL = String.raw`\d+(?:\.\d*)?|\.\d+`;
 const NUMBER = String.raw`${DECIMAL}|\d+(?:\s*-\s*|\s+)\d+\/\d+|\d+\/\d+`;
-const INCH_MARK = String.raw`(?:"|in(?:ch(?:es)?)?)`;
+const INCH_MARK = String.raw`(?:"|in(?:ch(?:es)?|\.)?)`;
 const FOOT_MARK = String.raw`(?:'|ft|feet|foot)`;
 
 const FEET_INCHES = new RegExp(
