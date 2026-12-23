@@ -137,11 +137,8 @@ test('railing: the deck template saves, the server prices its glass, the DXF has
   await expect(page).toHaveURL(/\/designs\/railing\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
   await expect(page.getByTestId('sell-price')).toHaveText(/^\$[\d,]+\.\d\d$/);
-  // e2e-real.sh seeds the SAMPLE Prairie book, which prices glass and edgework only: the glass is
-  // priced and every missing line is railing hardware.
-  const missing = page.getByRole('alert', { name: 'MISSING_PRICE' }).getByRole('listitem');
-  await expect(missing).not.toHaveCount(0);
-  for (const key of await missing.allInnerTexts()) expect(key).toMatch(/^GENERIC-/);
+  // e2e-real.sh seeds the SAMPLE Prairie and extras books: glass and railing hardware are priced.
+  await expect(page.getByRole('alert', { name: 'MISSING_PRICE' })).toHaveCount(0);
   await shot(page, 'railing-saved');
 
   // The browser's solve and the api's (CpuPool) give one hash.

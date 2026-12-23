@@ -4,6 +4,7 @@ import {
   ImportProfileRules,
   northlineProfile,
   prairieProfile,
+  SAMPLE_BOOK,
   type ImportProfile,
 } from '@openglazier/pricing';
 import type { Prisma, PrismaClient } from '@prisma/client';
@@ -59,9 +60,25 @@ const PRAIRIE_V1: readonly Omit<Prisma.PriceBookLineCreateManyPriceBookInput, 'i
   { targetKind: 'process', targetKey: 'clip:corner', unit: 'each', costCents: 575n },
 ];
 
+const EXTRAS_NAME = 'SAMPLE – Generic Hardware & Extras';
+/** SAMPLE prices for what Prairie leaves out: the generic hardware, 1/4" and 3/4" glass, notches. */
+const EXTRAS_V1 = SAMPLE_BOOK.lines
+  .filter(
+    (l) => !PRAIRIE_V1.some((p) => p.targetKind === l.targetKind && p.targetKey === l.targetKey),
+  )
+  .map((l) => ({
+    targetKind: l.targetKind,
+    targetKey: l.targetKey,
+    unit: l.unit,
+    costCents: l.cost.cents,
+  }));
+
 /**
- * The SAMPLE catalogue: four suppliers with their SYNTHETIC import profiles, SAMPLE glass and one
- * active Prairie price book. Idempotent; it never overwrites rows the owner has edited.
+ * The SAMPLE catalogue: four suppliers with their SYNTHETIC import profiles, SAMPLE glass, one
+ * active Prairie price book, and a fifth SAMPLE supplier with an extras book (no key in both, so
+ * merge order never matters). Idempotent: a supplier that already has a book is skipped, so
+ * re-running it on an older SAMPLE install only adds the extras book and never overwrites rows the
+ * owner has edited.
  */
 export async function seedSampleCatalog(prisma: PrismaClient): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -92,15 +109,25 @@ export async function seedSampleCatalog(prisma: PrismaClient): Promise<void> {
         update: {},
       });
     }
-    if ((await tx.priceBook.count({ where: { supplierId: prairie } })) === 0) {
+    const extras = await tx.supplier.upsert({
+      where: { name: EXTRAS_NAME },
+      create: { name: EXTRAS_NAME, kind: 'hardware' },
+      update: {},
+    });
+    const books = [
+      [prairie, { minSqftQuarters: 12, roundUpToQuarter: true }, PRAIRIE_V1],
+      [extras.id, undefined, EXTRAS_V1],
+    ] as const;
+    for (const [supplierId, minBillable, lines] of books) {
+      if ((await tx.priceBook.count({ where: { supplierId } })) > 0) continue;
       await tx.priceBook.create({
         data: {
-          supplierId: prairie,
+          supplierId,
           version: 1,
           status: 'active',
           effectiveFrom: new Date('2026-07-01T00:00:00Z'),
-          minBillable: { minSqftQuarters: 12, roundUpToQuarter: true },
-          lines: { createMany: { data: [...PRAIRIE_V1] } },
+          ...(minBillable ? { minBillable } : {}),
+          lines: { createMany: { data: [...lines] } },
         },
       });
     }

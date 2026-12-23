@@ -155,8 +155,9 @@ describe('quote drafts', () => {
   it('retiring the pinned price book marks the line price-book-changed', async () => {
     const { item } = await designItem(ctx.job.id);
     const q = await line(ctx.quote, { kind: 'item', jobItemId: item.id });
-    const book = await db.prisma.priceBook.findFirstOrThrow({ where: { status: 'active' } });
-    await db.prisma.priceBook.update({ where: { id: book.id }, data: { status: 'retired' } });
+    const active = { status: 'active' as const };
+    const ids = (await db.prisma.priceBook.findMany({ where: active })).map((b) => b.id);
+    await db.prisma.priceBook.updateMany({ where: active, data: { status: 'retired' } });
     try {
       const again = await api.get<Quote>(`/api/quotes/${q.id}`);
       expect(first(optionOf(again).lines).stale).toBe('price-book-changed');
@@ -165,7 +166,7 @@ describe('quote drafts', () => {
       const res = await addLine(none.quote, { kind: 'item', jobItemId: other.id });
       expect([res.statusCode, codeOf(res)]).toEqual([422, 'NO_PRICE_BOOK']);
     } finally {
-      await db.prisma.priceBook.update({ where: { id: book.id }, data: { status: 'active' } });
+      await db.prisma.priceBook.updateMany({ where: { id: { in: ids } }, data: active });
     }
   });
 

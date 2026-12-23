@@ -184,7 +184,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   }
   if (command === 'seed-sample') {
     await seedSampleCatalog(io.prisma);
-    io.print('SAMPLE catalogue loaded (suppliers, SYNTHETIC import profiles, one price book).');
+    io.print('SAMPLE catalogue loaded (suppliers, SYNTHETIC import profiles, SAMPLE price books).');
     return 0;
   }
   io.print(USAGE);

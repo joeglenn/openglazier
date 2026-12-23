@@ -241,9 +241,8 @@ test('a named design is priced on save, listed under Designs with its price, and
   const sell = page.getByTestId('sell-price');
   await expect(sell).toHaveText(/^\$[\d,]+\.\d\d$/);
   const price = (await sell.textContent()) ?? '';
-  // The SAMPLE Prairie book prices glass and polish, not the generic hardware.
-  await expect(page.getByText('MISSING_PRICE')).toBeVisible();
-  await expect(page.getByText('GENERIC-HINGE', { exact: true }).first()).toBeVisible();
+  // The SAMPLE Prairie and extras books price the glass, polish and generic hardware.
+  await expect(page.getByRole('alert', { name: 'MISSING_PRICE' })).toHaveCount(0);
   await page.getByText('Cost and margin').click();
   await expect(page.getByText(/^Cost \$[\d,]+\.\d\d · margin -?\d+\.\d%$/)).toBeVisible();
   await shot(page, 'shower-priced');

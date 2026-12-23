@@ -16,6 +16,7 @@ import {
   ImportProfileRules,
   northlineProfile,
   prairieProfile,
+  SAMPLE_BOOK,
 } from '@openglazier/pricing';
 
 /**
@@ -61,7 +62,10 @@ function freshCatalog(): CatalogDb {
       chinookProfile,
     ],
   ] as const;
-  const suppliers: Supplier[] = sample.map(([name, kind]) => ({
+  const suppliers: Supplier[] = [
+    ...sample,
+    ['SAMPLE – Generic Hardware & Extras', 'hardware'] as const,
+  ].map(([name, kind]) => ({
     id: id(),
     version: 0,
     name,
@@ -94,6 +98,9 @@ function freshCatalog(): CatalogDb {
     line('process', 'cutout:outlet', 'each', '3100'),
     line('process', 'clip:corner', 'each', '575'),
   ];
+  const extras = SAMPLE_BOOK.lines
+    .filter((l) => !lines.some((p) => p.targetKind === l.targetKind && p.targetKey === l.targetKey))
+    .map((l) => line(l.targetKind, l.targetKey, l.unit, l.cost.cents.toString()));
   return {
     suppliers,
     glass: [
@@ -124,6 +131,17 @@ function freshCatalog(): CatalogDb {
         minBillable: { minSqftQuarters: 12, roundUpToQuarter: true },
         lineCount: lines.length,
         lines,
+      },
+      {
+        id: id(),
+        supplierId: suppliers[4]?.id ?? '',
+        version: 1,
+        status: 'active',
+        effectiveFrom: '2026-07-01T00:00:00.000Z',
+        sourceImportRunId: null,
+        minBillable: null,
+        lineCount: extras.length,
+        lines: extras,
       },
     ],
     runs: [],
