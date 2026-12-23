@@ -15,8 +15,12 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
+  "dependencies": {
+    "neverthrow": "catalog:"
+  },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",
+    "fast-check": "catalog:",
     "typescript": "catalog:"
   }
 }

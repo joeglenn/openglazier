@@ -1,1 +1,1 @@
-export const PACKAGE_NAME = '@openglazier/units';
+export { Length, NM_PER_INCH, NM_PER_MM, type InchDenominator } from './length.js';
