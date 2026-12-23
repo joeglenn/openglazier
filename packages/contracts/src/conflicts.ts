@@ -1,5 +1,6 @@
 // Scheduling conflicts are warnings, computed here so the api and the MSW mock agree.
 import type { WorkOrderKind } from './sales.js';
+import type { Conflict } from './scheduling.js';
 
 export interface VisitSlot {
   readonly id: string;
@@ -22,14 +23,6 @@ export interface BlockSlot {
 /** Drive minutes between two sites, or null when either has no coordinates. */
 export type DriveMinutes = (fromSiteId: string, toSiteId: string) => number | null;
 
-// TODO(Task 1): return `Conflict` from scheduling.ts once lane 0's contracts merge (same shape).
-interface FoundConflict {
-  readonly code: 'CREW_DOUBLE_BOOKED' | 'CREW_BLOCKED' | 'TRAVEL_TOO_SHORT' | 'MATERIALS_NOT_READY';
-  readonly message: string;
-  readonly crewMemberId: string | null;
-  readonly otherVisitId: string | null;
-}
-
 const ms = Date.parse;
 const utcTime = (iso: string): string => new Date(iso).toISOString().slice(11, 16);
 const overlaps = (a: { startsAt: string; endsAt: string }, s: number, e: number): boolean =>
@@ -45,13 +38,13 @@ export function findConflicts(
     readonly crewNames: ReadonlyMap<string, string>;
     readonly time?: (iso: string) => string;
   },
-): FoundConflict[] {
+): Conflict[] {
   if (!v.live) return [];
   const time = o.time ?? utcTime;
   const s = ms(v.startsAt);
   const e = ms(v.endsAt);
-  const found: { c: FoundConflict; name: string; at: number }[] = [];
-  const add = (c: FoundConflict, name: string, at: number): void => {
+  const found: { c: Conflict; name: string; at: number }[] = [];
+  const add = (c: Conflict, name: string, at: number): void => {
     found.push({ c, name, at });
   };
 

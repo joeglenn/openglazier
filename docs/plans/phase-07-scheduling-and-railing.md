@@ -556,7 +556,6 @@ it('an empty day says "No visits"', () => {
 
 - `runSheetHtml(b, { date, crew, visits })` has no `timeZone`: times print in `b.timezone`, as every other `packages/documents` template does. Task 8 passes `companyBranding` and drops the field.
 - `RunSheetVisit.kind` is `WorkOrderKind` from contracts (same three values). Each visit block avoids a page break inside it.
-- `findConflicts` returns a local `FoundConflict` of the same shape as Task 1's `Conflict` (Task 1 was not pushed when Task 3 shipped); `TODO(Task 1)` in `conflicts.ts` swaps it at merge.
 - `TRAVEL_TOO_SHORT` messages start with the crew name ("Ana: 0 min between visits, 64 needed (49 min drive + 15)"). A visit with no site on either side still gets the travel check, with the drive time unknown; only two equal non-null sites skip it.
 
 ---
