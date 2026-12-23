@@ -165,6 +165,7 @@ export interface JobService {
 export function createJobService(
   prisma: PrismaClient,
   quoteSummaries: (jobId: string) => Promise<JobDetail['quotes']>,
+  poSummaries: (jobId: string) => Promise<JobDetail['purchaseOrders']>,
 ): JobService {
   const findJob = async (id: string) => {
     const j = await prisma.job.findUnique({ where: { id }, include: JOB_INCLUDE });
@@ -213,6 +214,7 @@ export function createJobService(
         quotes: await quoteSummaries(id),
         tasks: await listTasks(prisma, id),
         workOrders: await listWorkOrders(prisma, id),
+        purchaseOrders: await poSummaries(id),
       };
     },
 

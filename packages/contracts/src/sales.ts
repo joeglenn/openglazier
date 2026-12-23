@@ -313,8 +313,7 @@ export const JobDetailSchema = JobSchema.extend({
   progress: JobProgressSchema,
   tasks: z.array(TaskSchema),
   workOrders: z.array(WorkOrderSchema),
-  // TODO(Task 8): required once purchase orders are returned.
-  purchaseOrders: z.array(PurchaseOrderSummarySchema).optional(),
+  purchaseOrders: z.array(PurchaseOrderSummarySchema),
 });
 
 // Quote write bodies: every one carries the quote's `version`.

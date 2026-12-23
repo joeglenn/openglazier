@@ -642,6 +642,16 @@ it('an expected date of today is not overdue in America/Edmonton at 23:30 local'
 - [ ] **Step 4: Run** the same command + contract + route-table tests → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(reporting): one-page dashboard of status-date cards with hide and reorder"`
 
+### Deviations (Tasks 5–8, branch `p6-laneB-sales-reporting`)
+
+- The branch carries lane D's `feat(web): phase 6 data layer and MSW mocks` and lane C's three procurement commits (cherry-picked unchanged), so the required `Job`/`JobDetail` fields have a mock that returns them and Task 8 has `overduePurchaseOrders`. `phase6-handlers.test.ts` drops three `status?.` now that `status` is required.
+- Task 5: `JobInput.customStatusId` defaults to `null`, so a `PUT /jobs/:id` without it clears the custom status (a full replace, like `siteId`). `createJob` still accepts input without it (lead conversion). A taken custom-status name is `400` on `name`, as sales.md says, not the shared `409` of `dbConflicts`.
+- Task 6: `TASK_BLOCKED`, `TASK_HAS_DEPENDENTS` and `WO_LOCKED` are a sales-local `SalesConflictError` (a `DomainError` with status 409, as `IllegalTransitionError` is) instead of widening the shared `ConflictError` codes. `GET /tasks` requires `?due=`. `companyToday` lives in sales; procurement has the same helper, fold them into one later.
+- Task 7: only a `DRAFT` work order can be edited (sales.md and the web mock), not `DRAFT` and `ISSUED` as the task text said. `cancel` writes a diary entry but no audit row (Global Constraints lists `wo.issue` and `wo.complete` only). The picking list groups by SKU and cut length. The WO service takes the app's `units()` instead of reading the company row itself.
+- Task 7: `svg.views` is tested by calling the task directly (`shared/cpu/tasks.test.ts`); `shared/pdf/work-order-pdf.test.ts` prints a SYNTHETIC installation report through real Chromium (`test:pdf`).
+- Task 8: the plan's timezone case had its dates the wrong way round: at 23:30 local on Dec 10, an expected date of Dec 10 is **not** overdue and Dec 9 is (a UTC "today" would call Dec 10 overdue). The test sets the company timezone to `America/Regina`, because tzdata 2026e puts Alberta on permanent UTC−6, so `America/Edmonton` in December 2026 depends on the runtime's tzdata.
+- Task 8: `JobDetail.purchaseOrders` comes from `pos.list({ jobId })`, passed to the job service in `app.ts` (sales must not import procurement, which imports sales); `app.ts` hoists `const pos` for it. Card items tie on `since` by label (so by number); `groups` keep first-seen order; saving dashboard settings is not audited (layout only). `quotes-follow-up` reads `since` from `quotes.sent_at`, since `QuoteSummary` has no `sentAt`.
+
 ---
 
 ## Lane C: api procurement

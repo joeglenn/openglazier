@@ -33,6 +33,8 @@ import {
   createReworkService,
   procurementRoutes,
 } from './modules/procurement/index.js';
+import { reportingRoutes } from './modules/reporting/routes.js';
+import { createDashboardService } from './modules/reporting/service.js';
 import {
   createJobService,
   createPortalService,
@@ -142,7 +144,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     clock,
   });
   void app.register(salesRoutes, {
-    jobs: createJobService(prisma, (jobId) => quotes.list({ jobId })),
+    jobs: createJobService(
+      prisma,
+      (jobId) => quotes.list({ jobId }),
+      (jobId) => pos.list({ jobId }),
+    ),
     quotes,
     statuses: createStatusService(prisma),
     tasks: createTaskService(prisma, clock),
@@ -170,19 +176,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   void app.register(diaryRoutes, { diary: createDiaryService(prisma, storage) });
   // ── procurement (Phase 6 lane C)
-  void app.register(procurementRoutes, {
-    pos: createPurchaseOrderService({
-      prisma,
-      designs,
-      activeBooks: () => catalog.activeBooks(),
-      units,
-      clock,
-      cpu,
-      storage,
-      pdf: deps.pdf,
-    }),
-    reworks: createReworkService(prisma),
-    config,
+  const pos = createPurchaseOrderService({
+    prisma,
+    designs,
+    activeBooks: () => catalog.activeBooks(),
+    units,
+    clock,
+    cpu,
+    storage,
+    pdf: deps.pdf,
+  });
+  void app.register(procurementRoutes, { pos, reworks: createReworkService(prisma), config });
+  // ── reporting (Phase 6 lane B)
+  void app.register(reportingRoutes, {
+    dashboard: createDashboardService({ prisma, quotes, clock }),
   });
   return app;
 }

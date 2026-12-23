@@ -75,6 +75,8 @@ import {
   TaskSchema,
   WorkOrderInputSchema,
   WorkOrderSchema,
+  DashboardSchema,
+  DashboardSettingsSchema,
   LineCreateSchema,
   LineUpdateSchema,
   OptionWriteSchema,
@@ -1688,6 +1690,34 @@ describe('auth-setup contract v1.3', () => {
       const costing = { route: '/api/jobs/:id/costing', auth };
       await ok({ ...costing, url: `/api/jobs/${job.id}/costing` }, 200, JobCostingSchema);
       await problem({ ...costing, url: `/api/jobs/${line.id}/costing` }, 404, 'NOT_FOUND');
+    });
+  });
+
+  describe('reporting contract v1', () => {
+    it('dashboard and its settings', async () => {
+      const settings = { url: '/api/settings/dashboard', auth };
+      await ok(settings, 200, DashboardSettingsSchema);
+      const saved = await ok(
+        {
+          ...settings,
+          method: 'PUT',
+          payload: DashboardSettingsSchema.parse({
+            order: ['tasks-due'],
+            hidden: ['overdue-invoices'],
+          }),
+        },
+        200,
+        DashboardSettingsSchema,
+      );
+      expect(saved.order[0]).toBe('tasks-due');
+      await problem(
+        { ...settings, method: 'PUT', payload: { order: ['weather'], hidden: [] } },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const { cards } = await ok({ url: '/api/dashboard', auth }, 200, DashboardSchema);
+      expect(cards.map((c) => c.id)).not.toContain('overdue-invoices');
+      expect(cards.find((c) => c.id === 'overdue-pos')?.groups).toBeDefined();
     });
   });
 
