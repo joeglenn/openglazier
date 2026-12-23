@@ -28,6 +28,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError, errorMessage } from '../../api/client.js';
 import { designApi, designQuery, designsQuery, downloadDxf } from './api.js';
+import { cutListCsv, downloadCsv } from './cut-list-csv.js';
 import { Diagnostics } from './Diagnostics.js';
 import { PricePanel } from './PricePanel.js';
 import { InstallSheet } from './install-sheet.js';
@@ -384,37 +385,48 @@ export function Views({
 
 export function CutList({ result, units }: { result: DesignResult; units: UnitSystem }) {
   return (
-    <Table.ScrollContainer minWidth={320}>
-      <Table aria-label="Cut list" striped>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Panel</Table.Th>
-            <Table.Th>Width</Table.Th>
-            <Table.Th>Height</Table.Th>
-            <Table.Th>Shape</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {result.panels.map((p) => {
-            const notches = p.features.filter((f) => f.kind === 'notch').length;
-            const holes = p.shape.holes.length;
-            return (
-              <Table.Tr key={p.id}>
-                <Table.Td>{`${p.id} (${p.role})`}</Table.Td>
-                {/* formatCut rounds down: a printed cut size is never oversize. */}
-                <Table.Td>{formatCut(p.cutSize.widthTicks, 16, units)}</Table.Td>
-                <Table.Td>{formatCut(p.cutSize.heightTicks, 16, units)}</Table.Td>
-                <Table.Td>
-                  {shapeOf(p)}
-                  {notches > 0 && `, ${String(notches)} notch${notches > 1 ? 'es' : ''}`}
-                  {holes > 0 && `, ${String(holes)} cut-out${holes > 1 ? 's' : ''}`}
-                </Table.Td>
-              </Table.Tr>
-            );
-          })}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+    <>
+      <Button
+        size="xs"
+        variant="default"
+        onClick={() => {
+          downloadCsv(cutListCsv(result, units), 'finished-glass-sizes.csv');
+        }}
+      >
+        Export glass sizes (CSV)
+      </Button>
+      <Table.ScrollContainer minWidth={320}>
+        <Table aria-label="Cut list" striped>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Panel</Table.Th>
+              <Table.Th>Width</Table.Th>
+              <Table.Th>Height</Table.Th>
+              <Table.Th>Shape</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {result.panels.map((p) => {
+              const notches = p.features.filter((f) => f.kind === 'notch').length;
+              const holes = p.shape.holes.length;
+              return (
+                <Table.Tr key={p.id}>
+                  <Table.Td>{`${p.id} (${p.role})`}</Table.Td>
+                  {/* formatCut rounds down: a printed cut size is never oversize. */}
+                  <Table.Td>{formatCut(p.cutSize.widthTicks, 16, units)}</Table.Td>
+                  <Table.Td>{formatCut(p.cutSize.heightTicks, 16, units)}</Table.Td>
+                  <Table.Td>
+                    {shapeOf(p)}
+                    {notches > 0 && `, ${String(notches)} notch${notches > 1 ? 'es' : ''}`}
+                    {holes > 0 && `, ${String(holes)} cut-out${holes > 1 ? 's' : ''}`}
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </>
   );
 }
 
