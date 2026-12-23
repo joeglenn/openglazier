@@ -45,7 +45,8 @@ describe('login', () => {
     );
     renderApp('/login');
     await signIn();
-    expect(await screen.findByText(/try again in 30 s/i)).toBeInTheDocument();
+    // The window started 14.5 min ago, so a slow runner can already be a second or two in.
+    expect(await screen.findByText(/try again in (2\d|30) s/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeDisabled();
   });
 
