@@ -7,6 +7,8 @@ export {
   type TaxPolicy,
   type TaxableLine,
 } from './tax.js';
+export { bulkAdjust } from './bulk-adjust.js';
+export { compareVendors } from './compare.js';
 export { billableSqftQuarters, TICKS2_PER_SQFT, TICKS_PER_FOOT } from './area.js';
 export {
   priceDesign,
