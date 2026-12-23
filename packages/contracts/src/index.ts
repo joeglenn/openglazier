@@ -5,3 +5,4 @@ export * from './catalog.js';
 export * from './crm.js';
 export * from './sales.js';
 export * from './diary.js';
+export * from './flat-glass.js';

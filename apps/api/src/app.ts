@@ -15,6 +15,8 @@ import { createSettingsService } from './modules/account/settings.service.js';
 import { setupRoutes } from './modules/account/setup.routes.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { createDesignRepo, createDesignService, designRoutes } from './modules/design/index.js';
+import { flatGlassRoutes } from './modules/flat-glass/routes.js';
+import { createFlatGlassService } from './modules/flat-glass/service.js';
 import { importRoutes } from './modules/catalog/import.routes.js';
 import { createImportService } from './modules/catalog/import.service.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
@@ -117,6 +119,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     imports: createImportService(prisma, cpu, storage, clock),
     config,
   });
+  void app.register(flatGlassRoutes, { flat: createFlatGlassService(prisma) });
   // ── sales (Phase 5a lane C)
   const quotes = createQuoteService({
     prisma,

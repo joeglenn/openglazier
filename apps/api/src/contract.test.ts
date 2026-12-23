@@ -40,6 +40,10 @@ import {
   DesignSchema,
   DesignSolveSchema,
   DesignUpdateSchema,
+  DxfImportProfileDtoSchema,
+  DxfImportProfileInputSchema,
+  PanelLibraryItemDtoSchema,
+  PanelLibraryItemInputSchema,
   DomainCheckRequestSchema,
   DomainCheckResponseSchema,
   DomainUpdateSchema,
@@ -81,7 +85,7 @@ import {
   PortalQuestionSchema,
   PortalQuoteSchema,
 } from '@openglazier/contracts';
-import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
+import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Secret, TOTP } from 'otpauth';
@@ -657,6 +661,59 @@ describe('auth-setup contract v1.3', () => {
       ProblemSchema,
     );
     expect(fresh.code).toBe('NOT_FOUND');
+  });
+
+  it('flat-glass v1', async () => {
+    const crud = async (url: string, dto: z.ZodType, body: object, bad: object) => {
+      const created = await ok({ method: 'POST', url, payload: body, auth }, 201, dto);
+      const { id, version } = created as { id: string; version: number };
+      await ok({ url, auth }, 200, dto.array());
+      const route = `${url}/:id`;
+      const put = {
+        method: 'PUT' as const,
+        url: `${url}/${id}`,
+        route,
+        payload: { ...body, version },
+        auth,
+      };
+      await ok(put, 200, dto);
+      await problem(put, 409, 'CONFLICT');
+      await problem({ method: 'POST', url, payload: bad, auth }, 400, 'VALIDATION_FAILED');
+      await noContent({ method: 'DELETE', url: `${url}/${id}`, route, auth });
+      await problem({ method: 'DELETE', url: `${url}/${id}`, route, auth }, 404, 'NOT_FOUND');
+    };
+    await crud(
+      '/api/dxf-import-profiles',
+      DxfImportProfileDtoSchema,
+      DxfImportProfileInputSchema.parse({ name: 'Proliner mm', profile: { units: 'mm' } }),
+      { name: 'Bad', profile: { units: 'yd' } },
+    );
+    const piece = {
+      id: 'p1',
+      shape: { kind: 'circle', diameter: { valueTicks: 42 * 8128, accuracy: 'accurate' } },
+      glass: { type: 'clear', thicknessTicks: 6096 },
+    };
+    await crud(
+      '/api/panel-library',
+      PanelLibraryItemDtoSchema,
+      PanelLibraryItemInputSchema.parse({ name: 'Tabletop 42', piece }),
+      { name: 'Bad', piece: { ...piece, glass: {} } },
+    );
+    const [lite] = DESIGN_MODULES['flat-glass'].templates();
+    const flat = await ok(
+      {
+        method: 'POST',
+        url: '/api/designs',
+        payload: DesignCreateSchema.parse({ moduleId: 'flat-glass', input: lite?.input }),
+        auth,
+      },
+      201,
+      DesignSchema,
+    );
+    expect([flat.moduleId, flat.result.diagnostics.filter((d) => d.severity === 'error')]).toEqual([
+      'flat-glass',
+      [],
+    ]);
   });
 
   it('sales v1: jobs and job items; catalog v1.1: item categories', async () => {

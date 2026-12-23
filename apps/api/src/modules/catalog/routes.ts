@@ -24,7 +24,7 @@ export const IdParams = z.object({ id: z.uuid() });
 /** The contract's input, plus the stored profile checked against the pricing schema. */
 const ImportProfileBody = ImportProfileInputSchema.extend({ profile: ImportProfileRules });
 
-function crudRoutes<S extends z.ZodObject>(
+export function crudRoutes<S extends z.ZodObject>(
   app: FastifyInstance,
   path: string,
   input: S,

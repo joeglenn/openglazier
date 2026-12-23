@@ -1,4 +1,4 @@
-# Design API contract (v1.1)
+# Design API contract (v1.2)
 
 Owner: the design context (`apps/api/src/modules/design`). Zod mirror: `packages/contracts/src/design.ts`. Every route needs a session and, on non-GET, the `x-csrf-token` header, and can return the common errors in [auth-setup.md](./auth-setup.md#errors-every-authenticated-route-can-return-v13). Errors are `application/problem+json`. Lengths are integer ticks (1/8128").
 
@@ -6,20 +6,20 @@ Owner: the design context (`apps/api/src/modules/design`). Zod mirror: `packages
 
 A design is one module's input plus the server's result for it.
 
-| Field                    | Type                         | Notes                                                                                                                                                                                                    |
-| ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                     | uuid                         |                                                                                                                                                                                                          |
-| `name`                   | string, 1–120 chars          | The owner's name for it, trimmed. Default `"Untitled design"`. (v1.1)                                                                                                                                    |
-| `version`                | int ≥ 0                      | Starts at 0 and goes up by 1 on every stored change. Send it back on `PUT`.                                                                                                                              |
-| `moduleId`               | `"test-panel"` \| `"shower"` | Each later designer adds its id.                                                                                                                                                                         |
-| `moduleVersion`          | int ≥ 1                      | The module version that produced `result`.                                                                                                                                                               |
-| `rules`                  | RuleSet                      | The rule set **snapshotted when the design was created**. Every later solve uses it, so a change to the defaults never moves a saved design. Solve in the browser with these rules to get the same hash. |
-| `input`                  | object                       | Module-specific. An input the module's schema rejects is still stored; `result.diagnostics` then holds one `INPUT_INVALID` error per problem.                                                            |
-| `result`                 | DesignResult                 | `{ panels, hardware, labour, diagnostics, scene, plan }` from `@openglazier/core/design-engine`.                                                                                                         |
-| `resultHash`             | 16 hex chars                 | FNV-1a 64-bit over the canonical JSON of `result`.                                                                                                                                                       |
-| `price`                  | PriceSummary                 | The server's price of `result` from the design's **pinned price books**; see [Price](#price-v11). (v1.1)                                                                                                 |
-| `createdAt`, `updatedAt` | ISO 8601                     |                                                                                                                                                                                                          |
-| `clientHashMatches`      | boolean?                     | Only on a write that sent `clientHash`.                                                                                                                                                                  |
+| Field                    | Type                                           | Notes                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | uuid                                           |                                                                                                                                                                                                          |
+| `name`                   | string, 1–120 chars                            | The owner's name for it, trimmed. Default `"Untitled design"`. (v1.1)                                                                                                                                    |
+| `version`                | int ≥ 0                                        | Starts at 0 and goes up by 1 on every stored change. Send it back on `PUT`.                                                                                                                              |
+| `moduleId`               | `"test-panel"` \| `"shower"` \| `"flat-glass"` | Each later designer adds its id; `"flat-glass"` since v1.2.                                                                                                                                              |
+| `moduleVersion`          | int ≥ 1                                        | The module version that produced `result`.                                                                                                                                                               |
+| `rules`                  | RuleSet                                        | The rule set **snapshotted when the design was created**. Every later solve uses it, so a change to the defaults never moves a saved design. Solve in the browser with these rules to get the same hash. |
+| `input`                  | object                                         | Module-specific. An input the module's schema rejects is still stored; `result.diagnostics` then holds one `INPUT_INVALID` error per problem.                                                            |
+| `result`                 | DesignResult                                   | `{ panels, hardware, labour, diagnostics, scene, plan }` from `@openglazier/core/design-engine`.                                                                                                         |
+| `resultHash`             | 16 hex chars                                   | FNV-1a 64-bit over the canonical JSON of `result`.                                                                                                                                                       |
+| `price`                  | PriceSummary                                   | The server's price of `result` from the design's **pinned price books**; see [Price](#price-v11). (v1.1)                                                                                                 |
+| `createdAt`, `updatedAt` | ISO 8601                                       |                                                                                                                                                                                                          |
+| `clientHashMatches`      | boolean?                                       | Only on a write that sent `clientHash`.                                                                                                                                                                  |
 
 Every stored version also lands in the append-only `design_revisions` table (version, module version, input, hash).
 
@@ -57,5 +57,6 @@ The browser solves live in a Web Worker; the server solves again in its CpuPool,
 
 ## Changelog
 
+- v1.2: `moduleId` `"flat-glass"` ([flat-glass.md](./flat-glass.md)); new designs snapshot `DESIGN_DEFAULT_RULES` (the engine defaults plus every module's namespaced params), which solves shower designs to the same hashes as before.
 - v1.1: `name` (create, update, list), `price` on every design and `sell` on list rows, price books pinned at creation, `CATALOG_SAMPLE`; shower module version 2 (knee-wall clamps).
 - v1: first version.

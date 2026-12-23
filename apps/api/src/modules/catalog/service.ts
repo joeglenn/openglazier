@@ -53,7 +53,7 @@ export interface Resource<In, Out> {
 
 export { dbConflicts } from '../../shared/db/conflicts.js';
 
-function resource<Row, In, Out>(
+export function resource<Row, In, Out>(
   entity: string,
   toDto: (row: Row) => Out,
   db: {

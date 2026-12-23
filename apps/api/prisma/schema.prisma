@@ -766,3 +766,31 @@ model Attachment {
   @@index([diaryEntryId])
   @@map("attachments")
 }
+
+// ── flat-glass (0006_flat_glass) ── keep this block contiguous for easy merges.
+
+/// A saved `DxfImportProfile` (packages/render), stored with its defaults; built-ins are code.
+model DxfImportProfile {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  profile   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@map("dxf_import_profiles")
+}
+
+/// One reusable flat-glass `Piece` (packages/core), stored with its defaults (spec D3).
+model PanelLibraryItem {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  piece     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@map("panel_library")
+}
