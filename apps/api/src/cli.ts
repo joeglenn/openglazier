@@ -1,26 +1,46 @@
 #!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
+import { basename } from 'node:path';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { text } from 'node:stream/consumers';
-import { PASSWORD_MIN_LENGTH } from '@openglazier/contracts';
+import {
+  CommitImportInputSchema,
+  PASSWORD_MIN_LENGTH,
+  SupplierInputSchema,
+} from '@openglazier/contracts';
+import { ImportProfileRules } from '@openglazier/pricing';
 import type { PrismaClient } from '@prisma/client';
+import { ZodError } from 'zod';
 import { loadConfig } from './config.js';
 import { setPassword } from './modules/account/auth.service.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import {
+  createImportService,
+  profileRules,
+  type ImportService,
+} from './modules/catalog/import.service.js';
 import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
 import { loadHardwareProfile } from './modules/design/index.js';
+import { createCpuPool } from './shared/cpu/cpu-pool.js';
+import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
+import { AppError, ValidationError } from './shared/errors.js';
+import { createFsStorage } from './shared/storage/object-storage.js';
 
 export interface CliIo {
   readonly prisma: PrismaClient;
   readonly clock: () => Date;
   readonly print: (line: string) => void;
   readonly readStdin: () => Promise<string>;
+  /** Only `import-price-sheet` uses it. */
+  readonly imports?: ImportService;
 }
 
 const USAGE =
-  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier load-hardware-profile < profile.json';
+  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier load-hardware-profile < profile.json | openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file>';
 
 async function resetPassword(email: string | undefined, io: CliIo): Promise<number> {
   const user =
@@ -41,9 +61,102 @@ async function resetPassword(email: string | undefined, io: CliIo): Promise<numb
   return 0;
 }
 
+/** The web import wizard's upload → preview → commit, from the owner's shell. */
+async function importPriceSheet(args: readonly string[], io: CliIo): Promise<number> {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: [...args],
+      options: {
+        supplier: { type: 'string' },
+        profile: { type: 'string' },
+        'effective-from': { type: 'string' },
+        commit: { type: 'boolean', default: false },
+      },
+      allowPositionals: true,
+    });
+  } catch {
+    parsed = undefined; // an unknown or valueless flag
+  }
+  if (parsed === undefined) {
+    io.print(USAGE);
+    return 2;
+  }
+  const { values, positionals } = parsed;
+  const { supplier: name, profile: profilePath } = values;
+  const [sheetPath] = positionals;
+  if (name === undefined || profilePath === undefined || sheetPath === undefined || !io.imports) {
+    io.print(USAGE);
+    return 2;
+  }
+  const { effectiveFrom } = CommitImportInputSchema.parse({
+    effectiveFrom: values['effective-from'],
+  });
+  const rules = profileRules(await readFile(profilePath, 'utf8'));
+  const bytes = await readFile(sheetPath);
+
+  const supplier = await io.prisma.supplier.upsert({
+    where: { name },
+    create: SupplierInputSchema.parse({ name, kind: 'glass' }),
+    update: {},
+  });
+  const saved = await io.prisma.importProfile.findUnique({ where: { name } });
+  const profile =
+    saved === null
+      ? await io.prisma.importProfile.create({
+          data: { name, supplierId: supplier.id, profile: rules },
+        })
+      : // jsonb reorders keys, so compare parsed values, not text.
+        isDeepStrictEqual(ImportProfileRules.safeParse(saved.profile).data, rules)
+        ? saved
+        : await io.prisma.importProfile.update({
+            where: { id: saved.id },
+            data: { profile: rules, version: { increment: 1 } },
+          });
+
+  const { run } = await io.imports.upload(profile.id, { fileName: basename(sheetPath), bytes });
+  const { added, changed, removed, unchanged } = run.diff;
+  const suspicious = changed.filter((c) => c.suspicious).length;
+  io.print(
+    `${String(run.summary.lines)} lines: ${String(added.length)} added, ${String(changed.length)} changed, ${String(removed.length)} removed, ${String(unchanged)} unchanged; ${String(suspicious)} suspicious.`,
+  );
+  const byCode = new Map<string, number>();
+  for (const e of run.errors) byCode.set(e.code, (byCode.get(e.code) ?? 0) + 1);
+  io.print(
+    `Row errors: ${byCode.size === 0 ? 'none' : [...byCode].map(([c, n]) => `${c} ${String(n)}`).join(', ')}.`,
+  );
+  if (!values.commit) {
+    io.print(`Preview only (run ${run.id}); add --commit to make it the active price book.`);
+    return 0;
+  }
+  const { result, created } = await io.imports.commit(
+    run.id,
+    { actorId: null, ip: 'cli' },
+    effectiveFrom === undefined ? undefined : new Date(`${effectiveFrom}T00:00:00Z`),
+  );
+  io.print(
+    created
+      ? `Committed price book v${String(result.version)}, effective ${effectiveFrom ?? 'today'}.`
+      : `Nothing changed; price book v${String(result.version)} stays active.`,
+  );
+  return 0;
+}
+
 /** `openglazier <command>`; returns the exit code. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const [command, arg] = argv;
+  if (command === 'import-price-sheet') {
+    try {
+      return await importPriceSheet(argv.slice(1), io);
+    } catch (thrown) {
+      const err = thrown instanceof ZodError ? new ValidationError(thrown) : thrown;
+      if (!(err instanceof AppError)) throw err;
+      io.print(`${err.code}: ${err.message}`);
+      if (err instanceof ValidationError)
+        for (const i of err.issues) io.print(`${i.path.map(String).join('.')}: ${i.message}`);
+      return 1;
+    }
+  }
   if (command === 'reset-password') return resetPassword(arg, io);
   if (command === 'setup-token') {
     const setup = createSetupService(io.prisma, createSessionStore(io.prisma), io.clock);
@@ -78,17 +191,26 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
 
 const entry = process.argv[1];
 if (entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url)) {
-  const prisma = createPrisma(loadConfig(process.env).databaseUrl);
+  const config = loadConfig(process.env);
+  const prisma = createPrisma(config.databaseUrl);
+  const cpu = createCpuPool({ maxThreads: 1 });
+  const storage = createFsStorage(
+    config.storageRoot,
+    deriveKey(config.encryptionKey, 'storage-url'),
+  );
+  const clock = () => new Date();
   try {
     process.exitCode = await runCli(process.argv.slice(2), {
       prisma,
-      clock: () => new Date(),
+      clock,
       print: (line) => {
         process.stdout.write(`${line}\n`);
       },
       readStdin: () => text(process.stdin),
+      imports: createImportService(prisma, cpu, storage, clock),
     });
   } finally {
+    await cpu.destroy();
     await prisma.$disconnect();
   }
 }

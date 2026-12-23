@@ -104,6 +104,11 @@ Profile tables (v1.2 adds the `matrix` layout and the fields marked new; the sch
 - **Idempotent:** the file is stored content-addressed (`sha256`). Uploading the same bytes with the same profile version while that run is still `previewed` returns that run. Committing a run whose diff is empty (no added, removed or changed lines, same minimum billable area) creates no version: it marks the run `committed` and answers `200` with the active version.
 - **Dated:** `effectiveFrom` is the date printed on the supplier's sheet; the new book takes it (UTC midnight), or the commit time without it. Quotes warn `PRICE_BOOK_STALE` when it is old (sales.md v1.2).
 - **Commit** is one transaction: it checks the run is still `previewed` and that the supplier's active version is still the one the preview diffed against, retires that version, writes the new `active` version with its lines, and writes the audit entry `pricebook.commit`.
+- **From the shell:** `openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file>` runs this same upload and commit for the owner, without the web wizard (`docs/ops/README.md`).
+  - It finds or creates the supplier (kind `glass`) by exact name.
+  - It saves the profile JSON as the import profile of the same name. The JSON is validated like `POST /catalog/import-profiles`, and a changed profile bumps `version`.
+  - It previews and prints the line counts, the suspicious changes and the row errors by `code`. Only with `--commit` does it commit (audit `pricebook.commit`, with no actor).
+  - Errors print `<code>: <message>`, plus `<path>: <message>` for each invalid field, and exit 1. Bad arguments print the usage and exit 2.
 
 | Status | `code`              | When                                                                                                         |
 | ------ | ------------------- | ------------------------------------------------------------------------------------------------------------ |

@@ -112,6 +112,25 @@ const summaryDto = (row: RunRow): ImportRunSummary =>
     createdAt: row.createdAt.toISOString(),
   });
 
+/** Profile JSON text → rules; a 400 with paths under `profile.` otherwise. */
+export function profileRules(profileJson: string): ImportProfileRules {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(profileJson);
+  } catch {
+    throw new ValidationError([
+      { code: 'custom', path: ['profile'], message: 'Not valid JSON', input: undefined },
+    ]);
+  }
+  const rules = ImportProfileRules.safeParse(raw);
+  if (!rules.success) {
+    throw new ValidationError(
+      rules.error.issues.map((i) => ({ ...i, path: ['profile', ...i.path] })),
+    );
+  }
+  return rules.data;
+}
+
 export function createImportService(
   prisma: PrismaClient,
   cpu: CpuPool,
@@ -290,21 +309,7 @@ export function createImportService(
     },
 
     async check(profileJson, file) {
-      let raw: unknown;
-      try {
-        raw = JSON.parse(profileJson);
-      } catch {
-        throw new ValidationError([
-          { code: 'custom', path: ['profile'], message: 'Not valid JSON', input: undefined },
-        ]);
-      }
-      const rules = ImportProfileRules.safeParse(raw);
-      if (!rules.success) {
-        throw new ValidationError(
-          rules.error.issues.map((i) => ({ ...i, path: ['profile', ...i.path] })),
-        );
-      }
-      const { tables, result } = await parse(rules.data, file, {
+      const { tables, result } = await parse(profileRules(profileJson), file, {
         id: 'check',
         supplierId: 'check',
         version: 1,
