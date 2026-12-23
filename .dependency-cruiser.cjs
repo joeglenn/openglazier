@@ -60,6 +60,7 @@ module.exports = {
     onlyImports('core', []),
     onlyImports('pricing', ['core', 'contracts']),
     onlyImports('contracts', ['core']),
+    onlyImports('render', ['core']),
     coreFolders('units', '^packages/core/src/units/', ['units']),
     coreFolders('geometry', '^packages/core/src/geometry/', ['geometry', 'units']),
     coreFolders('design-engine', '^packages/core/src/design-engine/', [

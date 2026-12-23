@@ -131,23 +131,27 @@ function clipCutter(base: Shape, f: Extract<Feature, { kind: 'corner-clip' }>): 
   return { ok: true, shape, mustBeInside: true };
 }
 
-function cutoutCutter(
-  f: Extract<Feature, { kind: 'cutout' }>,
-  defs: ReadonlyMap<string, CutoutDef>,
-): Cutter {
-  const def = defs.get(f.defId);
-  if (!def) return fail('CUTOUT_DEF_MISSING', `Cutout ${f.id}: no cutout named ${f.defId}`);
+/** The cutout's shape moved to `f.at` and turned by `f.rotation` (exact: 90° steps only). */
+export function placeCutout(f: Extract<Feature, { kind: 'cutout' }>, def: CutoutDef): Shape {
   const [cos, sin] = ({ 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] } as const)[f.rotation];
   const place = ({ x, y, bulge }: Vertex): Vertex => ({
     x: f.at.x + x * cos - y * sin || 0,
     y: f.at.y + x * sin + y * cos || 0,
     bulge,
   });
-  const shape = {
+  return {
     outer: { vertices: def.shape.outer.vertices.map(place) },
     holes: def.shape.holes.map((h) => ({ vertices: h.vertices.map(place) })),
   };
-  return { ok: true, shape, mustBeInside: true };
+}
+
+function cutoutCutter(
+  f: Extract<Feature, { kind: 'cutout' }>,
+  defs: ReadonlyMap<string, CutoutDef>,
+): Cutter {
+  const def = defs.get(f.defId);
+  if (!def) return fail('CUTOUT_DEF_MISSING', `Cutout ${f.id}: no cutout named ${f.defId}`);
+  return { ok: true, shape: placeCutout(f, def), mustBeInside: true };
 }
 
 function cutterFor(base: Shape, f: Feature, defs: ReadonlyMap<string, CutoutDef>): Cutter {

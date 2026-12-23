@@ -13,3 +13,4 @@ export {
   type ParseLengthErrorKind,
   type Result,
 } from './parse.js';
+export { formatCut, formatMeasured, type UnitSystem } from './format.js';

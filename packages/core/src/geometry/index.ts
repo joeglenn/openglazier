@@ -4,6 +4,7 @@ export {
   arcOf,
   area2,
   cross,
+  edges,
   pointInRing,
   rect,
   tessellate,
@@ -16,6 +17,7 @@ export type { Diagnostic } from './diagnostic.js';
 export {
   EDGEWORK_KINDS,
   applyFeatures,
+  placeCutout,
   type CutoutDef,
   type EdgeworkKind,
   type Feature,
