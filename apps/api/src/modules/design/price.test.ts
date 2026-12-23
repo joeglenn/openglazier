@@ -52,6 +52,22 @@ describe('priceSummary', () => {
     },
   );
 
+  it.each(DESIGN_MODULES.railing.templates().map((t) => [t.id, t.input] as const))(
+    'railing template %s: the SAMPLE book prices every line (glass, shoe, caps, posts, gates)',
+    (_, input) => {
+      const r = solveById('railing', input, {
+        rules: DESIGN_DEFAULT_RULES,
+        catalog: GENERIC_SHOWER_CATALOG,
+        units: 'imperial',
+      });
+      const p = priceSummary(r, null, OPTS);
+      expect(p.warnings).toEqual([]);
+      expect(p.diagnostics.map((d) => d.code)).toEqual(['CATALOG_SAMPLE']);
+      expect(Money.fromJSON(p.sell).equals(Money.fromJSON(p.cost).mulFrac(3n, 2n))).toBe(true);
+      expect(Money.fromJSON(p.cost).isZero()).toBe(false);
+    },
+  );
+
   it('an owner book without the generic hardware → MISSING_PRICE per SKU; low markup → MARGIN_BELOW_MIN', () => {
     const glassOnly = {
       ...SAMPLE_BOOK,

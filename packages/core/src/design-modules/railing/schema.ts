@@ -17,7 +17,16 @@ export const RailingRun = z.discriminatedUnion('kind', [
     length: MeasureInput,
     /** A stair: rise over going (ticks), so a rake is exact without trig. */
     rake: z
-      .object({ riseTicks: size, goingTicks: size, direction: z.enum(['up', 'down']) })
+      .object({
+        riseTicks: size,
+        // Shallower than a ladder: anything steeper is a typo, not a stair.
+        goingTicks: size.min(4 * 8128, { error: 'a stair going is at least 4"' }),
+        direction: z.enum(['up', 'down']),
+      })
+      .refine((r) => r.riseTicks <= r.goingTicks, {
+        error: 'a stair rake is at most 45° (rise no more than going)',
+        path: ['riseTicks'],
+      })
       .optional(),
     turnDeg,
   }),

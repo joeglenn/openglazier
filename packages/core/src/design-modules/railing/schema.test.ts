@@ -38,6 +38,19 @@ describe('RailingInput', () => {
     expect(DECK_2_CORNERS.runs[0]).toMatchObject({ turnDeg: 90 });
   });
 
+  it('a rake steeper than 45° or with a going under 4" is a field error on the rake', () => {
+    const IN = 8128;
+    const issues = (riseTicks: number, goingTicks: number) => {
+      const raked = { ...run('R1'), rake: { riseTicks, goingTicks, direction: 'up' } };
+      const r = RailingInput.safeParse({ ...DECK_2_CORNERS, runs: [raked] });
+      return r.success ? [] : r.error.issues.map((x) => x.path.join('.'));
+    };
+    expect(issues(7 * IN, 11 * IN)).toEqual([]);
+    expect(issues(4 * IN, 4 * IN)).toEqual([]); // exactly 45°
+    expect(issues(12 * IN, 11 * IN)).toEqual(['runs.0.rake.riseTicks']);
+    expect(issues(IN, 4 * IN - 1)).toEqual(['runs.0.rake.goingTicks']);
+  });
+
   it('defaults: dry glaze, guard, location other, tempered, square cap, flat polish', () => {
     const { glazing, use, location, glass, cap, edgework } = DECK_2_CORNERS;
     expect({ glazing, use, location, safety: glass.safety, cap, edgework }).toEqual({

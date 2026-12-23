@@ -160,11 +160,13 @@ describe('railing module', () => {
         kind: fc.constant('panels' as const),
         length: len,
         rake: fc.option(
-          fc.record({
-            riseTicks: fc.integer({ min: 1, max: 12 * IN }),
-            goingTicks: fc.integer({ min: 1, max: 24 * IN }),
-            direction: fc.constantFrom('up' as const, 'down' as const),
-          }),
+          fc
+            .record({
+              riseTicks: fc.integer({ min: 1, max: 12 * IN }),
+              goingTicks: fc.integer({ min: 4 * IN, max: 24 * IN }),
+              direction: fc.constantFrom('up' as const, 'down' as const),
+            })
+            .map((r) => ({ ...r, riseTicks: Math.min(r.riseTicks, r.goingTicks) })),
           { nil: undefined },
         ),
         turnDeg: fc.integer({ min: -179, max: 179 }),

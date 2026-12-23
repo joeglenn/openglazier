@@ -1531,7 +1531,7 @@ it('roadmap exit: the deck DXF has 6 CUT outlines and reads back within 1 tick; 
 - A down rake's `bottomElevTicks` is the outline's local y = 0, its low (end-side) bottom corner; standoff holes and clamps follow the bottom edge by interpolating it.
 - Pool hinges sit 6" from the gate glass's top and bottom as a module constant (SYNTHETIC), not a rule param. `GENERIC-POST` is one BOM line, qty = posts, `lengthTicks` = guard height.
 - `shower/scene.ts` exports `along` and `Heading` as well as `headingOf`. The railing test fixtures read the templates instead of repeating their inputs.
-- The fuzz bounds rakes to rise ≤ 12" over going ≤ 24" (steeper inputs parse but are not real stairs).
+- The fuzz bounds rakes to rise ≤ 12" over going ≤ 24". Lane E (Task 18) made the schema refuse a rake steeper than 45° (rise > going, error at `rake.riseTicks`) or a going under 4" (`rake.goingTicks`); no template hash moved, so the module stays version 1.
 - **Not done in this lane** (files owned elsewhere): the BOM "Cut" column in `apps/web/src/features/design/designer-shell.tsx` (lane E) and the `shortcut:` comment in `packages/pricing/src/po-lines.ts` (price-sheet lane). `scripts/dxf-audit.sh` needed no edit: it audits every `__golden__/*.dxf`.
 
 ---

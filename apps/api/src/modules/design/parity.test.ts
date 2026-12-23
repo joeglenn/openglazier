@@ -6,6 +6,7 @@ import {
   ENTRANCE_DEFAULT_RULES,
   FLAT_DEFAULT_RULES,
   GENERIC_SHOWER_CATALOG,
+  RAILING_DEFAULT_RULES,
   SHOWER_DEFAULT_RULES,
   solveById,
   TEMPLATE_20x30,
@@ -95,6 +96,19 @@ describe('hash parity', () => {
       );
       expect([server.hash, server.moduleVersion]).toEqual([browser, 1]);
       expect(server.hash).toBe(entranceGolden[id]);
+      expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    },
+  );
+  const railingGolden = golden('railing/__golden__/railing.json');
+  it.each(DESIGN_MODULES.railing.templates().map((t) => [t.id, t.input] as const))(
+    'railing template %s: the server (merged rules) gives the browser hash (railing rules) and the golden',
+    async (id, input) => {
+      const server = await pool.run('design.solve', { moduleId: 'railing', input, ctx: serverCtx });
+      const browser = resultHash(
+        solveById('railing', input, { ...serverCtx, rules: RAILING_DEFAULT_RULES }),
+      );
+      expect([server.hash, server.moduleVersion]).toEqual([browser, 1]);
+      expect(server.hash).toBe(railingGolden[id]);
       expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     },
   );
