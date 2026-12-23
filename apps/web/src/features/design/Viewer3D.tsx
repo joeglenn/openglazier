@@ -55,9 +55,12 @@ function frame(v: View, group: THREE.Group, direction: THREE.Vector3) {
 export function Viewer3D({
   result,
   units = 'imperial',
+  height = 360,
 }: {
   result: DesignResult;
   units?: UnitSystem;
+  /** CSS height of the canvas. */
+  height?: number | string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<View | null>(null);
@@ -257,7 +260,7 @@ export function Viewer3D({
         role="img"
         aria-label="3D view of the design"
         data-testid="viewer3d"
-        style={{ position: 'relative', height: 360, borderRadius: 4, overflow: 'hidden' }}
+        style={{ position: 'relative', height, borderRadius: 4, overflow: 'hidden' }}
       />
     </Stack>
   );

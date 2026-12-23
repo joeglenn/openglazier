@@ -5,41 +5,72 @@ import { parseLength, type UnitSystem } from '@openglazier/core/units';
 type Measure = NonNullable<ShowerInput['opening']['widthTop']>;
 type OpeningKey = 'widthTop' | 'widthMid' | 'widthBottom' | 'heightLeft' | 'heightRight';
 
+export type ShowerSection = 'opening' | 'glass' | 'door';
+
 export interface ShowerField {
   readonly key: string;
   readonly label: string;
   readonly ticks: number | undefined;
   /** Blank leaves the measure out (the solver reports what it still needs). */
   readonly optional: boolean;
+  readonly section: ShowerSection;
+  /** What a blank field means; every optional field has one. */
+  readonly placeholder?: string;
+  readonly description?: string;
 }
 
-const OPENING: readonly [OpeningKey, string][] = [
-  ['widthTop', 'Width at top'],
-  ['widthMid', 'Width at middle'],
-  ['widthBottom', 'Width at bottom'],
-  ['heightLeft', 'Height at left'],
-  ['heightRight', 'Height at right'],
+const OPENING: readonly [OpeningKey, string, string, string?][] = [
+  [
+    'widthTop',
+    'Width at top',
+    'optional',
+    'Wall to wall, measured at three heights; any one will do.',
+  ],
+  ['widthMid', 'Width at middle', 'optional'],
+  ['widthBottom', 'Width at bottom', 'optional'],
+  [
+    'heightLeft',
+    'Height at left',
+    'optional — uses glass height',
+    'Only when the curb is out of level.',
+  ],
+  ['heightRight', 'Height at right', 'optional — uses glass height'],
 ];
 
 /** The measures a template's shape asks for, in site-measuring order. */
 export function fieldsOf(input: ShowerInput): readonly ShowerField[] {
   const k = input.kneeWall;
   return [
-    ...OPENING.map(([key, label]) => ({
+    ...OPENING.map(([key, label, placeholder, description]) => ({
       key,
       label,
       ticks: input.opening[key]?.valueTicks,
       optional: true,
+      section: 'opening' as const,
+      placeholder,
+      ...(description === undefined ? {} : { description }),
     })),
     {
       key: 'finishedHeight',
       label: 'Glass height',
       ticks: input.opening.finishedHeightTicks,
       optional: false,
+      section: 'glass',
+      description: 'Curb to the top of the glass.',
     },
     ...input.elements.flatMap((e): ShowerField[] => {
       if (e.kind === 'door')
-        return [{ key: `door:${e.id}`, label: 'Door width', ticks: e.widthTicks, optional: true }];
+        return [
+          {
+            key: `door:${e.id}`,
+            label: 'Door width',
+            ticks: e.widthTicks,
+            optional: true,
+            section: 'door',
+            placeholder: 'auto',
+            description: 'Blank: the standard door width, or what the panels leave.',
+          },
+        ];
       if (e.kind === 'return')
         return [
           {
@@ -47,6 +78,8 @@ export function fieldsOf(input: ShowerInput): readonly ShowerField[] {
             label: `Return ${e.id} depth`,
             ticks: e.depth?.valueTicks,
             optional: true,
+            section: 'opening',
+            placeholder: 'needed — measure the return',
           },
         ];
       if (e.kind === 'transom')
@@ -56,6 +89,7 @@ export function fieldsOf(input: ShowerInput): readonly ShowerField[] {
             label: 'Transom height',
             ticks: e.height.valueTicks,
             optional: false,
+            section: 'glass',
           },
         ];
       return [];
@@ -67,12 +101,14 @@ export function fieldsOf(input: ShowerInput): readonly ShowerField[] {
             label: 'Knee wall height',
             ticks: k.height.valueTicks,
             optional: false,
+            section: 'opening' as const,
           },
           {
             key: 'kneeThickness',
             label: 'Knee wall thickness',
             ticks: k.thickness.valueTicks,
             optional: false,
+            section: 'opening' as const,
           },
         ]
       : []),

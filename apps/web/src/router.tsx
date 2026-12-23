@@ -148,13 +148,10 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'ImportPage',
     ),
   });
-  // shortcut: the shower is the only designer; /designs becomes a list of saved designs later.
   const designsRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs',
-    beforeLoad: () => {
-      redirect({ to: '/designs/shower', search: {}, throw: true });
-    },
+    component: lazyRouteComponent(() => import('./features/design/DesignsPage.js'), 'DesignsPage'),
   });
   const showerRoute = createRoute({
     getParentRoute: () => appRoute,
@@ -164,6 +161,14 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
     component: lazyRouteComponent(
       () => import('./features/design/ShowerDesignerPage.js'),
       'ShowerDesignerPage',
+    ),
+  });
+  const savedShowerRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/shower/$designId',
+    component: lazyRouteComponent(
+      () => import('./features/design/ShowerDesignerPage.js'),
+      'SavedShowerPage',
     ),
   });
   const sectionRoute = createRoute({
@@ -185,6 +190,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       importRoute,
       designsRoute,
       showerRoute,
+      savedShowerRoute,
       sectionRoute,
     ]),
   ]);

@@ -3,6 +3,7 @@ import {
   DesignSolveSchema,
   DesignUpdateSchema,
   type Design,
+  type PriceBookDto,
 } from '@openglazier/contracts';
 import { RuleSet, resultHash } from '@openglazier/core/design-engine';
 import {
@@ -11,19 +12,54 @@ import {
   SHOWER_DEFAULT_RULES,
   solveById,
 } from '@openglazier/core/design-modules';
+import { Money } from '@openglazier/core/units';
+import {
+  priceSummary,
+  snapshotOf,
+  type CatalogueSnapshot,
+  type PriceOptions,
+} from '@openglazier/pricing';
 import { drawPanelSvg, writeDxf } from '@openglazier/render';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { z } from 'zod';
+import { loadCatalog } from './catalog-db.js';
 import { guard, problem } from './catalog-handlers.js';
 import { loadDb } from './db.js';
 
 /**
- * Stateful MSW mock of docs/contracts/design.md v1. It "solves on the server" with the same core
- * code and context the api uses (the design's rules snapshot, the generic shower catalogue).
+ * Stateful MSW mock of docs/contracts/design.md v1.1. It "solves on the server" with the same core
+ * code and context the api uses (the design's rules snapshot, the generic shower catalogue), and
+ * prices from the price books pinned at creation with the api's SYNTHETIC defaults.
  */
 
 const KEY = 'og-mock-designs';
-type Stored = Omit<Design, 'clientHashMatches'>;
+/** `catalog` as JSON: Money is `{ cents }`. */
+type Stored = Omit<Design, 'clientHashMatches' | 'price'> & { catalog: unknown };
+
+const OPTS: PriceOptions = {
+  strategy: { kind: 'cost-plus', markupBp: 5_000n },
+  minMarginBp: 2_500n,
+  labourRatePerHour: Money.cents(8_500n),
+};
+const toBook = (
+  b: Omit<PriceBookDto, 'lineCount' | 'status' | 'effectiveFrom' | 'sourceImportRunId'>,
+) => ({
+  id: b.id,
+  supplierId: b.supplierId,
+  version: b.version,
+  ...(b.minBillable ? { minBillable: b.minBillable } : {}),
+  lines: b.lines.map((l) => ({ ...l, cost: Money.fromJSON(l.cost) })),
+});
+const pinned = (): unknown =>
+  JSON.parse(
+    JSON.stringify(
+      snapshotOf(
+        loadCatalog()
+          .books.filter((b) => b.status === 'active')
+          .map(toBook),
+      ),
+    ),
+  );
 const load = (): Record<string, Stored> =>
   JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, Stored>;
 const store = (d: Stored) => {
@@ -45,8 +81,21 @@ function solve(moduleId: Design['moduleId'], input: Design['input'], rules: Desi
   };
 }
 
+function price(result: Stored['result'], catalog: unknown) {
+  const c = catalog as { source: CatalogueSnapshot['source']; books: PriceBookDto[] } | undefined;
+  const r = result as unknown as Parameters<typeof priceSummary>[0];
+  // No catalogue: stored before v1.1, priced as SAMPLE like the api.
+  return priceSummary(r, c ? { source: c.source, books: c.books.map(toBook) } : null, OPTS);
+}
+function view(d: Stored): Design {
+  const { catalog, ...rest } = d;
+  return { ...rest, price: price(d.result, catalog) };
+}
+
 const withParity = (d: Stored, clientHash: string | undefined): Design =>
-  clientHash === undefined ? d : { ...d, clientHashMatches: clientHash === d.resultHash };
+  clientHash === undefined
+    ? view(d)
+    : { ...view(d), clientHashMatches: clientHash === d.resultHash };
 
 async function body<S extends z.ZodType>(request: Request, schema: S) {
   const r = schema.safeParse(await request.json().catch(() => undefined));
@@ -87,13 +136,15 @@ export const designHandlers: HttpHandler[] = [
     if (refused) return refused;
     const rows = Object.values(load()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return HttpResponse.json(
-      rows.map(({ id, version, moduleId, moduleVersion, resultHash: h, updatedAt }) => ({
-        id,
-        version,
-        moduleId,
-        moduleVersion,
-        resultHash: h,
-        updatedAt,
+      rows.map((d) => ({
+        id: d.id,
+        version: d.version,
+        name: d.name,
+        moduleId: d.moduleId,
+        moduleVersion: d.moduleVersion,
+        resultHash: d.resultHash,
+        updatedAt: d.updatedAt,
+        sell: price(d.result, d.catalog).sell,
       })),
     );
   }),
@@ -108,8 +159,10 @@ export const designHandlers: HttpHandler[] = [
     const d: Stored = {
       id: crypto.randomUUID(),
       version: 0,
+      name: b.data.name ?? 'Untitled design',
       moduleId: b.data.moduleId,
       rules,
+      catalog: pinned(),
       ...solve(b.data.moduleId, b.data.input, rules),
       createdAt: at,
       updatedAt: at,
@@ -120,7 +173,7 @@ export const designHandlers: HttpHandler[] = [
 
   http.get(
     '/api/designs/:id',
-    withDesign((d) => HttpResponse.json(d)),
+    withDesign((d) => HttpResponse.json(view(d))),
   ),
 
   http.put(
@@ -132,6 +185,7 @@ export const designHandlers: HttpHandler[] = [
       const next = {
         ...d,
         ...solve(d.moduleId, b.data.input, d.rules),
+        ...(b.data.name === undefined ? {} : { name: b.data.name }),
         version: d.version + 1,
         updatedAt: now(),
       };

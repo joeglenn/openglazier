@@ -27,6 +27,25 @@ describe('shower form', () => {
     );
   });
 
+  it('groups the measures into sections; every optional one says what a blank does', () => {
+    const fields = fieldsOf(template('door-panel-return-90'));
+    expect(Object.fromEntries(fields.map((f) => [f.key, f.section]))).toEqual({
+      widthTop: 'opening',
+      widthMid: 'opening',
+      widthBottom: 'opening',
+      heightLeft: 'opening',
+      heightRight: 'opening',
+      finishedHeight: 'glass',
+      'door:d1': 'door',
+      'return:r1': 'opening',
+    });
+    expect(fields.filter((f) => f.optional && !f.placeholder)).toEqual([]);
+    expect(fields.find((f) => f.key === 'heightLeft')?.placeholder).toBe(
+      'optional — uses glass height',
+    );
+    expect(fields.find((f) => f.key === 'door:d1')?.placeholder).toBe('auto');
+  });
+
   it('sets and clears measures, keeping their accuracy', () => {
     const base = template('door-panel');
     const approx = {
