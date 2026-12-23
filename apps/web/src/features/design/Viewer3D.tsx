@@ -34,6 +34,12 @@ function dispose(group: THREE.Group) {
   });
 }
 
+/** How far from a sphere's centre the camera sees all of it, across the narrower of its two fovs. */
+export function fitDistance(radius: number, fovDeg: number, aspect: number): number {
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(fovDeg / 2)) * Math.min(1, aspect));
+  return radius / Math.sin(half);
+}
+
 /** Fits the design in view, looking from `direction` (a unit vector from the target). */
 function frame(v: View, group: THREE.Group, direction: THREE.Vector3) {
   const sphere = new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());
@@ -41,7 +47,7 @@ function frame(v: View, group: THREE.Group, direction: THREE.Vector3) {
     v.render(); // no panels (invalid input): keep the camera where it is
     return;
   }
-  const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(v.camera.fov / 2));
+  const distance = fitDistance(sphere.radius, v.camera.fov, v.camera.aspect);
   v.camera.position.copy(sphere.center).addScaledVector(direction, distance * 1.2);
   v.controls.target.copy(sphere.center);
   v.controls.update(); // fires 'change' → render
@@ -116,14 +122,16 @@ export function Viewer3D({
       labels.render(scene, camera);
     };
     controls.addEventListener('change', render);
-    const resize = new ResizeObserver(() => {
+    const fit = () => {
       const { clientWidth: w, clientHeight: h } = el;
       renderer.setSize(w, h);
       labels.setSize(w, h);
       camera.aspect = w / (h || 1);
       camera.updateProjectionMatrix();
       render();
-    });
+    };
+    fit(); // the first frame() needs the real aspect, before the observer's first callback
+    const resize = new ResizeObserver(fit);
     resize.observe(el);
     view.current = { scene, camera, controls, render };
     if (import.meta.env.DEV) Object.assign(window, { __ogViewerInfo: renderer.info }); // e2e probe

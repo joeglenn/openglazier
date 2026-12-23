@@ -119,6 +119,7 @@ test('book an issued WO from the unscheduled list, drag it to tomorrow, reload: 
   await double.click();
   const visit = page.getByRole('dialog', { name: 'Visit WO-000003' });
   await expect(visit.getByText('Sam is booked on another visit 09:00–10:30')).toBeVisible();
+  await expect(visit.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
   await shot(page, 'schedule-conflict');
   await page.keyboard.press('Escape');
   await expect(visit).toBeHidden();
@@ -130,6 +131,9 @@ test('book an issued WO from the unscheduled list, drag it to tomorrow, reload: 
     // Touch has no HTML drag and drop: the dialog books it.
     await toBook.click();
     const dialog = page.getByRole('dialog', { name: 'Schedule WO-000001' });
+    // The actions stay on screen at 390 px: no scrolling the dialog to find Save.
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
+    await shot(page, 'visit-dialog');
     await dialog.getByLabel('Date').fill(TUE);
     await dialog.getByLabel('Start').fill('13:00');
     await dialog.getByRole('button', { name: 'Save' }).click();

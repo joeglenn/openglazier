@@ -292,7 +292,15 @@ function VisitForm({
           setNotes(e.currentTarget.value);
         }}
       />
-      <Group justify="space-between">
+      {/* Sticky: on a phone the form outgrows the dialog, and Save must not need a scroll. */}
+      <Group
+        justify="space-between"
+        pos="sticky"
+        bottom={0}
+        py="xs"
+        bg="var(--mantine-color-body)"
+        style={{ zIndex: 1 }}
+      >
         <Group gap="xs">
           {v && (
             <>
