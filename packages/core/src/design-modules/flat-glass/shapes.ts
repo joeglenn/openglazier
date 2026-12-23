@@ -70,7 +70,7 @@ export function exactBbox(r: Ring): BBox {
     if (a.bulge === 0) continue;
     const { cx, cy } = arcOf(a, b, a.bulge); // the centre uses divisions only
     const [dx, dy] = [a.x - cx, a.y - cy];
-    const rad = Math.sqrt(dx * dx + dy * dy); // ** may round differently between engines
+    const rad = Math.sqrt(dx * dx + dy * dy); // multiply, not exponentiate: the same bits in every engine
     for (const p of [
       { x: cx + rad, y: cy },
       { x: cx - rad, y: cy },

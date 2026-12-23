@@ -29,7 +29,7 @@ const LABOUR_MINUTES: Readonly<Record<Panel['role'], number>> = {
 };
 
 /** Stages report on their own; the same rule can go missing in several of them. */
-function dedupe(list: readonly Diagnostic[]): Diagnostic[] {
+export function dedupe(list: readonly Diagnostic[]): Diagnostic[] {
   const seen = new Set<string>();
   return list.filter((d) => {
     const key = canonicalJson(d);

@@ -1,18 +1,22 @@
 import type { Diagnostic } from '../design-engine/diagnostics.js';
 import type { DesignModule, DesignResult, ModuleId, SolveContext } from '../design-engine/spi.js';
+import { flatGlassModule } from './flat-glass/module.js';
+import type { FlatGlassInput } from './flat-glass/schema.js';
 import { showerModule } from './shower/module.js';
 import type { ShowerInput } from './shower/schema.js';
 import { TestPanelInput } from './test-panel/schema.js';
 import { solve } from './test-panel/solve.js';
 import { templates } from './test-panel/templates.js';
 
-/** Flat-glass, entrance and railing are added in Phases 5–7. */
+/** Entrance and railing are added in Phases 6–7. */
 export const DESIGN_MODULES: {
   readonly 'test-panel': DesignModule<TestPanelInput>;
   readonly shower: DesignModule<ShowerInput>;
+  readonly 'flat-glass': DesignModule<FlatGlassInput>;
 } = {
   'test-panel': { id: 'test-panel', version: 1, inputSchema: TestPanelInput, templates, solve },
   shower: showerModule,
+  'flat-glass': flatGlassModule,
 };
 
 function failed(diagnostics: readonly Diagnostic[]): DesignResult {
