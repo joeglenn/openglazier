@@ -5,11 +5,13 @@ import {
   ConflictError,
   DomainError,
   ExternalServiceError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
   ValidationError,
   toProblemDetails,
 } from './errors.js';
+import { buildTestApp } from '../test-app.js';
 
 const TRACE = 'trace-123';
 
@@ -201,5 +203,24 @@ describe('toProblemDetails', () => {
         errors: [],
       });
     }
+  });
+});
+
+describe('the real error handler', () => {
+  it('an oversized body (FST_ERR_CTP_BODY_TOO_LARGE) → 413 through the real handler', async () => {
+    const app = await buildTestApp();
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/_echo',
+      headers: { 'content-type': 'application/json' },
+      payload: 'x'.repeat(2_000_000),
+    });
+    await app.close();
+    expect(r.statusCode).toBe(413);
+  });
+
+  it('ForbiddenError → 403 with its code', () => {
+    const p = toProblemDetails(new ForbiddenError('HTTPS_REQUIRED', 'x'), 't');
+    expect([p.status, p.code]).toEqual([403, 'HTTPS_REQUIRED']);
   });
 });

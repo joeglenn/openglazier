@@ -67,6 +67,15 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+export class ForbiddenError extends AppError {
+  readonly status = 403;
+
+  // eslint-disable-next-line @typescript-eslint/no-useless-constructor -- narrows the allowed codes
+  constructor(code: 'INVALID_SETUP_TOKEN' | 'HTTPS_REQUIRED', message: string) {
+    super(code, message);
+  }
+}
+
 export class ExternalServiceError extends AppError {
   readonly status: 502 | 503;
 

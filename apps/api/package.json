@@ -18,11 +18,14 @@
   "dependencies": {
     "@openglazier/contracts": "workspace:*",
     "@openglazier/core": "workspace:*",
+    "fastify": "^5.12.10",
+    "fastify-type-provider-zod": "^7.0.0",
+    "pino": "^10.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",
-    "typescript": "catalog:",
-    "@types/node": "catalog:"
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
   }
 }
