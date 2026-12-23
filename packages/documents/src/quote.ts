@@ -4,11 +4,19 @@ import { renderSVG } from 'uqr';
 import { esc } from './escape.js';
 import { layout, longDate, type Branding } from './layout.js';
 
-type Option = QuoteSnapshot['options'][number];
+/** What a priced section needs: a quote option, or an invoice's own lines. */
+export interface Section {
+  readonly label: string;
+  readonly lines: QuoteSnapshot['options'][number]['lines'];
+  readonly subtotal: { cents: string };
+  readonly taxes: readonly { readonly name: string; readonly amount: { cents: string } }[];
+  readonly total: { cents: string };
+}
+type Doc = Pick<QuoteSnapshot, 'units' | 'presentation'>;
 
-const money = (m: { cents: string }) => esc(Money.fromJSON(m).format());
+export const money = (m: { cents: string }): string => esc(Money.fromJSON(m).format());
 
-function itemRows(q: QuoteSnapshot, o: Option): string {
+function itemRows(q: Doc, o: Section): string {
   return o.lines
     .map((l) => {
       const dims = q.presentation.showDimensions
@@ -24,7 +32,7 @@ function itemRows(q: QuoteSnapshot, o: Option): string {
     .join('');
 }
 
-function optionSection(q: QuoteSnapshot, o: Option): string {
+export function optionSection(q: Doc, o: Section): string {
   const itemised = q.presentation.mode === 'itemised';
   const head = itemised
     ? '<tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr>'

@@ -1,8 +1,10 @@
 import type { RunSheetVisit } from './run-sheet.js';
-import type { PurchaseOrder, WorkOrder } from '@openglazier/contracts';
+import type { InvoiceSnapshot, PurchaseOrder, WorkOrder } from '@openglazier/contracts';
 import type { Branding } from './layout.js';
 
-export { SYNTHETIC_SNAPSHOT } from '../../contracts/src/fixtures.test-support.js';
+import { SYNTHETIC_SNAPSHOT } from '../../contracts/src/fixtures.test-support.js';
+
+export { SYNTHETIC_SNAPSHOT };
 
 /** SYNTHETIC: a made-up company for template and PDF tests. TODO(real-data): the owner's branding. */
 export const BRANDING: Branding = {
@@ -129,3 +131,39 @@ export const SYNTHETIC_DAY: readonly RunSheetVisit[] = [
     status: 'CONFIRMED',
   },
 ];
+
+/**
+ * SYNTHETIC: the final invoice of the quote above after a 50% deposit (INV-000012, $753.11).
+ * $1,434.50 − $717.25 = $717.25; GST 5% = $35.8625 → $35.86; total $753.11. The job totals
+ * $1,506.22, 1¢ under the quote, because each invoice rounds its own GST (plan Phase 9 Review Focus 5).
+ */
+export const SYNTHETIC_INVOICE: InvoiceSnapshot = {
+  number: 'INV-000013',
+  kind: 'final',
+  issuedOn: '2027-03-01',
+  dueOn: '2027-03-31',
+  termsDays: 30,
+  units: SYNTHETIC_SNAPSHOT.units,
+  customer: SYNTHETIC_SNAPSHOT.customer,
+  site: SYNTHETIC_SNAPSHOT.site,
+  jobTitle: SYNTHETIC_SNAPSHOT.jobTitle,
+  quoteNumber: 'Q-0001',
+  creditedNumber: null,
+  presentation: SYNTHETIC_SNAPSHOT.presentation,
+  terms: 'Payment is due by the due date shown.',
+  notes: '',
+  lines: [
+    ...(SYNTHETIC_SNAPSHOT.options[0]?.lines ?? []),
+    {
+      description: 'Less INV-000012 deposit',
+      qty: 1,
+      unitPrice: { cents: '-71725' },
+      amount: { cents: '-71725' },
+      dimensions: [],
+    },
+  ],
+  subtotal: { cents: '71725' },
+  taxes: [{ code: 'GST', name: 'GST 5%', rateBp: '500', amount: { cents: '3586' } }],
+  total: { cents: '75311' },
+  totalInvoicedOnJob: { cents: '150622' },
+};

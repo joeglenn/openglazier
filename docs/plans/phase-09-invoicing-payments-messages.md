@@ -951,6 +951,17 @@ it('no cost or margin key can reach the snapshot (strict schema)', () => {
 - [ ] **Step 4: Run** the same command, then the gate → PASS.
 - [ ] **Step 5: Commit and push** — `git commit -m "feat(documents): invoice, credit note and receipt templates (Task 4)"`
 
+**Deviations (Lane A, as built):**
+
+- `finalLines`' earlier invoices also carry `id`, so every "Less …" line gets its `sourceInvoiceId` (the interface above had only `number`).
+- The notice period uses contracts' `addDays`: no surcharge while `addDays(noticeGivenOn, SURCHARGE_NOTICE_DAYS) > today` (`SURCHARGE_NOTICE_DAYS = 30`, exported). `surchargeFor` throws `RangeError` on a negative base and treats a negative stored rate as 0, as well as clamping above 240 bp.
+- `surchargeFor` trims and upper-cases the card country, state and postal code and the customer province before the Quebec and address checks (a browser-entered `" h2x"` or `ca` must not pass); a blank postal code counts as missing.
+- `splitRefund` is `refundSurcharge` over the charged total (one cumulative, half-up proration for both).
+- The money lint glob already covered `apps/api/src/modules/billing/**`: unchanged.
+- `quote.ts` now exports `money` and `optionSection`, which take any `{ label, lines, subtotal, taxes, total }`. Invoices and credit notes reuse them, so summary mode prints one row labelled by the document kind (Deposit, Progress invoice, Final invoice, Credit note). Quote output is unchanged.
+- A negative balance prints "Credit owing $x" (invoice and receipt; Review Focus 2). A credit note's QR caption is "View online". The receipt's last line is "Balance remaining $x"; non-card payments print the method's label (`etransfer` → "Interac e-Transfer").
+- Dates print through `calendarDate` (en-CA long, "March 31, 2027"), like the other documents.
+
 ---
 
 ## Lane B: api comms
