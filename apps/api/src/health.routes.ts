@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { normaliseDomain } from './modules/account/domain-name.js';
 import type { SettingsService } from './modules/account/settings.service.js';
+import type { PdfRenderer } from './shared/pdf/pdf-renderer.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
 
 const PROBE = new TextEncoder().encode('openglazier readiness probe');
@@ -16,9 +17,14 @@ const check = (probe: () => Promise<unknown>): Promise<'ok' | 'error'> =>
 
 export function healthRoutes(
   app: FastifyInstance,
-  deps: { settings: SettingsService; storage: ObjectStorage; prisma: PrismaClient },
+  deps: {
+    settings: SettingsService;
+    storage: ObjectStorage;
+    prisma: PrismaClient;
+    pdf: PdfRenderer;
+  },
 ): void {
-  const { settings, storage, prisma } = deps;
+  const { settings, storage, prisma, pdf } = deps;
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.get('/healthz', () => ({ status: 'ok' }));
 
@@ -28,8 +34,7 @@ export function healthRoutes(
       storage: await check(async () =>
         storage.delete((await storage.put(PROBE, 'text/plain')).key),
       ),
-      // shortcut: no Chromium pool until Phase 5 (ADR-012); report it once it exists
-      pdf: 'ok' as const,
+      pdf: await check(() => pdf.ping()),
     };
     const ok = Object.values(ready).every((v) => v === 'ok');
     return reply.code(ok ? 200 : 503).send(ready);

@@ -24,7 +24,10 @@ services:
       STORAGE_FS_ROOT: /tmp/storage
       APP_ENCRYPTION_KEY: ${OG_E2E_KEY:?}
       PRISMA_HIDE_UPDATE_MESSAGE: '1'
-    command: sh -c './node_modules/.bin/prisma migrate deploy && exec node dist/main.js'
+    command: sh -c 'export CHROMIUM_PATH=$$(ls /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1) && ./node_modules/.bin/prisma migrate deploy && exec node dist/main.js'
+    # Docker's default seccomp profile refuses the user namespace Chromium's sandbox needs.
+    # TEST ONLY: unconfined keeps the sandbox on without CAP_SYS_ADMIN or --no-sandbox.
+    security_opt: [seccomp=unconfined]
     depends_on: { postgres: { condition: service_healthy } }
     healthcheck:
       test:

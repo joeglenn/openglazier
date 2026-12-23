@@ -12,6 +12,7 @@ import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
 import { createJobQueue, createQueues } from './shared/jobs/job-queue.js';
 import { startWorkers } from './shared/jobs/workers.js';
+import { createChromiumPdfRenderer } from './shared/pdf/chromium.js';
 import { unavailablePdf } from './shared/pdf/pdf-renderer.js';
 import { createFsStorage } from './shared/storage/object-storage.js';
 import { shutdown } from './shutdown.js';
@@ -45,6 +46,14 @@ await boss.start();
 await createQueues(boss);
 
 const cpu = createCpuPool({ maxThreads: config.cpuPoolThreads });
+const pdf = config.chromiumPath
+  ? createChromiumPdfRenderer({
+      executablePath: config.chromiumPath,
+      pages: config.pdfPages,
+      noSandbox: config.chromiumNoSandbox,
+      log,
+    })
+  : unavailablePdf;
 
 const parts = partsForRole(config.role);
 const storage = createFsStorage(config.storageRoot, deriveKey(config.encryptionKey, 'storage-url'));
@@ -58,7 +67,7 @@ const app = parts.http
       dns: createDnsLookup(),
       cpu,
       jobs: createJobQueue(boss),
-      pdf: unavailablePdf,
+      pdf,
     })
   : undefined;
 if (parts.http) {
@@ -92,7 +101,7 @@ function stop(signal: NodeJS.Signals): void {
   if (stopping) return;
   stopping = true;
   log.info({ signal }, 'shutting down');
-  shutdown({ app, boss, cpu, prisma }).then(
+  shutdown({ app, boss, cpu, pdf, prisma }).then(
     () => process.exit(0),
     (err: unknown) => {
       log.error({ err }, 'shutdown failed');

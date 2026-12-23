@@ -92,7 +92,7 @@ export function createChromiumPdfRenderer(
   }
 
   async function acquire(): Promise<Generation> {
-    if (closed) throw new ExternalServiceError('chromium', false, 'PDF renderer is closed');
+    if (closed) throw new ExternalServiceError('chromium', true, 'PDF renderer is closed');
     current ??= launch();
     const gen = await current;
     if (gen.retired || gen.renders >= restartAfter) {
@@ -110,7 +110,8 @@ export function createChromiumPdfRenderer(
     await page.setRequestInterception(true);
     // Only inline data: (our logo, QR); no http(s), no file://.
     page.on('request', (req) => {
-      void (req.url().startsWith('data:') ? req.continue() : req.abort());
+      // A page closed mid-request rejects here; that must not become an unhandled rejection.
+      (req.url().startsWith('data:') ? req.continue() : req.abort()).catch(() => undefined);
     });
     return page;
   }

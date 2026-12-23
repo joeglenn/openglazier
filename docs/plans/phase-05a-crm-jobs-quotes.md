@@ -363,6 +363,10 @@ it('property: total = subtotal + Σ taxes, and subtotal = Σ qty × unit price',
 - [ ] **Step 4: Run test to verify it passes** — same command → PASS; `packages/pricing` coverage stays ≥ 90%.
 - [ ] **Step 5: Commit** — `git add packages/pricing && git commit -m "feat(pricing): quoteOptionTotals over computeTax, per-invoice, margin warning"`
 
+**Deviations (as built):**
+
+- `QuoteLineAmounts.cost` is per unit, like `unitPrice`; the option cost is Σ qty × cost.
+
 ---
 
 ### Task 4: `packages/documents`: escaping, layout and the quote template — lane B
@@ -419,6 +423,13 @@ it('draft adds the watermark', () => {
 - [ ] **Step 3: Implement** `esc`, `layout`, `quoteHtml` as template literals; every interpolated string goes through `esc`, Money through `.format()`.
 - [ ] **Step 4: Run tests to verify they pass** — same command → PASS; `pnpm -w depcheck` passes with the new rule.
 - [ ] **Step 5: Commit** — `git add packages/documents apps/api/package.json .dependency-cruiser.cjs && git commit -m "feat(documents): pure HTML quote template with escaping, QR link and print CSS"`
+
+**Deviations (as built):**
+
+- `Branding` gains `timezone` (the instance setting): issue and expiry dates print in it, not in UTC.
+- `layout` embeds the logo only when it is a `data:image/png|jpeg;base64,…` URL; anything else is dropped.
+- `BRANDING` (SYNTHETIC) lives in `packages/documents/src/fixtures.test-support.ts`, which re-exports `SYNTHETIC_SNAPSHOT`; tests import both by relative path (no package export for test fixtures).
+- `.dependency-cruiser.cjs` also adds `documents` to `PURE_PACKAGES` (no Node core modules), next to the `onlyImports` line.
 
 ---
 
@@ -522,6 +533,14 @@ it('/readyz reports pdf error and 503 when the renderer cannot ping', async () =
 - [ ] **Step 3: Implement** the pool, config, wiring and the three env changes above. `pnpm add --filter @openglazier/api puppeteer-core`.
 - [ ] **Step 4: Run tests to verify they pass** — the same two commands → PASS (`test:pdf`: 6 passed; host run: the two Chromium files skipped, reason "no CHROMIUM_PATH"). Then `pnpm e2e:real` → the existing phase-1 spec still passes with the real `/readyz`.
 - [ ] **Step 5: Commit** — `git add apps/api infra/compose/e2e-real.yml .github/workflows/ci.yml && git commit -m "feat(api): headless-Chromium PdfRenderer page pool (JS off, no network, restart on crash), /readyz pdf"`
+
+**Deviations (as built):**
+
+- **The Chromium sandbox stays on.** Docker's default seccomp profile refuses the user namespace Chromium needs, so a container either relaxes seccomp or runs Chromium with `--no-sandbox`. On the dev box `--security-opt seccomp=unconfined` is enough (no `CAP_SYS_ADMIN`, AppArmor `docker-default` unchanged), so `test:pdf` and `e2e-real.yml` use it and the tests run sandboxed. `CHROMIUM_NO_SANDBOX=1` (`Config.chromiumNoSandbox`) is the explicit opt-out for a host that cannot relax seccomp; JS is off and only `data:` loads either way. CI's Google Chrome keeps its sandbox through Ubuntu's AppArmor profile for `/opt/google/chrome/chrome`. Phase 13 picks the image's option (a seccomp profile that allows `unshare(CLONE_NEWUSER)` is the narrowest).
+- Chromium launches with `pipe: true` (no DevTools port on localhost) and with puppeteer's own SIGINT/SIGTERM/SIGHUP handlers off, so our stop hook owns the order.
+- A restart after `restartAfter` renders happens lazily on the next render, so `pid()` always names the live browser; a render that hits a dead browser retries once on a fresh one.
+- Every pool error is `ExternalServiceError('chromium', true, …)` (503), including a render after `close()`, matching lane 0's `unavailablePdf`.
+- `chromium.test.ts` also checks that a stylesheet, an iframe and a `file://` iframe load nothing, that `close()` refuses further renders, a 1 ms timeout, and a missing executable (that one always runs).
 
 ---
 
