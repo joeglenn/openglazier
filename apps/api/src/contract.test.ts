@@ -5,6 +5,9 @@ import {
   CustomerDetailSchema,
   CustomerInputSchema,
   CustomerSchema,
+  DiaryEntrySchema,
+  NoteInputSchema,
+  PinSchema,
   SiteInputSchema,
   SiteSchema,
   CompanySettingsSchema,
@@ -1143,6 +1146,57 @@ describe('auth-setup contract v1.3', () => {
       });
       await noContent({ ...one, method: 'DELETE' });
       await problem({ ...one, method: 'DELETE' }, 404, 'NOT_FOUND');
+    });
+  });
+
+  describe('diary contract v1', () => {
+    it('timeline, notes, files, pins and search', async () => {
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Diary Contract', type: 'residential' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-C1', customerId: customer.id, title: 'Contract' },
+      });
+      const list = { url: `/api/jobs/${job.id}/diary`, route: '/api/jobs/:id/diary', auth };
+      const note = await ok(
+        { ...list, method: 'POST', payload: NoteInputSchema.parse({ body: 'Tempered glass' }) },
+        201,
+        DiaryEntrySchema,
+      );
+      const boundary = 'd';
+      await ok(
+        {
+          method: 'POST',
+          url: `/api/jobs/${job.id}/diary/files`,
+          route: '/api/jobs/:id/diary/files',
+          headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+          payload: Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF-1.7\r\n--${boundary}--\r\n`,
+          ),
+          auth,
+        },
+        201,
+        DiaryEntrySchema,
+      );
+      await problem({ ...list, url: `/api/jobs/${customer.id}/diary` }, 404, 'NOT_FOUND');
+      expect(await ok(list, 200, DiaryEntrySchema.array())).toHaveLength(2);
+      await ok(
+        {
+          method: 'PUT',
+          url: `/api/diary/${note.id}/pin`,
+          route: '/api/diary/:id/pin',
+          payload: PinSchema.parse({ pinned: true }),
+          auth,
+        },
+        200,
+        DiaryEntrySchema,
+      );
+      const found = await ok(
+        { url: '/api/diary/search?q=temper', auth },
+        200,
+        DiaryEntrySchema.array(),
+      );
+      expect(found.map((e) => e.id)).toEqual([note.id]);
     });
   });
 
