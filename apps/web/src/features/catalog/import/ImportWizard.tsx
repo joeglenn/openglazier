@@ -5,6 +5,7 @@ import {
   Button,
   FileInput,
   Group,
+  Loader,
   Select,
   Stack,
   Table,
@@ -13,7 +14,7 @@ import {
 } from '@mantine/core';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { errorMessage } from '../../../api/client.js';
 import { catalogApi, profilesQuery, suppliersQuery } from '../api.js';
 import { DiffTable } from './DiffTable.js';
@@ -49,8 +50,16 @@ function RowErrors({ errors }: { errors: readonly RowErrorDto[] }) {
   );
 }
 
+export function ImportPage() {
+  return (
+    <Suspense fallback={<Loader aria-label="Loading" />}>
+      <ImportWizard />
+    </Suspense>
+  );
+}
+
 /** Three steps: pick a supplier profile and a file; preview; commit or discard. */
-export function ImportWizard() {
+function ImportWizard() {
   const { data: profiles } = useSuspenseQuery(profilesQuery);
   const { data: suppliers } = useSuspenseQuery(suppliersQuery);
   const queryClient = useQueryClient();

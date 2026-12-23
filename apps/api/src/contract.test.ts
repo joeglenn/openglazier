@@ -482,6 +482,12 @@ describe('auth-setup contract v1.3', () => {
       409,
       'CONFLICT',
     );
+    await noContent({
+      method: 'DELETE',
+      url: `/api/settings/tax-codes/${pst.id}`,
+      route: '/api/settings/tax-codes/:id',
+      auth,
+    });
   });
 
   it('catalog imports', async () => {

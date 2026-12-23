@@ -48,6 +48,19 @@
 - The Bow River laminated row's "Min area 0.3 m2" note is per line, and `minBillable` is book-wide, so the profile does not import it.
 - The Tasks 5–6 tests now use the shipped SYNTHETIC profiles. The test-only copies are deleted.
 
+## Deviations (Tasks 8–11, branch `p2c-catalog-import-api`)
+
+- Contract first: [`docs/contracts/catalog.md`](../contracts/catalog.md) v1 and `packages/contracts/src/catalog.ts`. Import runs answer `{ id, … }`, not `{ runId, … }`.
+- `price_books.version` is the book's version and the table has no lock column (books are immutable; only `status` changes). One `active` book per supplier is a partial unique index.
+- Import profiles are rows (`supplier_id`, unique `name`, `profile` jsonb = `ImportProfileRules`, the pricing schema without `id`/`supplierId`/`version`); the row's lock `version` is the profile version and a run records it.
+- Parsing is inline in the request (CpuPool, 20 s timeout), not a pg-boss job: sheets are capped at 10 MiB and 20 000 rows and the fixtures parse in well under 2 s. `shortcut:` comment in `import.service.ts`.
+- Idempotency: an upload of the same bytes (sha256 = storage key) with the same profile version returns the still-previewed run (`200`); a commit whose diff is empty makes no version (`200`, the active one). Commit also refuses (`409`) when the active version moved since the preview.
+- Added `POST /catalog/import-profiles/check` (a dry run of an unsaved profile on a sample file) for the profile editor's live validation. The editor is JSON with schema checks as you type; a visual column mapper is not built (the UI says so).
+- Tax codes are under `/api/settings/tax-codes` with full CRUD; GST 5% is seeded by the `0003_catalog` migration (not by the SAMPLE seed, so real installs get it).
+- The SAMPLE seed lives at `apps/api/src/modules/catalog/sample-catalog.ts` (so the root vitest project runs its test) and runs with `openglazier seed-sample` (also `prisma db seed`). It adds four SAMPLE suppliers with the SYNTHETIC profiles, four glass products and an active Prairie v1 book at last quarter's SAMPLE prices, so the first fixture import shows a real diff (3/8" clear and the hinge notch are flagged).
+- Web: the catalogue is one page with tabs (price books, suppliers, glass, hardware, import profiles) at `/catalog`, plus `/catalog/import`; both load lazily. CRUD screens list, add and delete; editing rows in the UI is not built (the API supports it). The MSW catalogue mock (`mocks/catalog-handlers.ts`) runs the real `runImport`/`diffBooks` but reads CSV only.
+- The e2e imports the Prairie CSV (the plan's example used Northline): `apps/web/e2e/catalog-import.spec.ts`.
+
 ---
 
 ## File structure

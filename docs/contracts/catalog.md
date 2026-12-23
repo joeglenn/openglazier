@@ -23,13 +23,14 @@ Each resource has the same four routes. `PUT` sends the `version` it read; a sta
 | `cutouts`        | `CutoutDefInput`     | `name`                                        | `shape` is JSON                                                         |
 | `styles`         | `HardwareStyleInput` | `name`                                        | `mapping` is JSON                                                       |
 
-Tax codes (I11) live under settings and are never deleted (deactivate instead):
+Tax codes (I11) live under settings, with the same four routes (`DELETE` answers `409` once documents use the code; deactivate it instead):
 
-| Route                         | Request                    | Response                                         |
-| ----------------------------- | -------------------------- | ------------------------------------------------ |
-| `GET /settings/tax-codes`     |                            | `200 TaxCodeDto[]` (GST 5% exists after migrate) |
-| `POST /settings/tax-codes`    | `TaxCodeInput`             | `201 TaxCodeDto` · `409 CONFLICT` (code taken)   |
-| `PUT /settings/tax-codes/:id` | `TaxCodeInput & {version}` | `200 TaxCodeDto` · `404` · `409`                 |
+| Route                            | Request                    | Response                                         |
+| -------------------------------- | -------------------------- | ------------------------------------------------ |
+| `GET /settings/tax-codes`        |                            | `200 TaxCodeDto[]` (GST 5% exists after migrate) |
+| `POST /settings/tax-codes`       | `TaxCodeInput`             | `201 TaxCodeDto` · `409 CONFLICT` (code taken)   |
+| `PUT /settings/tax-codes/:id`    | `TaxCodeInput & {version}` | `200 TaxCodeDto` · `404` · `409`                 |
+| `DELETE /settings/tax-codes/:id` |                            | `204` · `404` · `409`                            |
 
 ## Price books (read-only)
 

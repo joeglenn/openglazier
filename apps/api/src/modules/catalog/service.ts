@@ -191,8 +191,7 @@ export function createCatalogService(prisma: PrismaClient): CatalogService {
             where: { id, version },
             data: { ...data, rateBp: Number(data.rateBp), ...bump },
           }),
-        // Never deleted: line items will reference them. Deactivate instead.
-        remove: () => Promise.resolve({ count: 0 }),
+        remove: (id) => prisma.taxCode.deleteMany({ where: { id } }),
       },
     ),
 

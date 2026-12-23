@@ -78,19 +78,19 @@ model CompanyProfile {
 }
 
 model InstanceSettings {
-  id                  String    @id @default(uuid(7)) @db.Uuid
-  publicBaseUrl       String?   @map("public_base_url")
-  domain              String?
-  setupCompletedAt    DateTime? @map("setup_completed_at") @db.Timestamptz
-  setupTokenHash      String    @map("setup_token_hash")
+  id               String    @id @default(uuid(7)) @db.Uuid
+  publicBaseUrl    String?   @map("public_base_url")
+  domain           String?
+  setupCompletedAt DateTime? @map("setup_completed_at") @db.Timestamptz
+  setupTokenHash   String    @map("setup_token_hash")
   setupTokenExpiresAt DateTime? @map("setup_token_expires_at") @db.Timestamptz
-  dashboard           Json      @default("{}")
-  reminders           Json      @default("{}")
-  surcharge           Json      @default("{}")
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  version             Int       @default(0)
-  createdBy           String?   @map("created_by") @db.Uuid
+  dashboard        Json      @default("{}")
+  reminders        Json      @default("{}")
+  surcharge        Json      @default("{}")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version          Int       @default(0)
+  createdBy        String?   @map("created_by") @db.Uuid
 
   @@map("instance_settings")
 }

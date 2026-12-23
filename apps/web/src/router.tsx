@@ -1,5 +1,4 @@
 import { AuthErrorCode } from '@openglazier/contracts';
-import { Loader } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import {
@@ -11,12 +10,9 @@ import {
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { Suspense } from 'react';
 import { ApiError, errorMessage, shouldRetry } from './api/client.js';
 import { meQuery, setupStatusQuery } from './api/endpoints.js';
 import { NotFound, RouteError } from './ErrorBoundary.js';
-import { CatalogPage, isCatalogTab } from './features/catalog/CatalogPage.js';
-import { ImportWizard } from './features/catalog/import/ImportWizard.js';
 import { RootLayout, Shell } from './Shell.js';
 import { ComingSoon } from './routes/coming-soon.js';
 import { Dashboard } from './routes/dashboard.js';
@@ -135,26 +131,22 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'TestPanelPage',
     ),
   });
+  // Code-split: the catalogue screens and the pricing package load only on these routes.
   const catalogRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'catalog',
     validateSearch: (search: Record<string, unknown>) => ({
-      tab: isCatalogTab(search['tab']) ? search['tab'] : 'price-books',
+      tab: typeof search['tab'] === 'string' ? search['tab'] : 'price-books',
     }),
-    component: function Catalog() {
-      return <CatalogPage tab={catalogRoute.useSearch().tab} />;
-    },
+    component: lazyRouteComponent(() => import('./features/catalog/CatalogPage.js'), 'CatalogPage'),
   });
   const importRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'catalog/import',
-    component: function Import() {
-      return (
-        <Suspense fallback={<Loader aria-label="Loading" />}>
-          <ImportWizard />
-        </Suspense>
-      );
-    },
+    component: lazyRouteComponent(
+      () => import('./features/catalog/import/ImportWizard.js'),
+      'ImportPage',
+    ),
   });
   const sectionRoute = createRoute({
     getParentRoute: () => appRoute,

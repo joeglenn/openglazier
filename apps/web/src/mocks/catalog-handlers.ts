@@ -117,11 +117,10 @@ function crud(
   input: z.ZodObject,
   table: (db: CatalogDb) => Row[],
   unique: (row: object) => string,
-  { deletable = true } = {},
 ): HttpHandler[] {
   const clash = (rows: Row[], data: object, self?: string) =>
     rows.some((r) => r.id !== self && unique(r) === unique(data));
-  const handlers = [
+  return [
     http.get(
       path,
       authed(({ db }) => HttpResponse.json(table(db))),
@@ -156,10 +155,6 @@ function crud(
         return HttpResponse.json(row);
       }),
     ),
-  ];
-  if (!deletable) return handlers;
-  return [
-    ...handlers,
     http.delete(
       `${path}/:id`,
       authed((c) => {
@@ -279,9 +274,7 @@ export const catalogHandlers: HttpHandler[] = [
     (db) => db.profiles,
     unique.name,
   ),
-  ...crud('/api/settings/tax-codes', TaxCodeInputSchema, (db) => db.taxCodes, unique.code, {
-    deletable: false,
-  }),
+  ...crud('/api/settings/tax-codes', TaxCodeInputSchema, (db) => db.taxCodes, unique.code),
 
   http.get(
     '/api/catalog/price-books',

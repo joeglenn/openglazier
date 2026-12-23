@@ -184,6 +184,35 @@ describe('price-sheet import over HTTP', () => {
     });
   });
 
+  it('a preview whose price book changed since → 409, and nothing is written', async () => {
+    const sheet = load(SHEETS.prairie).toString('utf8');
+    const a = ImportRunSchema.parse(
+      (
+        await upload(
+          'SYNTHETIC – Prairie glass grid',
+          'a.csv',
+          Buffer.from(sheet.replace('$9.85', '$9.95')),
+        )
+      ).json(),
+    );
+    const b = ImportRunSchema.parse(
+      (
+        await upload(
+          'SYNTHETIC – Prairie glass grid',
+          'b.csv',
+          Buffer.from(sheet.replace('$9.85', '$9.75')),
+        )
+      ).json(),
+    );
+    expect((await commit(a.id)).status).toBe(201);
+    const books = await db.prisma.priceBook.count();
+    expect((await commit(b.id)).status).toBe(409);
+    expect(await db.prisma.priceBook.count()).toBe(books);
+    expect((await db.prisma.importRun.findUniqueOrThrow({ where: { id: b.id } })).status).toBe(
+      'previewed',
+    );
+  });
+
   it('committing or discarding a run twice → 409', async () => {
     const run = await preview('SYNTHETIC – Prairie glass grid', SHEETS.prairie);
     expect((await post(`/api/catalog/imports/${run.id}/discard`)).statusCode).toBe(204);

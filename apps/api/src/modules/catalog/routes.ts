@@ -24,7 +24,6 @@ function crudRoutes<S extends z.ZodObject>(
   path: string,
   input: S,
   svc: Resource<z.output<S>, unknown>,
-  { deletable = true } = {},
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.get(path, () => svc.list());
@@ -35,12 +34,10 @@ function crudRoutes<S extends z.ZodObject>(
     const { version, ...data } = req.body as z.output<S> & { version: number };
     return svc.update(req.params.id, version, data as z.output<S>);
   });
-  if (deletable) {
-    r.delete(`${path}/:id`, { schema: { params: IdParams } }, async (req, reply) => {
-      await svc.remove(req.params.id);
-      return reply.code(204).send();
-    });
-  }
+  r.delete(`${path}/:id`, { schema: { params: IdParams } }, async (req, reply) => {
+    await svc.remove(req.params.id);
+    return reply.code(204).send();
+  });
 }
 
 export function catalogRoutes(
@@ -53,9 +50,7 @@ export function catalogRoutes(
   crudRoutes(app, '/api/catalog/cutouts', CutoutDefInputSchema, catalog.cutouts);
   crudRoutes(app, '/api/catalog/styles', HardwareStyleInputSchema, catalog.styles);
   crudRoutes(app, '/api/catalog/import-profiles', ImportProfileBody, catalog.importProfiles);
-  crudRoutes(app, '/api/settings/tax-codes', TaxCodeInputSchema, catalog.taxCodes, {
-    deletable: false,
-  });
+  crudRoutes(app, '/api/settings/tax-codes', TaxCodeInputSchema, catalog.taxCodes);
 
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.get(

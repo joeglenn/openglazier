@@ -174,14 +174,6 @@ export const ImportCheckSchema = z.object({
   lines: z.array(PriceBookLineSchema).max(100),
 });
 
-/** Error codes this contract adds to auth-setup.md. */
-export const CatalogErrorCode = {
-  HEADER_NOT_FOUND: 'HEADER_NOT_FOUND',
-  COLUMN_NOT_FOUND: 'COLUMN_NOT_FOUND',
-  SHEET_UNREADABLE: 'SHEET_UNREADABLE',
-  CPU_TIMEOUT: 'CPU_TIMEOUT',
-} as const;
-
 export type Supplier = z.infer<typeof SupplierSchema>;
 export type SupplierInput = z.input<typeof SupplierInputSchema>;
 export type GlassProduct = z.infer<typeof GlassProductSchema>;

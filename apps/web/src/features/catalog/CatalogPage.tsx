@@ -1,5 +1,5 @@
 import { Button, Group, Loader, Stack, Tabs, Title } from '@mantine/core';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { GlassPage } from './GlassPage.js';
 import { HardwarePage } from './HardwarePage.js';
@@ -14,12 +14,14 @@ const TABS = {
   hardware: { label: 'Hardware', panel: HardwarePage },
   profiles: { label: 'Import profiles', panel: ProfilesPage },
 } as const;
-export type CatalogTab = keyof typeof TABS;
+type CatalogTab = keyof typeof TABS;
 
-export const isCatalogTab = (v: unknown): v is CatalogTab =>
+const isCatalogTab = (v: unknown): v is CatalogTab =>
   typeof v === 'string' && Object.hasOwn(TABS, v);
 
-export function CatalogPage({ tab }: { tab: CatalogTab }) {
+export function CatalogPage() {
+  const { tab: picked } = useSearch({ strict: false });
+  const tab = isCatalogTab(picked) ? picked : 'price-books';
   const navigate = useNavigate();
   const Panel = TABS[tab].panel;
   return (

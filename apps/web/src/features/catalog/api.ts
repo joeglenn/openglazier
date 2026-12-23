@@ -5,7 +5,6 @@ import {
   ImportCheckSchema,
   ImportProfileSchema,
   ImportRunSchema,
-  ImportRunSummarySchema,
   PriceBookSchema,
   PriceBookSummarySchema,
   SupplierSchema,
@@ -27,7 +26,6 @@ export const suppliersQuery = list('/catalog/suppliers', SupplierSchema);
 export const glassQuery = list('/catalog/glass-products', GlassProductSchema);
 export const hardwareQuery = list('/catalog/hardware', HardwareItemSchema);
 export const profilesQuery = list('/catalog/import-profiles', ImportProfileSchema);
-export const importsQuery = list('/catalog/imports', ImportRunSummarySchema);
 export const priceBooksQuery = list('/catalog/price-books', PriceBookSummarySchema);
 export const priceBookQuery = (id: string) =>
   queryOptions({

@@ -29,6 +29,7 @@ import type { CpuPool } from '../../shared/cpu/cpu-pool.js';
 import type { Tx } from '../../shared/db/prisma.js';
 import { ConflictError, DomainError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
+import { dbConflicts } from './service.js';
 
 export interface Upload {
   readonly fileName: string;
@@ -191,75 +192,78 @@ export function createImportService(
     },
 
     commit(runId, actor) {
-      return prisma.$transaction(async (tx) => {
-        const run = await tx.importRun.findUnique({ where: { id: runId }, ...withSupplier });
-        if (run === null) throw new NotFoundError('Import run', runId);
-        // Claiming the run first makes a concurrent second commit wait, then fail here.
-        const claimed = await tx.importRun.updateMany({
-          where: { id: runId, status: 'previewed' },
-          data: { status: 'committed', version: { increment: 1 } },
-        });
-        if (claimed.count === 0) throw new ConflictError(`This import is already ${run.status}.`);
-        const { supplierId } = run.profile;
-        const active = await activeBook(tx, supplierId);
-        if ((active?.id ?? null) !== run.basePriceBookId) {
-          throw new ConflictError(
-            'The price book changed since this preview. Upload the sheet again.',
-          );
-        }
-        const diff = PriceDiffSchema.parse(run.diff);
-        const unchanged =
-          diff.added.length + diff.removed.length + diff.changed.length === 0 &&
-          JSON.stringify(run.minBillable) === JSON.stringify(active?.minBillable ?? null);
-        if (active && unchanged) {
-          return { result: { priceBookId: active.id, version: active.version }, created: false };
-        }
+      // A concurrent commit for the same supplier trips the one-active index: a 409, not a 500.
+      return dbConflicts(
+        prisma.$transaction(async (tx) => {
+          const run = await tx.importRun.findUnique({ where: { id: runId }, ...withSupplier });
+          if (run === null) throw new NotFoundError('Import run', runId);
+          // Claiming the run first makes a concurrent second commit wait, then fail here.
+          const claimed = await tx.importRun.updateMany({
+            where: { id: runId, status: 'previewed' },
+            data: { status: 'committed', version: { increment: 1 } },
+          });
+          if (claimed.count === 0) throw new ConflictError(`This import is already ${run.status}.`);
+          const { supplierId } = run.profile;
+          const active = await activeBook(tx, supplierId);
+          if ((active?.id ?? null) !== run.basePriceBookId) {
+            throw new ConflictError(
+              'The price book changed since this preview. Upload the sheet again.',
+            );
+          }
+          const diff = PriceDiffSchema.parse(run.diff);
+          const unchanged =
+            diff.added.length + diff.removed.length + diff.changed.length === 0 &&
+            JSON.stringify(run.minBillable) === JSON.stringify(active?.minBillable ?? null);
+          if (active && unchanged) {
+            return { result: { priceBookId: active.id, version: active.version }, created: false };
+          }
 
-        if (active)
-          await tx.priceBook.update({ where: { id: active.id }, data: { status: 'retired' } });
-        const last = await tx.priceBook.aggregate({
-          where: { supplierId },
-          _max: { version: true },
-        });
-        const version = (last._max.version ?? 0) + 1;
-        const lines = PriceBookLineSchema.array().parse(run.lines).map(lineOf);
-        const book = await tx.priceBook.create({
-          data: {
-            supplierId,
-            version,
-            status: 'active',
-            effectiveFrom: clock(),
-            sourceImportRunId: run.id,
-            ...(run.minBillable === null ? {} : { minBillable: run.minBillable }),
-            lines: {
-              createMany: {
-                data: lines.map((l) => ({
-                  targetKind: l.targetKind,
-                  targetKey: l.targetKey,
-                  unit: l.unit,
-                  costCents: l.cost.cents,
-                })),
+          if (active)
+            await tx.priceBook.update({ where: { id: active.id }, data: { status: 'retired' } });
+          const last = await tx.priceBook.aggregate({
+            where: { supplierId },
+            _max: { version: true },
+          });
+          const version = (last._max.version ?? 0) + 1;
+          const lines = PriceBookLineSchema.array().parse(run.lines).map(lineOf);
+          const book = await tx.priceBook.create({
+            data: {
+              supplierId,
+              version,
+              status: 'active',
+              effectiveFrom: clock(),
+              sourceImportRunId: run.id,
+              ...(run.minBillable === null ? {} : { minBillable: run.minBillable }),
+              lines: {
+                createMany: {
+                  data: lines.map((l) => ({
+                    targetKind: l.targetKind,
+                    targetKey: l.targetKey,
+                    unit: l.unit,
+                    costCents: l.cost.cents,
+                  })),
+                },
               },
             },
-          },
-        });
-        await audit(tx, {
-          action: 'pricebook.commit',
-          entity: 'price_book',
-          entityId: book.id,
-          diff: {
-            supplierId,
-            version,
-            importRunId: run.id,
-            retired: active?.id ?? null,
-            added: diff.added.length,
-            changed: diff.changed.length,
-            removed: diff.removed.length,
-          },
-          ...actor,
-        });
-        return { result: { priceBookId: book.id, version }, created: true };
-      });
+          });
+          await audit(tx, {
+            action: 'pricebook.commit',
+            entity: 'price_book',
+            entityId: book.id,
+            diff: {
+              supplierId,
+              version,
+              importRunId: run.id,
+              retired: active?.id ?? null,
+              added: diff.added.length,
+              changed: diff.changed.length,
+              removed: diff.removed.length,
+            },
+            ...actor,
+          });
+          return { result: { priceBookId: book.id, version }, created: true };
+        }),
+      );
     },
 
     async discard(runId) {
