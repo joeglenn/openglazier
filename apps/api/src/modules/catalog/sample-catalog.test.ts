@@ -1,3 +1,4 @@
+import { EDGEWORK_KINDS } from '@openglazier/core/geometry';
 import type { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
@@ -29,4 +30,15 @@ it('every supplier name says SAMPLE, and the one book is active', async () => {
   const names = (await db.prisma.supplier.findMany()).map((s) => s.name);
   expect(names.every((n) => n.startsWith('SAMPLE – '))).toBe(true);
   expect((await db.prisma.priceBook.findFirstOrThrow()).status).toBe('active');
+});
+
+it('the SAMPLE book prices edges by the engine keys, so a pencil edge is not MISSING_PRICE', async () => {
+  const lines = await db.prisma.priceBookLine.findMany({
+    where: { targetKey: { startsWith: 'edge:' } },
+  });
+  const kinds: readonly string[] = EDGEWORK_KINDS;
+  expect(
+    lines.map((l) => l.targetKey).filter((k) => !kinds.includes(k.slice('edge:'.length))),
+  ).toEqual([]);
+  expect(lines.map((l) => l.targetKey)).toContain('edge:pencil');
 });

@@ -51,7 +51,7 @@ const PRAIRIE_V1: readonly Omit<Prisma.PriceBookLineCreateManyPriceBookInput, 'i
   { targetKind: 'glass', targetKey: 'low-iron|3048', unit: 'sqft', costCents: 2_375n },
   { targetKind: 'glass', targetKey: 'low-iron|4064', unit: 'sqft', costCents: 3_440n },
   { targetKind: 'process', targetKey: 'edge:flat-polish', unit: 'linft', costCents: 235n },
-  { targetKind: 'process', targetKey: 'edge:pencil-polish', unit: 'linft', costCents: 205n },
+  { targetKind: 'process', targetKey: 'edge:pencil', unit: 'linft', costCents: 205n },
   { targetKind: 'process', targetKey: 'hole:upto-1in', unit: 'each', costCents: 810n },
   { targetKind: 'process', targetKey: 'hole:1in-2in', unit: 'each', costCents: 1_210n },
   { targetKind: 'process', targetKey: 'notch:hinge', unit: 'each', costCents: 1_100n },

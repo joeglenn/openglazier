@@ -22,7 +22,7 @@ export const prairieProfile = ImportProfile.parse({
       columns: { key: 'Item', price: 'Price', unit: 'Unit' },
       keyMap: {
         'Flat polish': 'edge:flat-polish',
-        'Pencil polish': 'edge:pencil-polish',
+        'Pencil polish': 'edge:pencil',
         'Mitre / bevel': 'edge:mitre',
         'Hole up to 1"': 'hole:upto-1in',
         'Hole 1"-2"': 'hole:1in-2in',

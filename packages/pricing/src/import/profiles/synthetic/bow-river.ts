@@ -36,7 +36,7 @@ export const bowRiverProfile = ImportProfile.parse({
       columns: { key: 'Code', price: 'Price', unit: 'Unit' },
       keyMap: {
         'FAB-POL': 'edge:flat-polish',
-        'FAB-PEN': 'edge:pencil-polish',
+        'FAB-PEN': 'edge:pencil',
         'FAB-H25': 'hole:upto-1in',
         'FAB-H50': 'hole:1in-2in',
         'FAB-NOT': 'notch:hinge',
