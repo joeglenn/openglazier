@@ -363,9 +363,12 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
         units: await deps.units(),
       });
       const pinned = pinnedPanel(l);
-      const d = drafts.find((x) =>
-        pinned ? x.panel?.id === pinned.id : x.sku === l.sku && x.lengthTicks === l.lengthTicks,
-      );
+      const sameSku = drafts.filter((x) => x.sku === l.sku);
+      // Same SKU and cut length; a SKU the design has in one length follows that length's edits.
+      const d = pinned
+        ? drafts.find((x) => x.panel?.id === pinned.id)
+        : (sameSku.find((x) => x.lengthTicks === l.lengthTicks) ??
+          (sameSku.length === 1 ? sameSku[0] : undefined));
       if (d === undefined) {
         throw lineStale('The design no longer has this panel or part. Remove the line instead.');
       }
@@ -375,6 +378,7 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
           data: {
             description: d.description,
             unitCostCents: d.unitCost.cents,
+            lengthTicks: d.lengthTicks,
             panel: d.panel === null ? Prisma.DbNull : json(d.panel),
             designResultHash: design.resultHash,
           },

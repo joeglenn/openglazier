@@ -138,6 +138,39 @@ describe('send', () => {
     expect(fresh.lines.find((l) => l.id === long)?.description).toBe(channels[1]?.description);
   });
 
+  it('refresh follows a SKU that comes in one length to its new length', async () => {
+    const wall = first(
+      DESIGN_MODULES['flat-glass']
+        .templates()
+        .filter((x) => x.id === 'glass-wall-120x96-j-channel'),
+    );
+    const { items, po } = await draft([
+      { moduleId: 'flat-glass', name: 'Wall', input: wall.input },
+    ]);
+    const channel = po.lines.find((l) => l.sku === 'GENERIC-J-CHANNEL');
+    const designId = first(items).designId ?? '';
+    const d = await ctx.api.get<{ version: number; input: { wall: object } }>(
+      `/api/designs/${designId}`,
+    );
+    // SYNTHETIC: the wall 6" narrower, so its one J-channel length shrinks.
+    await ctx.api.put(`/api/designs/${designId}`, {
+      version: d.version,
+      input: {
+        ...d.input,
+        wall: { ...d.input.wall, width: { valueTicks: 114 * IN, accuracy: 'accurate' } },
+      },
+    });
+    const fresh = await ctx.api.post<PurchaseOrder>(`/api/po-lines/${channel?.id ?? ''}/refresh`, {
+      version: po.version,
+    });
+    const now = fresh.lines.find((l) => l.id === channel?.id);
+    expect([now?.stale, now?.description.startsWith('GENERIC-J-CHANNEL × ')]).toEqual([
+      false,
+      true,
+    ]);
+    expect(now?.description).not.toBe(channel?.description);
+  });
+
   it('send: SENT, diary, one audit row, mailto with the supplier email and the PO number', async () => {
     await ctx.db.prisma.supplier.updateMany({
       where: { name: { contains: 'Prairie' } },

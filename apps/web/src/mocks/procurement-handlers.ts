@@ -361,16 +361,18 @@ export const procurementHandlers: HttpHandler[] = [
     '/api/po-lines/:id/refresh',
     poWrite(VersionSchema, byLine, (db, { p, line }) => {
       if (!line?.design || p.jobId === null) return undefined;
-      const fresh = linesFor(db, p.jobId, p.supplierId, [line.kind]).find(
-        (l) =>
-          l.design?.designId === line.design?.designId &&
-          (line.panel
-            ? l.panel?.panelId === line.panel.panelId
-            : l.sku === line.sku && l.lengthTicks === line.lengthTicks),
+      const ofDesign = linesFor(db, p.jobId, p.supplierId, [line.kind]).filter(
+        (l) => l.design?.designId === line.design?.designId,
       );
+      const sameSku = ofDesign.filter((l) => !line.panel && l.sku === line.sku);
+      // As the api: same SKU and cut length, or the SKU's only length.
+      const fresh = line.panel
+        ? ofDesign.find((l) => l.panel?.panelId === line.panel?.panelId)
+        : (sameSku.find((l) => l.lengthTicks === line.lengthTicks) ??
+          (sameSku.length === 1 ? sameSku[0] : undefined));
       if (fresh) {
-        const { description, unitCost, sku, panel, design, cut } = fresh;
-        Object.assign(line, { description, unitCost, sku, panel, design, cut });
+        const { description, unitCost, sku, lengthTicks, panel, design, cut } = fresh;
+        Object.assign(line, { description, unitCost, sku, lengthTicks, panel, design, cut });
         line.version += 1;
       } else {
         const d = designById(line.design.designId);
