@@ -3,7 +3,6 @@ import type { Template } from '@openglazier/core/design-engine';
 import { Button, Text } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { designApi, designQuery, designTemplatesQuery } from './api.js';
-import type { Draft } from './designer-shell.js';
 
 /** The template picker's options: the built-in templates, then the owner's saved ones. */
 export function useTemplateOptions(
@@ -31,11 +30,12 @@ export function useWantedTemplate<I>(
   const builtIn = builtIns.find((t) => t.id === wanted);
   const own = useQuery({
     ...designQuery(wanted ?? ''),
-    enabled: wanted !== undefined && builtIn === undefined,
+    // Only a uuid can name a saved one; anything else falls back without asking the api.
+    enabled: builtIn === undefined && /^[0-9a-f-]{36}$/.test(wanted ?? ''),
     retry: false,
   });
   if (builtIn) return builtIn;
-  if (wanted !== undefined && own.isPending) return undefined;
+  if (own.isLoading) return undefined;
   const input = own.data && parse(own.data.input);
   return own.data && input !== undefined
     ? { id: own.data.id, name: own.data.name, input }
@@ -43,15 +43,23 @@ export function useWantedTemplate<I>(
 }
 
 /** Saves the design as it stands as a new template, beside the built-in ones. */
-export function SaveAsTemplate<I>({ d }: { d: Draft<I> }) {
+export function SaveAsTemplate({
+  moduleId,
+  name,
+  input,
+}: {
+  moduleId: DesignModuleId;
+  name: string;
+  input: unknown;
+}) {
   const queryClient = useQueryClient();
   const save = useMutation({
     meta: { inlineErrors: true },
     mutationFn: () =>
       designApi.create({
-        moduleId: d.moduleId,
-        name: d.name.trim(),
-        input: d.input as unknown as DesignCreate['input'], // module inputs are plain JSON
+        moduleId,
+        name: name.trim(),
+        input: input as DesignCreate['input'], // module inputs are plain JSON
         isTemplate: true,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: designTemplatesQuery.queryKey }),
@@ -60,7 +68,7 @@ export function SaveAsTemplate<I>({ d }: { d: Draft<I> }) {
     <>
       <Button
         variant="default"
-        disabled={d.name.trim() === ''}
+        disabled={name.trim() === ''}
         loading={save.isPending}
         onClick={() => {
           save.mutate();

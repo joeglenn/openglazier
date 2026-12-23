@@ -3,7 +3,7 @@ import { Select } from '@mantine/core';
 
 type Finish = (typeof HARDWARE_FINISHES)[number];
 
-export const FINISH_LABELS: Readonly<Record<Finish, string>> = {
+const FINISH_LABELS: Readonly<Record<Finish, string>> = {
   'polished-chrome': 'Polished chrome',
   'brushed-nickel': 'Brushed nickel',
   'polished-nickel': 'Polished nickel',

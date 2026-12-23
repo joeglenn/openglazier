@@ -280,9 +280,13 @@ export function SaveBar<I>({ d }: { d: Draft<I> }) {
         >
           Download DXF
         </Button>
-        <SaveAsTemplate d={d} />
+        <SaveAsTemplate moduleId={d.moduleId} name={name} input={d.input} />
       </Group>
-      <InstallSheet d={d} />
+      <InstallSheet
+        notes={d.installNotes}
+        onNotes={d.setInstallNotes}
+        designId={saved && !dirty ? saved.design.id : null}
+      />
       {saved && dirty && (
         <Text size="xs" c="dimmed">
           The DXF is of the last save.

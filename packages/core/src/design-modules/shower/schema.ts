@@ -89,7 +89,11 @@ export const ShowerInput = z.object({
     .refine(
       (els) => els.every((e) => e.id !== 'wall-left' && e.id !== 'wall-right'),
       'wall-left and wall-right are reserved ids',
-    ),
+    )
+    .refine((els) => {
+      const over = els.flatMap((e) => (e.kind === 'transom' && e.overId ? [e.overId] : []));
+      return new Set(over).size === over.length;
+    }, 'one transom per door'),
   opening: z.object({
     widthTop: MeasureInput.optional(),
     widthMid: MeasureInput.optional(),

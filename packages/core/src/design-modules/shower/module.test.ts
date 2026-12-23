@@ -223,6 +223,11 @@ describe('shower module', () => {
     });
     expect(errors(over('p1')).map((d) => d.code)).toEqual(['TRANSOM_NOT_OVER_A_DOOR']);
     expect(errors(over('d1', 72)).map((d) => d.code)).toEqual(['PANEL_TOO_SMALL']);
+    const twice = {
+      ...t,
+      elements: [...t.elements, { kind: 'transom', id: 't2', height: m(6 * IN), overId: 'd1' }],
+    };
+    expect(errors(twice).map((d) => d.code)).toEqual(['INPUT_INVALID']);
     const rules = { ...SHOWER_DEFAULT_RULES, params: { ...SHOWER_DEFAULT_RULES.params } };
     delete rules.params['shower.transomHeadGapTicks'];
     expect(errors(t, { ...ctx, rules }).map((d) => d.code)).toEqual(['RULE_MISSING']);

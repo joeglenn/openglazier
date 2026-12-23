@@ -1,10 +1,17 @@
 import { Button, Textarea } from '@mantine/core';
 import { installSheetUrl } from './api.js';
-import type { Draft } from './designer-shell.js';
 
 /** The installers' notes (saved with the design) and its printable install sheet. */
-export function InstallSheet<I>({ d }: { d: Draft<I> }) {
-  const { saved, dirty } = d;
+export function InstallSheet({
+  notes,
+  onNotes,
+  designId,
+}: {
+  notes: string;
+  onNotes: (notes: string) => void;
+  /** The saved design's id, or null while the sheet would be out of date. */
+  designId: string | null;
+}) {
   return (
     <>
       <Textarea
@@ -13,18 +20,18 @@ export function InstallSheet<I>({ d }: { d: Draft<I> }) {
         autosize
         minRows={2}
         maxLength={4000}
-        value={d.installNotes}
+        value={notes}
         onChange={(e) => {
-          d.setInstallNotes(e.currentTarget.value);
+          onNotes(e.currentTarget.value);
         }}
       />
       <Button
         variant="default"
         component="a"
-        href={saved ? installSheetUrl(saved.design.id) : undefined}
+        href={designId === null ? undefined : installSheetUrl(designId)}
         target="_blank"
         rel="noreferrer"
-        disabled={!saved || dirty}
+        disabled={designId === null}
       >
         Install sheet (PDF)
       </Button>
