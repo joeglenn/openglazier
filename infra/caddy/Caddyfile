@@ -1,16 +1,28 @@
+# Used by the all-in-one image (Phase 13): Caddy, the app and Postgres in one container.
 {
 	on_demand_tls {
-		ask http://api:3000/internal/tls-allowed
+		# Not routed below, so only Caddy itself can reach it.
+		ask http://127.0.0.1:3000/internal/tls-allowed
 	}
 }
 
 (app) {
 	encode zstd gzip
-	handle /api/* {
-		reverse_proxy api:3000
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=()"
+		-Server
 	}
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	# The built SPA (apps/web/dist) is copied to /srv by the image build.
 	handle {
-		reverse_proxy web:80
+		root * /srv
+		try_files {path} /index.html
+		file_server
 	}
 }
 
@@ -19,10 +31,20 @@ https:// {
 	tls {
 		on_demand
 	}
+	header Strict-Transport-Security "max-age=31536000"
 	import app
 }
 
-# LAN / tailnet / pre-domain access.
+# Plain HTTP only for LAN and tailnet clients (pre-domain access); everyone else goes to HTTPS.
+# Caveat: if Docker's userland proxy forwards a connection (e.g. IPv6 into an IPv4-only container),
+# the client IP becomes the bridge gateway, which is private. Phase 13 smoke test: from outside,
+# `curl -I http://<domain>` over IPv4 and IPv6 must return 308.
 :80 {
-	import app
+	@private remote_ip private_ranges 100.64.0.0/10
+	handle @private {
+		import app
+	}
+	handle {
+		redir https://{host}{uri} 308
+	}
 }
