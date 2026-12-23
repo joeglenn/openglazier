@@ -475,6 +475,13 @@ it('JobCosting carries labour minutes and cost', () => {
 - [ ] **Step 4: Run the tests to verify they pass** (same command), then the gate. The Phase 7 web code that switches over `VisitStatus` must handle `DONE`: add the badge text `Done` in `VisitCard` and the dialog so the switch stays exhaustive. That is the only web edit in this task.
 - [ ] **Step 5: Commit and push at once.** `git add docs/contracts packages/contracts apps/web/src/features/schedule && git commit -m "docs(contract): field v1, scheduling v1.1 (DONE, visit tasks), procurement v1.2 (labour) (Task 1)"`
 
+**Deviations (as built):**
+
+- `scheduling.md` was already v1.1 and `procurement.md` v1.2 (Phases 7 and 6), so this phase makes them **scheduling v1.2** and **procurement v1.3**; the commit is `docs(contract): field v1, scheduling v1.2 (DONE, visit tasks), procurement v1.3 (labour) (Task 1)`.
+- Extra exports: `FieldVisitsQuerySchema` (`{ date }`, so `GET /field/visits` is `400 date` in the api and the mock alike) and `VisitFieldReportSchema` (the `GET /visits/:id/field` body). `FieldMe.units` reuses `UnitsSchema`. The outcome union has no type of its own (`VisitTask['outcome']`); `VisitTaskOutcome` is the PUT body.
+- `TimeLogEditSchema` reports both refines on `clockOut`; `FieldMeasuresWriteSchema` reports a repeated path on `measures`.
+- The new required fields are shimmed so the gate stays green: the api's `toVisit` and the mock's `view` return `tasks: { total: 0, open: 0 }` (`TODO(Task 6)` / `TODO(Task 9)`), and both `costing` handlers return `labour: { minutes: 0, cost: 0 }` (`TODO(Task 8)` / `TODO(Task 9)`). `VISIT_FLOW` gains `DONE: {}` (no way out). `TimeGrid` and `VisitDialog` show a teal `Done` badge.
+
 ### Task 2: Migration `0009_field`
 
 **Files:**
@@ -516,6 +523,14 @@ it('the backfill gives an existing visit one task per WO item (empty jobItemIds 
 - [ ] **Step 3: Implement.** Generate the base SQL with `prisma migrate diff --from-schema-datamodel <main's schema> --to-schema-datamodel prisma/schema.prisma --script`, then add the CHECKs, the partial index and the backfill by hand (as `0007` and `0008` did).
 - [ ] **Step 4: Run** the same command, then the gate → PASS.
 - [ ] **Step 5: Commit.** `git add apps/api && git commit -m "feat(api): 0009_field: visit tasks, time logs, field devices, visit DONE and sign-off, field settings"`
+
+**Deviations (as built):**
+
+- `JobItem` also gets `visitTasks VisitTask[]` (Prisma needs both sides of a relation). Deleting a job item that has visit tasks is refused like one with PO lines (`409` via `dbConflicts`).
+- Extra CHECKs: `visit_tasks_outcome_check`, `time_logs_source_check`, and the signature CHECK is named `visits_signature_check`.
+- The backfill test cannot migrate to `0008` first (`startTestDb` always migrates to the head), so it re-runs the migration's own `INSERT`s on visits added afterwards and checks a second run adds nothing. The 0008 status test now probes `FINISHED` instead of `DONE`.
+- `toVisit` maps `doneAt` and `signedBy` from the new columns; only the task counts stay `TODO(Task 6)`.
+- `idempotent()` (`shared/http/idempotency.ts`) is lane B's Task 5 in the lanes table, so lane 0 does not write it.
 
 ---
 
