@@ -29,6 +29,26 @@ export interface Config {
   /** Null: drive times are straight-line estimates (no OpenRouteService calls). */
   readonly orsApiKey: string | null;
   readonly orsBaseUrl: string;
+  /** Null: emails are logged, not sent (`Integrations.mail = 'log'`). */
+  readonly smtp: { readonly url: string; readonly from: string } | null;
+  /** Null: no card payments (no Pay button). */
+  readonly stripe: {
+    readonly secretKey: string;
+    readonly publishableKey: string;
+    readonly webhookSecret: string;
+  } | null;
+  /** Null: no SMS (On my way opens the phone's `sms:` link). */
+  readonly twilio: {
+    readonly accountSid: string;
+    readonly authToken: string;
+    readonly from: string;
+  } | null;
+  /** Null: no AI drafts. Any OpenAI-compatible `/v1/chat/completions`. */
+  readonly llm: {
+    readonly baseUrl: string;
+    readonly model: string;
+    readonly apiKey: string | null;
+  } | null;
 }
 
 export class ConfigError extends Error {
@@ -90,7 +110,47 @@ const Env = z.object({
   ORS_API_KEY: z.string().min(1).optional(),
   // api.openrouteservice.org was retired for api.heigit.org/<service>/<version> in 2026.
   ORS_BASE_URL: z.url().default('https://api.heigit.org/openrouteservice'),
+  SMTP_URL: z
+    .string()
+    .regex(/^smtps?:\/\/\S+$/, 'must be smtp://… or smtps://…')
+    .optional(),
+  MAIL_FROM: z.string().min(3).optional(),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .regex(/^sk_(test|live)_/, 'must start sk_test_ or sk_live_')
+    .optional(),
+  STRIPE_PUBLISHABLE_KEY: z
+    .string()
+    .regex(/^pk_(test|live)_/, 'must start pk_test_ or pk_live_')
+    .optional(),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .regex(/^whsec_/, 'must start whsec_')
+    .optional(),
+  TWILIO_ACCOUNT_SID: z.string().regex(/^AC/, 'must start AC').optional(),
+  TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+  TWILIO_FROM: z
+    .string()
+    .regex(/^(\+[1-9]\d{6,14}|MG\w+)$/, 'must be an E.164 number or an MG… messaging service')
+    .optional(),
+  LLM_BASE_URL: z.url().optional(),
+  LLM_MODEL: z.string().min(1).optional(),
+  LLM_API_KEY: z.string().min(1).optional(),
 });
+type EnvOut = z.infer<typeof Env>;
+
+/** All of `names` or none: a partly configured integration is a boot error naming what is missing. */
+function group<K extends keyof EnvOut>(e: EnvOut, names: readonly K[]): Record<K, string> | null {
+  const missing = names.filter((n) => e[n] === undefined);
+  if (missing.length === names.length) return null;
+  if (missing.length > 0) {
+    throw new ConfigError(
+      `Also set ${missing.join(', ')} (or none of ${names.join(', ')})`,
+      missing,
+    );
+  }
+  return Object.fromEntries(names.map((n) => [n, String(e[n])])) as Record<K, string>;
+}
 
 const REQUIRED = ['DATABASE_URL', 'STORAGE_FS_ROOT'] as const;
 
@@ -118,6 +178,24 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
   if ((e.TURNSTILE_SITE_KEY === undefined) !== (e.TURNSTILE_SECRET_KEY === undefined)) {
     throw new ConfigError('Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither');
   }
+  const smtp = group(e, ['SMTP_URL', 'MAIL_FROM']);
+  const stripe = group(e, ['STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_WEBHOOK_SECRET']);
+  if (
+    stripe &&
+    stripe.STRIPE_SECRET_KEY.slice(3, 7) !== stripe.STRIPE_PUBLISHABLE_KEY.slice(3, 7)
+  ) {
+    throw new ConfigError(
+      'STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY must be the same mode (test or live)',
+    );
+  }
+  const twilio = group(e, ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']);
+  const llm = group(e, ['LLM_BASE_URL', 'LLM_MODEL']);
+  if (llm === null && e.LLM_API_KEY !== undefined) {
+    throw new ConfigError('LLM_API_KEY needs LLM_BASE_URL and LLM_MODEL', [
+      'LLM_BASE_URL',
+      'LLM_MODEL',
+    ]);
+  }
   return {
     role: e.ROLE,
     port: e.PORT,
@@ -139,5 +217,21 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
         : { siteKey: e.TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY },
     orsApiKey: e.ORS_API_KEY ?? null,
     orsBaseUrl: e.ORS_BASE_URL.replace(/\/+$/, ''),
+    smtp: smtp && { url: smtp.SMTP_URL, from: smtp.MAIL_FROM },
+    stripe: stripe && {
+      secretKey: stripe.STRIPE_SECRET_KEY,
+      publishableKey: stripe.STRIPE_PUBLISHABLE_KEY,
+      webhookSecret: stripe.STRIPE_WEBHOOK_SECRET,
+    },
+    twilio: twilio && {
+      accountSid: twilio.TWILIO_ACCOUNT_SID,
+      authToken: twilio.TWILIO_AUTH_TOKEN,
+      from: twilio.TWILIO_FROM,
+    },
+    llm: llm && {
+      baseUrl: llm.LLM_BASE_URL.replace(/\/+$/, ''),
+      model: llm.LLM_MODEL,
+      apiKey: e.LLM_API_KEY ?? null,
+    },
   };
 }

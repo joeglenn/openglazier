@@ -34,6 +34,7 @@
     "csv-parse": "^7.0.3",
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
+    "nodemailer": "^11.1.0",
     "otpauth": "^9.6.0",
     "pdfjs-dist": "^6.5.438",
     "pg-boss": "^12.43.0",
@@ -49,6 +50,7 @@
     "@openglazier/tsconfig": "workspace:*",
     "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "catalog:",
+    "@types/nodemailer": "^8.0.2",
     "ical.js": "^2.2.1",
     "tsx": "^4.23.16",
     "typescript": "catalog:"

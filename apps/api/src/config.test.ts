@@ -93,4 +93,58 @@ describe('loadConfig', () => {
     expect([set.orsApiKey, set.orsBaseUrl]).toEqual(['k', 'http://ors.example.com']);
     expect(() => loadConfig({ ...validEnv, ORS_BASE_URL: 'not a url' })).toThrow(ConfigError);
   });
+
+  it('mail, Stripe, Twilio and LLM are off by default; each group is all-or-nothing', () => {
+    const c = loadConfig(validEnv);
+    expect([c.smtp, c.stripe, c.twilio, c.llm]).toEqual([null, null, null, null]);
+    expect(() => loadConfig({ ...validEnv, SMTP_URL: 'smtp://mail.example.com:2525' })).toThrow(
+      /MAIL_FROM/,
+    );
+    expect(() => loadConfig({ ...validEnv, SMTP_URL: 'http://mail.example.com' })).toThrow(
+      ConfigError,
+    );
+    expect(
+      loadConfig({
+        ...validEnv,
+        SMTP_URL: 'smtps://u:p@mail.example.com',
+        MAIL_FROM: 'Shop <shop@example.com>',
+      }).smtp,
+    ).toEqual({ url: 'smtps://u:p@mail.example.com', from: 'Shop <shop@example.com>' });
+    const stripe = {
+      STRIPE_SECRET_KEY: 'sk_test_1',
+      STRIPE_PUBLISHABLE_KEY: 'pk_test_1',
+      STRIPE_WEBHOOK_SECRET: 'whsec_1',
+    };
+    expect(loadConfig({ ...validEnv, ...stripe }).stripe).toEqual({
+      secretKey: 'sk_test_1',
+      publishableKey: 'pk_test_1',
+      webhookSecret: 'whsec_1',
+    });
+    expect(() =>
+      loadConfig({ ...validEnv, ...stripe, STRIPE_PUBLISHABLE_KEY: 'pk_live_1' }),
+    ).toThrow(/same mode/);
+    expect(() => loadConfig({ ...validEnv, STRIPE_SECRET_KEY: 'sk_test_1' })).toThrow(
+      /STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET/,
+    );
+    expect(
+      loadConfig({
+        ...validEnv,
+        TWILIO_ACCOUNT_SID: 'AC1',
+        TWILIO_AUTH_TOKEN: 't',
+        TWILIO_FROM: '+15550100000',
+      }).twilio,
+    ).toEqual({ accountSid: 'AC1', authToken: 't', from: '+15550100000' });
+    expect(() =>
+      loadConfig({
+        ...validEnv,
+        TWILIO_ACCOUNT_SID: 'AC1',
+        TWILIO_AUTH_TOKEN: 't',
+        TWILIO_FROM: 'x',
+      }),
+    ).toThrow(ConfigError);
+    expect(
+      loadConfig({ ...validEnv, LLM_BASE_URL: 'http://llm.example.com/', LLM_MODEL: 'm' }).llm,
+    ).toEqual({ baseUrl: 'http://llm.example.com', model: 'm', apiKey: null });
+    expect(() => loadConfig({ ...validEnv, LLM_MODEL: 'm' })).toThrow(/LLM_BASE_URL/);
+  });
 });
