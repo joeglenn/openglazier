@@ -16,7 +16,11 @@ import {
 } from '@openglazier/contracts';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { Tx } from '../../shared/db/prisma.js';
-import { IllegalTransitionError, transition, type Transitions } from '../../shared/domain/state-machine.js';
+import {
+  IllegalTransitionError,
+  transition,
+  type Transitions,
+} from '../../shared/domain/state-machine.js';
 import { ConflictError, DomainError, NotFoundError, fieldError } from '../../shared/errors.js';
 import type { JobQueue } from '../../shared/jobs/job-queue.js';
 import { addEntry } from '../diary/index.js';

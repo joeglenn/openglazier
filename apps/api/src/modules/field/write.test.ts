@@ -357,14 +357,13 @@ describe('field task outcomes and Done', () => {
     const outcome = await send(anaPhone, 'PUT', `/api/field/visit-tasks/${task.id}/outcome`, {
       outcome: 'complete',
     });
-    const detail = (r: { json: <T>() => T }) => r.json<{ detail: string }>().detail;
-    expect([outcome.statusCode, codeOf(outcome), detail(outcome)]).toEqual([
-      409,
-      'ILLEGAL_TRANSITION',
-      'The office cancelled this visit.',
-    ]);
+    expect([
+      outcome.statusCode,
+      codeOf(outcome),
+      outcome.json<{ detail: string }>().detail,
+    ]).toEqual([409, 'ILLEGAL_TRANSITION', 'The office cancelled this visit.']);
     const done = await send(anaPhone, 'POST', `/api/field/visits/${visit.id}/done`, { at: at(0) });
-    expect([done.statusCode, codeOf(done), detail(done)]).toEqual([
+    expect([done.statusCode, codeOf(done), done.json<{ detail: string }>().detail]).toEqual([
       409,
       'ILLEGAL_TRANSITION',
       'The office cancelled this visit.',

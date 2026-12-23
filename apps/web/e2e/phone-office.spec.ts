@@ -109,11 +109,13 @@ test("the pairing dialog and a done visit's field report (screenshots)", async (
   const wos = page.getByRole('region', { name: 'Work orders' });
   await wos.getByRole('button', { name: 'Schedule' }).click();
   await modal(page).getByRole('button', { name: 'Save', exact: true }).click();
-  const warned = modal(page).getByRole('button', { name: 'Done' });
-  if (await warned.isVisible()) await warned.click();
 
   const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-  const [visit] = (await json(page, `/visits?from=${day(-1)}&to=${day(30)}`)) as { id: string }[];
+  // Booked once Save has answered (with or without warnings; the goto below closes the dialog).
+  const booked = async () =>
+    ((await json(page, `/visits?from=${day(-1)}&to=${day(30)}`)) as { id: string }[])[0];
+  await expect.poll(booked).toBeDefined();
+  const visit = await booked();
   if (visit === undefined) throw new Error('no visit booked');
   const t = Date.now();
   const log = crypto.randomUUID();
