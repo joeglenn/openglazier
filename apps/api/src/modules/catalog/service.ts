@@ -39,6 +39,7 @@ import { dbConflicts } from '../../shared/db/conflicts.js';
 import type { z } from 'zod';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
+import { isSampleSupplier } from './sample-catalog.js';
 
 // Like the company logo: re-signed on every read.
 const IMAGE_URL_TTL_S = 7 * 86_400;
@@ -262,7 +263,7 @@ export function createCatalogService(prisma: PrismaClient, storage: ObjectStorag
         where: { status: 'active' },
         orderBy: { supplier: { createdAt: 'asc' } },
         include: {
-          supplier: { select: { kind: true } },
+          supplier: { select: { name: true, kind: true } },
           lines: { orderBy: [{ targetKind: 'asc' }, { targetKey: 'asc' }] },
         },
       });
@@ -274,6 +275,7 @@ export function createCatalogService(prisma: PrismaClient, storage: ObjectStorag
           version: b.version,
           effectiveFrom: b.effectiveFrom,
           supplierKind: b.supplier.kind,
+          ...(isSampleSupplier(b.supplier.name) ? { sample: true as const } : {}),
           ...(min ? { minBillable: min } : {}),
           lines: b.lines.map((l) => ({
             targetKind: TargetKindSchema.parse(l.targetKind),

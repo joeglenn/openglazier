@@ -184,6 +184,15 @@ describe('mergeBooks', () => {
     expect(m.minBillable).toEqual({ minSqftQuarters: 12, roundUpToQuarter: true });
     expect(mergeBooks([]).lines).toEqual([]);
   });
+
+  it('a SAMPLE book never wins a key a real book prices, even listed first', () => {
+    const sample = { ...TRACK_LINFT, id: 'sample', sample: true } as const;
+    const real = book([
+      { targetKind: 'hardware', targetKey: 'TRACK', unit: 'linft', cost: Money.cents(1_234n) },
+    ]);
+    const m = mergeBooks([sample, real]);
+    expect([m.lines.map((l) => l.cost.cents), m.id]).toEqual([[1_234n], 'b+sample']);
+  });
 });
 
 describe('hardware finish', () => {

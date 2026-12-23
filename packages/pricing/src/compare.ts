@@ -12,8 +12,9 @@ export interface VendorCosting extends Costing {
 
 /**
  * Spec Q5, one costing per glass supplier: each book whose supplier sells glass, with the hardware
- * suppliers' books pricing the keys it lacks. Fewest MISSING_PRICE warnings first (a book without
- * the glass price only looks cheap), then cheapest sell.
+ * suppliers' books pricing the keys it lacks. A SAMPLE glass book competes only when no real one
+ * does. Fewest MISSING_PRICE warnings first (a book without the glass price only looks cheap), then
+ * cheapest sell.
  */
 export function compareVendors(
   result: DesignResult,
@@ -22,7 +23,8 @@ export function compareVendors(
 ): readonly VendorCosting[] {
   const fill = books.filter((b) => b.supplierKind === 'hardware');
   const glass = books.filter((b) => b.supplierKind !== 'hardware');
-  const leads = glass.length > 0 ? glass : fill;
+  const real = glass.filter((b) => b.sample !== true);
+  const leads = real.length > 0 ? real : glass.length > 0 ? glass : fill;
   return leads
     .map((lead) => {
       const used = [lead, ...fill.filter((b) => b !== lead)];

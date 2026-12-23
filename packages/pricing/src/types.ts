@@ -31,6 +31,8 @@ export interface PriceBook {
   readonly effectiveFrom?: Date;
   /** What its supplier sells; a book without it (an older design's pin) is compared alone. */
   readonly supplierKind?: 'glass' | 'hardware' | 'both';
+  /** A SAMPLE supplier's made-up prices: a real book's price always wins over them. */
+  readonly sample?: true;
 }
 
 export type Strategy =

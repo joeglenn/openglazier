@@ -1,4 +1,4 @@
-# Design API contract (v1.6)
+# Design API contract (v1.7)
 
 Owner: the design context (`apps/api/src/modules/design`). Zod mirror: `packages/contracts/src/design.ts`. Every route needs a session and, on non-GET, the `x-csrf-token` header, and can return the common errors in [auth-setup.md](./auth-setup.md#errors-every-authenticated-route-can-return-v13). Errors are `application/problem+json`. Lengths are integer ticks (1/8128").
 
@@ -27,7 +27,7 @@ Every stored version also lands in the append-only `design_revisions` table (ver
 
 ## Price (v1.1)
 
-A new design snapshots every supplier's **active** price book (like `rules`), and every later price of it uses that snapshot, so importing a new book never moves a saved design's price. With no active book the snapshot is the SYNTHETIC SAMPLE book (it prices the generic shower hardware and common glass), and `price.diagnostics` carries a `CATALOG_SAMPLE` info. Designs saved before v1.1 have no snapshot and are priced as SAMPLE. The books are merged into one (the oldest supplier's line wins a key both price). The markup strategy, minimum margin and labour rate are the active (SYNTHETIC) defaults until Settings edits them.
+A new design snapshots every supplier's **active** price book (like `rules`), and every later price of it uses that snapshot, so importing a new book never moves a saved design's price. With no active book the snapshot is the SYNTHETIC SAMPLE book (it prices the generic shower hardware and common glass), and `price.diagnostics` carries a `CATALOG_SAMPLE` info. Designs saved before v1.1 have no snapshot and are priced as SAMPLE. The books are merged into one (the oldest supplier's line wins a key both price, but a SAMPLE supplier's line never wins a key a real book prices; v1.7). The markup strategy, minimum margin and labour rate are the active (SYNTHETIC) defaults until Settings edits them.
 
 | Field         | Type              | Notes                                                                                                                           |
 | ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,6 +60,7 @@ The browser solves live in a Web Worker; the server solves again in its CpuPool,
 
 ## Changelog
 
+- v1.7: a SAMPLE supplier's book (its name starts `SAMPLE – `) loses every key a real book prices.
 - v1.5: saved templates (`isTemplate` on create, `GET /api/designs?templates=true`) and `installNotes`; migration `0008b_design_templates`.
 - v1.4: `moduleId` `"railing"`. Until the railing module is registered, creating one is `400` on `moduleId`.
 - v1.3: `moduleId` `"entrance"`. Until the entrance module is registered, creating one is `400` on `moduleId`.

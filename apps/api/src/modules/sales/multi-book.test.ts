@@ -97,6 +97,7 @@ describe('quotes price glass and hardware from different suppliers', () => {
     };
     const after = await showerQuote();
     expect(after.line.warnings).not.toContain('MISSING_PRICE');
+    expect(after.line.design?.priceBookId).toBe(real.glass.book.id);
   });
 
   it('existing draft and sent quotes and their designs stay identical', async () => {

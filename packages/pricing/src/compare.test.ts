@@ -111,6 +111,18 @@ describe('compareVendors', () => {
     ]);
   });
 
+  it('a SAMPLE glass book never competes with a real one, even when cheaper or older', () => {
+    const sample = glassOnly('sample', 100n, { sample: true });
+    const cs = compareVendors(DOOR, [sample, HARDWARE, glassOnly('real', 2_500n)], OPTS);
+    expect(ids(cs)).toEqual(['real']);
+  });
+
+  it('a SAMPLE book fills only what no real book prices', () => {
+    const sampleHw: PriceBook = { ...HARDWARE, id: 'sample-hw', sample: true };
+    const cs = compareVendors(DOOR, [sampleHw, glassOnly('real', 1_860n)], OPTS);
+    expect([ids(cs), cs.map(missing)]).toEqual([['real'], [[]]]);
+  });
+
   it('a key nobody prices stays MISSING_PRICE, never $0', () => {
     const [c] = compareVendors(DOOR, [glassOnly('glass', 1_860n)], OPTS);
     expect(missing(c)).toEqual([{ code: 'MISSING_PRICE', key: 'NH-PUL-08-BN' }]);

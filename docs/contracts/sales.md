@@ -118,7 +118,7 @@ The link is `<base>/p/<token>`: 32 random bytes as 43 base64url characters. Only
 
 ## Changelog
 
-- v1.3 (2026-12-23): a design line is priced per glass supplier (spec Q5): each active book of a `glass` or `both` supplier, with the `hardware` suppliers' active books pricing the keys it lacks. The fewest `MISSING_PRICE`, then the cheapest sell, wins; `priceBookId` names its glass book, and `PRICE_BOOK_STALE` looks at every book it used. Lines already added keep their prices.
+- v1.3 (2026-12-23): a design line is priced per glass supplier (spec Q5): each active book of a `glass` or `both` supplier, with the `hardware` suppliers' active books pricing the keys it lacks (SAMPLE books only fill keys no real book prices; a SAMPLE glass book competes only when there is no real one). The fewest `MISSING_PRICE`, then the cheapest sell, wins; `priceBookId` names its glass book, and `PRICE_BOOK_STALE` looks at every book it used. Lines already added keep their prices.
 - v1.2 (2026-12-23): `QuotingSettings.priceBookStaleMonths`; a design line priced from a book whose `effectiveFrom` is more than that many months back carries the line warning `PRICE_BOOK_STALE`.
 - v1.1 (Phase 6): job status (`JobProgress`, `jobStatus`, `JobStatusView`), `GET /jobs?status=`, custom statuses, tasks, work orders; `JobDetail` gains `tasks`, `workOrders`, `purchaseOrders`, `progress`.
 - v1 (2026-12-23): first version.

@@ -136,11 +136,13 @@ export function toPricingInput(r: DesignResult, book: PriceBook): PricingInput {
 }
 
 /**
- * The active books of several suppliers as one book: the first book that prices a key wins, and the
- * minimum billable area is the first book's that has one.
+ * The active books of several suppliers as one book: the first real book that prices a key wins
+ * (SAMPLE books only fill what no real book prices), and the minimum billable area is the first
+ * such book's that has one.
  */
-// shortcut: one merged book, so two glass suppliers share one minimum; price per supplier with compareVendors when the owner buys glass from both.
-export function mergeBooks(books: readonly PriceBook[]): PriceBook {
+// shortcut: one merged book, so two glass suppliers share one minimum; quotes price per glass supplier with compareVendors.
+export function mergeBooks(given: readonly PriceBook[]): PriceBook {
+  const books = [...given].sort((a, b) => Number(a.sample === true) - Number(b.sample === true));
   const seen = new Set<string>();
   const lines = books.flatMap((b) =>
     b.lines.filter((l) => {

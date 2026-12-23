@@ -1,4 +1,4 @@
-# Catalogue and price-sheet import API contract (v1.2)
+# Catalogue and price-sheet import API contract (v1.3)
 
 Owner: the catalog branch (Phase 2, Tasks 8–11). Zod schemas: `packages/contracts/src/catalog.ts`. Every route is under `/api` and is authenticated: the shared rules and errors of [`auth-setup.md`](auth-setup.md) v1.3 apply (`409 SETUP_REQUIRED`, `401 UNAUTHENTICATED`, `403 CSRF_FAILED`, `400 VALIDATION_FAILED` with `errors[].path`). Errors are `application/problem+json`.
 
@@ -49,6 +49,8 @@ The migration seeds five SYNTHETIC categories (Framed shower, Window / door glas
 ## Price books (read-only)
 
 A price book is one supplier's prices at one `version`. Versions are made only by committing an import; they are never edited. At most one version per supplier is `active`; committing retires the previous one (`retired` versions stay for quotes that used them).
+
+A supplier whose name starts `SAMPLE – ` (the SAMPLE seed) is a SAMPLE supplier: its prices are made up, and a real book's price always wins over them.
 
 | Route                          | Response                                                          |
 | ------------------------------ | ----------------------------------------------------------------- |
@@ -128,3 +130,4 @@ Parsing is inline in the request (in the CPU pool, so the event loop stays free)
 - v1 (2026-12-23): first version.
 - v1.1 (2026-12-23): item categories.
 - v1.2 (2026-12-23): profile `matrix` layout, `notAvailable`, `per_linin`, `pricePattern`, positional `#n` columns, table `priceUnit`, `pdfRowTolerancePt`, `pdfSpanColumns`; band and family keys; commit `effectiveFrom`.
+- v1.3 (2026-12-23): SAMPLE suppliers (`SAMPLE – ` names) lose every key a real book prices.

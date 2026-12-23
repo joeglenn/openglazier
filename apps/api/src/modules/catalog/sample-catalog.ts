@@ -10,6 +10,12 @@ import {
 import type { Prisma, PrismaClient } from '@prisma/client';
 
 // SAMPLE data for a fresh install and the tests. TODO(real-data): real suppliers replace these.
+
+/**
+ * A SAMPLE supplier (made-up prices): the seed names each one `SAMPLE – …` and finds it by that
+ * unique name. Renaming one away from the prefix makes its prices count as real.
+ */
+export const isSampleSupplier = (name: string): boolean => name.startsWith('SAMPLE – ');
 const SUPPLIERS = [
   {
     name: 'SAMPLE – Prairie Glass Supply',
