@@ -1284,6 +1284,22 @@ it('alt+q goes to /quotes; ? opens the shortcuts dialog; typing "n" in an input 
 
 ---
 
+**Deviations (as built, Tasks 13–17):**
+
+- `portalApi` lives in `features/portal/api.ts`, so the public portal chunk carries no owner code; the shared `QuoteDocument` renders a snapshot for both the portal and a sent quote in the editor.
+- No `seedWork`: the mock e2e (`e2e/quote-flow.spec.ts`) drives the UI; the store is `MOCK_WORK_KEY` in `mocks/work-db.ts` when Task 18 wants to seed.
+- Mock-only (each named in its handler file): portal tokens stored raw; no rate limits, Turnstile check or expiry sweep (a quote past `expiresAt` stays `SENT`/`VIEWED`, so accept gets `409 QUOTE_EXPIRED` as before the api's sweep); PDFs answer `503 EXTERNAL_SERVICE_ERROR`; uploads kept as `data:` URLs; diary search is a word-prefix match. An item line is priced from the design's `price.sell`/`price.cost` and pins the first active price book; the customer's `priceLevelBp` is not applied.
+- Quote writes run one at a time (a TanStack mutation `scope`) and each sends the version the previous write left, so a blur-save followed by a click does not 409; a version changed elsewhere still shows "Changed on another device" + Reload.
+- Line edits stay local until blur; the totals table recomputes with `quoteOptionTotals` on every keystroke.
+- Task 14: contacts and sites are add/delete (the mock serves their `PUT`); the customer form has no credit-limit field; a 6th photo is refused when chosen, so nothing is sent.
+- Task 15: diary kinds show a glyph and a label, not an icon set (no icon dependency).
+- Task 16: item categories are add/delete/image (no edit of an existing category); Settings → Quoting is code-split; "Preview PDF" of a draft omits `?rev=`.
+- Task 17: "Accepted by <name> on <date>" has the date only right after accepting (`PortalQuote` has no `acceptedAt`); `alt+…` and `shift+/` match physical keys (macOS Alt changes the character); the shortcut list is code-split.
+- Designer fixes (owner report): the plan SVG samples the door's sweep into its bounds and carries `width`/`height`, so every engine knows its aspect ratio; elevation cut sizes are two lines sized at 1/16 of the drawing, shrunk only to fit their panel. `plan.test.ts` checks every point is in view and the label sizes; `e2e/shower.spec.ts` checks the shown aspect ratio and ≥ 12 px labels at 1440 and 390.
+- The real-api spec `e2e-real/phase5.spec.ts` is written but skipped until lanes A and C merge (Task 18).
+
+---
+
 ### Task 18: End-to-end (mock and real) and the phase exit check
 
 **Files:**
