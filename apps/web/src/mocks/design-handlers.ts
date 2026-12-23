@@ -105,6 +105,20 @@ export const designById = (id: string): Design | undefined => {
   return d && view(d);
 };
 
+/** The field mock's measures write: a new input, solved and stored as PUT /designs/:id does. */
+export const saveDesignInput = (id: string, input: Design['input']): Design | undefined => {
+  const d = load()[id];
+  if (!d) return undefined;
+  const next = {
+    ...d,
+    ...solve(d.moduleId, input, d.rules),
+    version: d.version + 1,
+    updatedAt: now(),
+  };
+  store(next);
+  return view(next);
+};
+
 const withParity = (d: Stored, clientHash: string | undefined): Design =>
   clientHash === undefined
     ? view(d)

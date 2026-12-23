@@ -9,6 +9,7 @@ import { salesHandlers } from './sales-handlers.js';
 import { workflowHandlers } from './workflow-handlers.js';
 import { procurementHandlers } from './procurement-handlers.js';
 import { scheduleHandlers } from './schedule-handlers.js';
+import { fieldHandlers } from './field-handlers.js';
 import { handlers } from './handlers.js';
 
 export async function startMockWorker(): Promise<void> {
@@ -22,6 +23,7 @@ export async function startMockWorker(): Promise<void> {
     ...workflowHandlers,
     ...procurementHandlers,
     ...scheduleHandlers,
+    ...fieldHandlers,
     ...diaryHandlers,
     ...handlers,
   ).start({

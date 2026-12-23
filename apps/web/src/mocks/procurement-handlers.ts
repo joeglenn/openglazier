@@ -26,7 +26,7 @@ import { problem } from './catalog-handlers.js';
 import { created, notFound, now, parseBody, stale, withWork } from './crm-handlers.js';
 import { loadDb } from './db.js';
 import { designById, toBook } from './design-handlers.js';
-import type { StoredPo, StoredPoLine, WorkDb } from './work-db.js';
+import { labourMinutes, type StoredPo, type StoredPoLine, type WorkDb } from './work-db.js';
 
 /**
  * Stateful MSW mock of docs/contracts/procurement.md v1. Lines come from the real
@@ -578,16 +578,17 @@ export const procurementHandlers: HttpHandler[] = [
         .flatMap((p) => p.lines);
       const ordered = sum(lines.map((l) => times(l.unitCost, l.qty)));
       const actual = sum(lines.map((l) => times(l.actualUnitCost ?? l.unitCost, l.receivedQty)));
+      const minutes = labourMinutes(db, id);
+      const labour = Money.fromJSON(db.settings.labourRatePerHour).mulFrac(BigInt(minutes), 60n);
       return HttpResponse.json({
         quoted: t ? { sell: money(t.subtotal), cost: money(t.cost) } : null,
         ordered: money(ordered),
         actual: money(actual),
         actualMarginBp:
-          t && lines.some((l) => l.receivedQty > 0)
-            ? marginBp(actual, t.subtotal).toString()
+          t && (lines.some((l) => l.receivedQty > 0) || minutes > 0)
+            ? marginBp(actual.add(labour), t.subtotal).toString()
             : null,
-        // TODO(Task 9): labour from the field mock's time logs.
-        labour: { minutes: 0, cost: { cents: '0' } },
+        labour: { minutes, cost: money(labour) },
       });
     }),
   ),

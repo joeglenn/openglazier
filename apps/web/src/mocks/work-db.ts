@@ -8,6 +8,8 @@ import {
   type Customer,
   type DashboardSettings,
   type DiaryEntry,
+  type FieldDevice,
+  type FieldSettings,
   type ItemCategory,
   type Job,
   type JobItem,
@@ -25,7 +27,9 @@ import {
   type SchedulingSettings,
   type Site,
   type Task,
+  type TimeLog,
   type Visit,
+  type VisitTask,
   type WorkOrder,
 } from '@openglazier/contracts';
 
@@ -84,7 +88,12 @@ export type StoredVisit = Pick<
   | 'notes'
   | 'confirmedAt'
   | 'changeRequest'
->;
+> & {
+  /** Phase 8; missing on visits stored before it. */
+  doneAt?: string | null;
+};
+/** Mock-only: the device token is stored raw (the api stores its sha256). */
+export type StoredDevice = FieldDevice & { token: string; csrf: string };
 export interface WorkDb {
   seq: { job: number; quote: number; wo: number; po: number };
   customers: Customer[];
@@ -110,6 +119,16 @@ export interface WorkDb {
   scheduling: SchedulingSettings | null;
   visitTokens: { token: string; visitId: string; expiresAt: string; revoked: boolean }[];
   feed: { token: string; createdAt: string } | null;
+  visitTasks: VisitTask[];
+  timeLogs: Omit<TimeLog, 'who'>[];
+  devices: StoredDevice[];
+  pairTokens: { token: string; crewMemberId: string; expiresAt: string; used: boolean }[];
+  /** Stands in for the httpOnly og_field cookie: the paired device's id. */
+  fieldDevice: string | null;
+  fieldSettings: FieldSettings | null;
+  signOffs: Record<string, { name: string; at: string; signatureUrl: string | null }>;
+  /** Namespaced key → the request hash and the stored 2xx answer. */
+  idempotency: Record<string, { hash: string; status: number; body: unknown }>;
 }
 
 export const MOCK_WORK_KEY = 'og-mock-work';
@@ -151,6 +170,14 @@ function freshWork(): WorkDb {
     scheduling: null,
     visitTokens: [],
     feed: null,
+    visitTasks: [],
+    timeLogs: [],
+    devices: [],
+    pairTokens: [],
+    fieldDevice: null,
+    fieldSettings: null,
+    signOffs: {},
+    idempotency: {},
     categories: [
       {
         id: crypto.randomUUID(),
@@ -238,3 +265,50 @@ export const taskView = (db: WorkDb, t: WorkDb['tasks'][number]): Task => ({
   ...t,
   blocked: t.dependsOn.some((d) => db.tasks.find((x) => x.id === d)?.status === 'OPEN'),
 });
+
+const KIND_TASK: Readonly<Record<WorkOrder['kind'], string>> = {
+  measure: 'Measure',
+  install: 'Install',
+  service: 'Service call',
+};
+
+/** A visit's tasks, seeded on first sight like the api's booking and the 0009 backfill. */
+export function visitTasksOf(db: WorkDb, v: StoredVisit): VisitTask[] {
+  const have = db.visitTasks.filter((t) => t.visitId === v.id);
+  if (have.length > 0) return have;
+  const w = db.workOrders.find((x) => x.id === v.workOrderId);
+  if (!w) return [];
+  const items = db.items.filter(
+    (i) => i.jobId === w.jobId && (w.jobItemIds.length === 0 || w.jobItemIds.includes(i.id)),
+  );
+  const seeded = (
+    items.length > 0
+      ? items.map((i) => ({ jobItemId: i.id, title: i.description }))
+      : [{ jobItemId: null, title: KIND_TASK[w.kind] }]
+  ).map((t) => ({
+    ...t,
+    id: crypto.randomUUID(),
+    visitId: v.id,
+    outcome: 'pending' as const,
+    outcomeNote: '',
+    version: 0,
+  }));
+  db.visitTasks.push(...seeded);
+  return seeded;
+}
+
+/** Closed logs on the job's visits, each rounded down to a whole minute (procurement v1.3). */
+export function labourMinutes(db: WorkDb, jobId: string): number {
+  const visits = new Set(
+    db.visits
+      .filter((v) => db.workOrders.some((w) => w.id === v.workOrderId && w.jobId === jobId))
+      .map((v) => v.id),
+  );
+  return db.timeLogs.reduce(
+    (n, l) =>
+      visits.has(l.visitId) && l.clockOut !== null
+        ? n + Math.floor((Date.parse(l.clockOut) - Date.parse(l.clockIn)) / 60_000)
+        : n,
+    0,
+  );
+}

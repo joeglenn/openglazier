@@ -26,7 +26,7 @@ import { problem } from './catalog-handlers.js';
 import { created, noContent, notFound, now, parseBody, stale, withWork } from './crm-handlers.js';
 import { loadDb } from './db.js';
 import { randomToken } from './sales-handlers.js';
-import { jobProgress, type StoredVisit, type WorkDb } from './work-db.js';
+import { jobProgress, visitTasksOf, type StoredVisit, type WorkDb } from './work-db.js';
 import { diary } from './workflow-handlers.js';
 
 /**
@@ -85,10 +85,11 @@ function slot(db: WorkDb, v: StoredVisit): VisitSlot {
   };
 }
 
-function view(db: WorkDb, v: StoredVisit): Visit {
+export function view(db: WorkDb, v: StoredVisit): Visit {
   const { w, job } = woOf(db, v);
   const site = db.sites.find((s) => s.id === job.siteId);
   const zone = tz();
+  const tasks = visitTasksOf(db, v);
   const where =
     site &&
     (site.lat !== null && site.lng !== null
@@ -119,10 +120,9 @@ function view(db: WorkDb, v: StoredVisit): Visit {
         time: (t) => zonedParts(t, zone).time,
       },
     ),
-    // TODO(Task 9): done, sign-off and task counts from the field mock.
-    doneAt: null,
-    tasks: { total: 0, open: 0 },
-    signedBy: null,
+    doneAt: v.doneAt ?? null,
+    tasks: { total: tasks.length, open: tasks.filter((t) => t.outcome === 'pending').length },
+    signedBy: db.signOffs[v.id]?.name ?? null,
   };
 }
 
@@ -371,6 +371,7 @@ export const scheduleHandlers: HttpHandler[] = [
         changeRequest: null,
       };
       db.visits.push(v);
+      visitTasksOf(db, v);
       note(db, v, `booked for ${local(v.startsAt)}`);
       syncScheduledFor(db, id);
       return created(view(db, v));
