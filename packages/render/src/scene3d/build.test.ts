@@ -79,6 +79,19 @@ describe('buildScene', () => {
     expect((o as THREE.LineSegments).geometry).toBeInstanceOf(THREE.EdgesGeometry);
   });
 
+  it('lines are dark on the default light page and light on a dark page', () => {
+    const colours = (scheme?: 'light' | 'dark') => {
+      const lines = new Set<string>();
+      buildScene(result20x30, 'outline', scheme && { scheme }).traverse((o) => {
+        if (o instanceof THREE.Line)
+          lines.add((o.material as THREE.LineBasicMaterial).color.getHexString());
+      });
+      return [...lines].sort();
+    };
+    expect(colours()).toEqual(['0b3d4f', '222222']);
+    expect(colours('dark')).toEqual(['66d9e8', 'dee2e6']);
+  });
+
   it('width and height dimensions sit on the dimension layer with cut-size labels', () => {
     const dims: THREE.Object3D[] = [];
     buildScene(result20x30, 'colour').traverse((o) => {

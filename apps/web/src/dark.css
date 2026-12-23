@@ -1,0 +1,5 @@
+/* Drawings are SVG <img>s, the same strings the PDFs and DXF use: dim the paper and invert the
+   ink in dark rather than change what render emits (hue-rotate keeps each colour's hue). */
+[data-mantine-color-scheme='dark'] img[src^='data:image/svg+xml'] {
+  filter: invert(0.86) hue-rotate(180deg);
+}

@@ -349,7 +349,7 @@ export function SchedulePage() {
               style={{
                 padding: 6,
                 borderRadius: 4,
-                boxShadow: '0 0 0 1px var(--mantine-color-gray-4)',
+                boxShadow: '0 0 0 1px var(--mantine-color-default-border)',
               }}
             >
               <Text size="sm" fw={500}>{`${KIND[wo.kind]} · ${wo.number}`}</Text>

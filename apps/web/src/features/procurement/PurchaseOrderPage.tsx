@@ -32,7 +32,7 @@ export const PO_COLOR: Readonly<Record<PoStatus, string>> = {
   ACKNOWLEDGED: 'cyan',
   PARTIAL: 'yellow',
   RECEIVED: 'green',
-  CANCELLED: 'dark',
+  CANCELLED: 'cancelled',
 };
 const LIVE: readonly PoStatus[] = ['SENT', 'ACKNOWLEDGED', 'PARTIAL'];
 const REWORKABLE: readonly PoStatus[] = [...LIVE, 'RECEIVED'];

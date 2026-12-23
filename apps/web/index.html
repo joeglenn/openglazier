@@ -6,6 +6,15 @@
     <meta name="theme-color" content="#0b3d4f" />
     <meta name="description" content="OpenGlazier: self-hosted software for glass businesses." />
     <title>OpenGlazier</title>
+    <!-- Mantine's ColorSchemeScript (defaultColorScheme auto), inline so a dark page never flashes white. -->
+    <script>
+      try {
+        var s = localStorage.getItem('mantine-color-scheme-value');
+        if (s !== 'light' && s !== 'dark')
+          s = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-mantine-color-scheme', s);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <noscript>OpenGlazier needs JavaScript.</noscript>

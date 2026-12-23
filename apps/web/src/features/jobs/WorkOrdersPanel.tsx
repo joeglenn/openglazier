@@ -27,7 +27,7 @@ const STATUS_COLOR: Readonly<Record<WorkOrder['status'], string>> = {
   DRAFT: 'gray',
   ISSUED: 'blue',
   COMPLETED: 'green',
-  CANCELLED: 'dark',
+  CANCELLED: 'cancelled',
 };
 type Move = 'issue' | 'complete' | 'cancel';
 const MOVES: Readonly<Record<WorkOrder['status'], readonly Move[]>> = {

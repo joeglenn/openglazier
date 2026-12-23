@@ -29,7 +29,7 @@ const NUDGE: Readonly<Record<string, readonly [days: number, minutes: number]>> 
   ArrowRight: [1, 0],
 };
 const HATCH =
-  'repeating-linear-gradient(45deg, var(--mantine-color-gray-3) 0 6px, transparent 6px 12px)';
+  'repeating-linear-gradient(45deg, var(--mantine-color-default-border) 0 6px, transparent 6px 12px)';
 
 export interface CardEvents {
   onOpen: (v: Visit) => void;
@@ -109,7 +109,7 @@ export function VisitCard({
           borderRadius: 4,
           fontSize: 12,
           background: 'var(--mantine-color-body)',
-          boxShadow: '0 0 0 1px var(--mantine-color-gray-4)',
+          boxShadow: '0 0 0 1px var(--mantine-color-default-border)',
           borderLeft: `6px solid ${members[0]?.color ?? '#adb5bd'}`,
           outline: n > 0 ? '2px solid var(--mantine-color-red-6)' : undefined,
           outlineOffset: -2,
@@ -231,7 +231,7 @@ export function TimeGrid({
         {columns.map((c) => (
           <div
             key={c.key}
-            style={{ padding: 4, borderBottom: '1px solid var(--mantine-color-gray-3)' }}
+            style={{ padding: 4, borderBottom: '1px solid var(--mantine-color-default-border)' }}
           >
             {c.header}
           </div>
@@ -262,8 +262,8 @@ export function TimeGrid({
               style={{
                 position: 'relative',
                 height: total * PX_PER_MIN,
-                borderLeft: '1px solid var(--mantine-color-gray-3)',
-                background: `repeating-linear-gradient(to bottom, var(--mantine-color-gray-2) 0 1px, transparent 1px ${String(hourPx)}px)`,
+                borderLeft: '1px solid var(--mantine-color-default-border)',
+                background: `repeating-linear-gradient(to bottom, var(--mantine-color-default-border) 0 1px, transparent 1px ${String(hourPx)}px)`,
               }}
             >
               {blocks
@@ -378,7 +378,7 @@ export function MonthGrid({
             style={{
               minHeight: 96,
               padding: 2,
-              border: '1px solid var(--mantine-color-gray-3)',
+              border: '1px solid var(--mantine-color-default-border)',
               display: 'flex',
               flexDirection: 'column',
               gap: 2,

@@ -8,7 +8,7 @@ const COLOR: Readonly<Record<QuoteStatus, string>> = {
   ACCEPTED: 'green',
   LOST: 'red',
   EXPIRED: 'orange',
-  CANCELLED: 'dark',
+  CANCELLED: 'cancelled',
 };
 const FLAG: Readonly<Record<QuoteFlag, string>> = {
   'overdue-for-sending': 'Overdue for sending',

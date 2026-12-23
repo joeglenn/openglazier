@@ -26,6 +26,8 @@ export interface SceneOptions {
   readonly cutouts?: ReadonlyMap<string, CutoutDef>;
   /** Glass edge tint (seen through the thickness). */
   readonly tint?: THREE.ColorRepresentation;
+  /** The page behind the scene: lines turn light on `dark`. */
+  readonly scheme?: 'light' | 'dark';
 }
 
 const DIM_OFFSET_IN = 2;
@@ -133,8 +135,9 @@ function rail(r: NonNullable<SceneGraph['rails']>[number], name: string, mat: TH
 export function buildScene(
   r: DesignResult,
   mode: 'colour' | 'outline',
-  { units = 'imperial', cutouts = new Map(), tint = 0x9fd8b8 }: SceneOptions = {},
+  { units = 'imperial', cutouts = new Map(), tint = 0x9fd8b8, scheme = 'light' }: SceneOptions = {},
 ): THREE.Group {
+  const dark = scheme === 'dark';
   const glass =
     mode === 'colour'
       ? new THREE.MeshPhysicalMaterial({
@@ -146,10 +149,10 @@ export function buildScene(
           attenuationDistance: 3, // clear face-on, green through the edges
           side: THREE.DoubleSide,
         })
-      : new THREE.LineBasicMaterial({ color: 0x0b3d4f });
+      : new THREE.LineBasicMaterial({ color: dark ? 0x66d9e8 : 0x0b3d4f });
   const [color, roughness, metalness] = FINISH[r.scene.finish ?? ''] ?? [0xc0c4c8, 0.3, 0.9];
   const metal = new THREE.MeshStandardMaterial({ color, metalness, roughness });
-  const dimMat = new THREE.LineBasicMaterial({ color: 0x222222 });
+  const dimMat = new THREE.LineBasicMaterial({ color: dark ? 0xdee2e6 : 0x222222 });
   const transforms = new Map(r.scene.panels.map((s) => [s.panelId, s]));
 
   const group = new THREE.Group();

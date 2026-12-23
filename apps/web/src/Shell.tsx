@@ -7,7 +7,9 @@ import {
   Button,
   Group,
   NavLink,
+  SegmentedControl,
   Title,
+  useMantineColorScheme,
   type NavLinkProps,
 } from '@mantine/core';
 import { useDisclosure, useNetwork } from '@mantine/hooks';
@@ -60,6 +62,7 @@ export function Shell() {
   const [opened, { toggle, close }] = useDisclosure();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { colorScheme, setColorScheme } = useMantineColorScheme();
   const queryClient = useQueryClient();
   const logout = useMutation({
     mutationFn: api.logout,
@@ -76,7 +79,7 @@ export function Shell() {
       padding="md"
     >
       <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+        <Group h="100%" px={{ base: 'xs', sm: 'md' }} justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger
               opened={opened}
@@ -89,15 +92,30 @@ export function Shell() {
               OpenGlazier
             </Title>
           </Group>
-          <Button
-            variant="subtle"
-            loading={logout.isPending}
-            onClick={() => {
-              logout.mutate();
-            }}
-          >
-            Log out
-          </Button>
+          <Group gap="xs" wrap="nowrap">
+            <SegmentedControl
+              size="xs"
+              aria-label="Colour scheme"
+              value={colorScheme}
+              onChange={(s) => {
+                setColorScheme(s === 'light' || s === 'dark' ? s : 'auto');
+              }}
+              data={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+                { value: 'auto', label: 'Auto' },
+              ]}
+            />
+            <Button
+              variant="subtle"
+              loading={logout.isPending}
+              onClick={() => {
+                logout.mutate();
+              }}
+            >
+              Log out
+            </Button>
+          </Group>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="xs" component="nav" aria-label="Main">

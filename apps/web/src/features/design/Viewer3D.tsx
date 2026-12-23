@@ -1,7 +1,15 @@
 import type { DesignResult } from '@openglazier/core/design-engine';
 import type { UnitSystem } from '@openglazier/core/units';
 import { DIMENSION_LAYER, buildScene, setDoorSwing, setSlide } from '@openglazier/render/scene3d';
-import { Alert, Button, Group, SegmentedControl, Stack, Switch } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  Group,
+  SegmentedControl,
+  Stack,
+  Switch,
+  useComputedColorScheme,
+} from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -89,8 +97,12 @@ export function Viewer3D({
     result.scene.panels.filter((p) => p.hinge).length +
     result.panels.filter((p) => p.role === 'slider').length;
   const hinged = doors > 0;
+  const scheme = useComputedColorScheme('light');
   // Rebuilt only when the design changes; the camera moving never touches geometry.
-  const group = useMemo(() => buildScene(result, mode, { units }), [result, mode, units]);
+  const group = useMemo(
+    () => buildScene(result, mode, { units, scheme }),
+    [result, mode, units, scheme],
+  );
 
   useEffect(() => {
     const el = host.current;
@@ -110,7 +122,6 @@ export function Viewer3D({
     el.append(renderer.domElement, labels.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf4f6f8);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
@@ -153,6 +164,13 @@ export function Viewer3D({
   useEffect(() => {
     const v = view.current;
     if (v === null) return;
+    v.scene.background = new THREE.Color(scheme === 'dark' ? 0x2e2e2e : 0xf4f6f8);
+    v.render();
+  }, [scheme]);
+
+  useEffect(() => {
+    const v = view.current;
+    if (v === null) return;
     const lines: THREE.Line[] = [];
     group.traverse((o) => {
       if (o instanceof THREE.Line) lines.push(o as THREE.Line);
@@ -162,7 +180,8 @@ export function Viewer3D({
       if (typeof text !== 'string') return [];
       const div = document.createElement('div');
       div.textContent = text;
-      div.style.cssText = 'font: 12px sans-serif; background: #fffc; padding: 0 4px';
+      div.style.cssText =
+        'font: 12px sans-serif; color: var(--mantine-color-text); background: color-mix(in srgb, var(--mantine-color-body) 80%, transparent); padding: 0 4px';
       const label = new CSS2DObject(div);
       label.layers.set(DIMENSION_LAYER);
       o.geometry.computeBoundingSphere();
