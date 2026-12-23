@@ -100,10 +100,10 @@ function toVisit(r: VisitRow, conflicts: Conflict[]): Visit {
         ? { message: r.changeRequest, at: r.changeRequestedAt.toISOString() }
         : null,
     conflicts,
-    // TODO(Task 6): done, sign-off and task counts once 0009_field and visit tasks land.
-    doneAt: null,
+    doneAt: r.doneAt?.toISOString() ?? null,
+    // TODO(Task 6): count the visit's tasks once booking seeds them.
     tasks: { total: 0, open: 0 },
-    signedBy: null,
+    signedBy: r.signedBy,
   };
 }
 

@@ -91,6 +91,8 @@ model InstanceSettings {
   quoting             Json      @default("{}")
   /// SchedulingSettings; `{}` means the SYNTHETIC defaults.
   scheduling          Json      @default("{}")
+  /// FieldSettings; `{}` means the defaults.
+  field               Json      @default("{}")
   /// The owner's hardware profile (docs/contracts/hardware-profile.md); null = the generic hardware.
   hardwareProfile     Json?     @map("hardware_profile")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -580,6 +582,7 @@ model JobItem {
   lineItems   LineItem[]
   tasks       Task[]
   poLines     PoLine[]
+  visitTasks  VisitTask[]
 
   @@index([jobId])
   @@map("job_items")
@@ -975,6 +978,8 @@ model CrewMember {
   version     Int           @default(0)
   createdBy   String?       @map("created_by") @db.Uuid
   blockedTime BlockedTime[]
+  devices     FieldDevice[]
+  timeLogs    TimeLog[]
 
   @@map("crew_members")
 }
@@ -998,26 +1003,98 @@ model BlockedTime {
 
 /// A booking of a work order; its kind is the work order's. Half-open [starts_at, ends_at).
 model Visit {
-  id                   String    @id @default(uuid(7)) @db.Uuid
-  workOrderId          String    @map("work_order_id") @db.Uuid
-  workOrder            WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
-  startsAt             DateTime  @map("starts_at") @db.Timestamptz
-  endsAt               DateTime  @map("ends_at") @db.Timestamptz
-  arrivalWindowMinutes Int       @default(120) @map("arrival_window_minutes")
-  crewMemberIds        String[]  @default([]) @map("crew_member_ids") @db.Uuid
-  status               String    @default("SCHEDULED")
-  highlight            String    @default("")
-  notes                String    @default("")
-  confirmedAt          DateTime? @map("confirmed_at") @db.Timestamptz
-  changeRequest        String?   @map("change_request")
-  changeRequestedAt    DateTime? @map("change_requested_at") @db.Timestamptz
-  cancelledAt          DateTime? @map("cancelled_at") @db.Timestamptz
-  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  version              Int       @default(0)
-  createdBy            String?   @map("created_by") @db.Uuid
+  id                   String      @id @default(uuid(7)) @db.Uuid
+  workOrderId          String      @map("work_order_id") @db.Uuid
+  workOrder            WorkOrder   @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  startsAt             DateTime    @map("starts_at") @db.Timestamptz
+  endsAt               DateTime    @map("ends_at") @db.Timestamptz
+  arrivalWindowMinutes Int         @default(120) @map("arrival_window_minutes")
+  crewMemberIds        String[]    @default([]) @map("crew_member_ids") @db.Uuid
+  status               String      @default("SCHEDULED")
+  highlight            String      @default("")
+  notes                String      @default("")
+  confirmedAt          DateTime?   @map("confirmed_at") @db.Timestamptz
+  changeRequest        String?     @map("change_request")
+  changeRequestedAt    DateTime?   @map("change_requested_at") @db.Timestamptz
+  cancelledAt          DateTime?   @map("cancelled_at") @db.Timestamptz
+  doneAt               DateTime?   @map("done_at") @db.Timestamptz
+  signedBy             String?     @map("signed_by")
+  /// Storage key of the sign-off PNG; needs signed_by (CHECK).
+  signatureKey         String?     @map("signature_key")
+  signedAt             DateTime?   @map("signed_at") @db.Timestamptz
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  version              Int         @default(0)
+  createdBy            String?     @map("created_by") @db.Uuid
+  tasks                VisitTask[]
+  timeLogs             TimeLog[]
 
   @@index([startsAt])
   @@index([workOrderId])
   @@map("visits")
+}
+
+// ── field (0009_field) ── keep this block contiguous for easy merges.
+
+/// One per work-order item, seeded when the visit is booked. `outcome` is one of
+/// VISIT_TASK_OUTCOMES; partial and unsuccessful need a note (CHECKs in the migration).
+model VisitTask {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  visitId     String   @map("visit_id") @db.Uuid
+  visit       Visit    @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  jobItemId   String?  @map("job_item_id") @db.Uuid
+  jobItem     JobItem? @relation(fields: [jobItemId], references: [id], onDelete: Restrict)
+  title       String
+  sort        Int      @default(0)
+  outcome     String   @default("pending")
+  outcomeNote String   @default("") @map("outcome_note")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int      @default(0)
+  createdBy   String?  @map("created_by") @db.Uuid
+
+  @@index([visitId])
+  @@map("visit_tasks")
+}
+
+/// Time on a visit per person (a null crew member is the owner). The field app supplies the id.
+/// At most 16 h; one open log per person per visit (partial unique index `time_logs_one_open`,
+/// hand-written in the migration because Prisma cannot express it).
+model TimeLog {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  visitId      String      @map("visit_id") @db.Uuid
+  visit        Visit       @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  crewMemberId String?     @map("crew_member_id") @db.Uuid
+  crewMember   CrewMember? @relation(fields: [crewMemberId], references: [id], onDelete: Restrict)
+  clockIn      DateTime    @map("clock_in") @db.Timestamptz
+  clockOut     DateTime?   @map("clock_out") @db.Timestamptz
+  lat          Float?
+  lng          Float?
+  source       String      @default("field")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int         @default(0)
+  createdBy    String?     @map("created_by") @db.Uuid
+
+  @@index([visitId])
+  @@map("time_logs")
+}
+
+/// A crew phone's device link (ADR-013): only the sha256 of its token is stored.
+model FieldDevice {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  crewMemberId String     @map("crew_member_id") @db.Uuid
+  crewMember   CrewMember @relation(fields: [crewMemberId], references: [id], onDelete: Restrict)
+  tokenHash    String     @unique @map("token_hash")
+  label        String
+  lastSeenAt   DateTime?  @map("last_seen_at") @db.Timestamptz
+  expiresAt    DateTime   @map("expires_at") @db.Timestamptz
+  revokedAt    DateTime?  @map("revoked_at") @db.Timestamptz
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int        @default(0)
+  createdBy    String?    @map("created_by") @db.Uuid
+
+  @@index([crewMemberId])
+  @@map("field_devices")
 }

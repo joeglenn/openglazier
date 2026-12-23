@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addEntry } from '../../modules/diary/index.js';
@@ -5,6 +6,7 @@ import { next } from '../../modules/account/numbering.js';
 import { startTestDb, type TestDb } from './test-db.js';
 
 let db: TestDb;
+const MIGRATION = new URL('../../../prisma/migrations/0009_field/migration.sql', import.meta.url);
 beforeAll(async () => {
   db = await startTestDb();
 });
@@ -218,14 +220,14 @@ describe('schema 0008_scheduling', () => {
     });
   });
 
-  it('a visit status outside the four or an arrival window over 480 is refused', async () => {
+  it('a visit status outside the list or an arrival window over 480 is refused', async () => {
     const workOrderId = await seedWorkOrder();
     const t = {
       startsAt: new Date('2026-12-24T15:00:00Z'),
       endsAt: new Date('2026-12-24T16:00:00Z'),
     };
     await expect(
-      db.prisma.visit.create({ data: { workOrderId, ...t, status: 'DONE' } }),
+      db.prisma.visit.create({ data: { workOrderId, ...t, status: 'FINISHED' } }),
     ).rejects.toThrow(/check constraint/);
     await expect(
       db.prisma.visit.create({ data: { workOrderId, ...t, arrivalWindowMinutes: 481 } }),
@@ -267,5 +269,150 @@ describe('schema 0008_scheduling', () => {
   it('instance_settings.scheduling defaults to {}', async () => {
     const settings = await db.prisma.instanceSettings.create({ data: { setupTokenHash: '' } });
     expect(settings.scheduling).toEqual({});
+  });
+});
+
+describe('schema 0009_field', () => {
+  const t = {
+    startsAt: new Date('2026-12-24T15:00:00Z'),
+    endsAt: new Date('2026-12-24T16:00:00Z'),
+  };
+  async function seedVisit(kind = 'install', jobItemIds: string[] = []) {
+    const jobId = await seedJob(db.prisma);
+    const items = await Promise.all(
+      ['Door', 'Return panel', 'Mirror'].map((description, sort) =>
+        db.prisma.jobItem.create({ data: { jobId, description, sort } }),
+      ),
+    );
+    const wo = await db.prisma.workOrder.create({
+      data: {
+        jobId,
+        number: `WO-F${String(seq)}`,
+        kind,
+        jobItemIds: jobItemIds.length ? [items[1]?.id ?? ''] : [],
+      },
+    });
+    const visit = await db.prisma.visit.create({ data: { workOrderId: wo.id, ...t } });
+    return { visit, items };
+  }
+  const clock = (visitId: string, crewMemberId: string | null, clockOut: Date | null = null) =>
+    db.prisma.timeLog.create({
+      data: { visitId, crewMemberId, clockIn: t.startsAt, clockOut },
+    });
+
+  it('an unsuccessful visit task without a note violates visit_tasks_outcome_note_check', async () => {
+    const { visit } = await seedVisit();
+    const task = (outcome: string, outcomeNote = '') =>
+      db.prisma.visitTask.create({
+        data: { visitId: visit.id, title: 'Door', outcome, outcomeNote },
+      });
+    await expect(task('unsuccessful')).rejects.toThrow(/visit_tasks_outcome_note_check/);
+    await expect(task('partial')).rejects.toThrow(/visit_tasks_outcome_note_check/);
+    await expect(task('skipped', 'x')).rejects.toThrow(/visit_tasks_outcome_check/);
+    expect((await task('complete')).outcome).toBe('complete');
+    expect((await task('unsuccessful', 'No power on site')).outcomeNote).toBe('No power on site');
+    expect(
+      (await db.prisma.visitTask.create({ data: { visitId: visit.id, title: 'x' } })).outcome,
+    ).toBe('pending');
+  });
+
+  it('two open time logs for the same person on one visit violate time_logs_one_open; the owner and a crew member may both be open', async () => {
+    const { visit } = await seedVisit();
+    const crew = await db.prisma.crewMember.create({ data: { name: 'Field 1', color: '#1c7ed6' } });
+    await clock(visit.id, null);
+    await clock(visit.id, crew.id);
+    await expect(clock(visit.id, null)).rejects.toThrow(/Unique constraint/);
+    await expect(clock(visit.id, crew.id)).rejects.toThrow(/Unique constraint/);
+    // A closed log does not count.
+    await clock(visit.id, crew.id, t.endsAt);
+    await expect(db.prisma.crewMember.delete({ where: { id: crew.id } })).rejects.toThrow(
+      /foreign key/i,
+    );
+  });
+
+  it('a 16 h 1 min time log violates the check; 16 h is allowed; clock-out must follow clock-in', async () => {
+    const { visit } = await seedVisit();
+    await expect(clock(visit.id, null, new Date('2026-12-25T07:01:00Z'))).rejects.toThrow(
+      /time_logs_time_check/,
+    );
+    await expect(clock(visit.id, null, t.startsAt)).rejects.toThrow(/time_logs_time_check/);
+    const log = await clock(visit.id, null, new Date('2026-12-25T07:00:00Z'));
+    expect(log.source).toBe('field');
+    await expect(
+      db.prisma.timeLog.update({ where: { id: log.id }, data: { source: 'phone' } }),
+    ).rejects.toThrow(/time_logs_source_check/);
+  });
+
+  it('visits accept status DONE; a signature without signed_by is refused', async () => {
+    const { visit } = await seedVisit();
+    const done = await db.prisma.visit.update({
+      where: { id: visit.id },
+      data: {
+        status: 'DONE',
+        doneAt: t.endsAt,
+        signedBy: 'A. Customer',
+        signatureKey: 'k',
+        signedAt: t.endsAt,
+      },
+    });
+    expect(done.status).toBe('DONE');
+    await expect(
+      db.prisma.visit.update({ where: { id: visit.id }, data: { signedBy: null } }),
+    ).rejects.toThrow(/visits_signature_check/);
+    await expect(
+      db.prisma.visit.update({ where: { id: visit.id }, data: { status: 'FINISHED' } }),
+    ).rejects.toThrow(/visits_status_check/);
+  });
+
+  it('field devices keep a unique token hash; instance_settings.field defaults to {}', async () => {
+    const crew = await db.prisma.crewMember.create({ data: { name: 'Field 2', color: '#1c7ed6' } });
+    const device = { crewMemberId: crew.id, tokenHash: 'h1', label: 'Phone', expiresAt: t.endsAt };
+    await db.prisma.fieldDevice.create({ data: device });
+    await expect(db.prisma.fieldDevice.create({ data: device })).rejects.toThrow(
+      /Unique constraint/,
+    );
+    const settings = await db.prisma.instanceSettings.create({ data: { setupTokenHash: '' } });
+    expect(settings.field).toEqual({});
+  });
+
+  it('the backfill gives an existing visit one task per WO item (empty jobItemIds = every item)', async () => {
+    const all = await seedVisit('install');
+    const one = await seedVisit('install', ['second']);
+    const measure = await db.prisma.visit.create({
+      data: {
+        workOrderId: (
+          await db.prisma.workOrder.create({
+            data: {
+              jobId: await seedJob(db.prisma),
+              number: `WO-F${String(seq)}`,
+              kind: 'measure',
+            },
+          })
+        ).id,
+        ...t,
+      },
+    });
+    // The backfill is the migration's INSERTs, re-run on rows added after migrating.
+    const sql = readFileSync(MIGRATION, 'utf8');
+    const backfill = async () => {
+      const inserts = sql.slice(sql.indexOf('INSERT INTO "visit_tasks"')).split(';');
+      for (const st of inserts.filter((x) => x.includes('INSERT'))) {
+        await db.prisma.$executeRawUnsafe(st);
+      }
+    };
+    await backfill();
+    const tasks = (visitId: string) =>
+      db.prisma.visitTask.findMany({ where: { visitId }, orderBy: { sort: 'asc' } });
+    expect((await tasks(all.visit.id)).map((x) => [x.title, x.jobItemId])).toEqual(
+      all.items.map((i) => [i.description, i.id]),
+    );
+    expect((await tasks(one.visit.id)).map((x) => x.title)).toEqual(['Return panel']);
+    expect((await tasks(measure.id)).map((x) => [x.title, x.jobItemId, x.outcome])).toEqual([
+      ['Measure', null, 'pending'],
+    ]);
+    // Idempotent: a second run adds nothing.
+    const before = await db.prisma.visitTask.count();
+    await backfill();
+    expect(await db.prisma.visitTask.count()).toBe(before);
   });
 });
