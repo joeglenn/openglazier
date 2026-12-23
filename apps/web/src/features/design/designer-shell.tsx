@@ -1,0 +1,422 @@
+import type { Design, DesignCreate } from '@openglazier/contracts';
+import {
+  RuleSet,
+  type DesignResult,
+  type SolveContext,
+  type Template,
+} from '@openglazier/core/design-engine';
+import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
+import { formatCut, formatMeasured, type UnitSystem } from '@openglazier/core/units';
+import {
+  Alert,
+  Box,
+  Button,
+  Group,
+  Loader,
+  SegmentedControl,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ApiError, errorMessage } from '../../api/client.js';
+import { designApi, designsQuery, downloadDxf } from './api.js';
+import { Diagnostics } from './Diagnostics.js';
+import { PricePanel } from './PricePanel.js';
+import { parseField, shapeOf } from './shower-form.js';
+import { useLiveSolve } from './useLiveSolve.js';
+import { Viewer3D } from './Viewer3D.js';
+
+/** What the designers share: save/reload/DXF, live solve, the views and the result column. */
+
+export const svgSrc = (svg: string) =>
+  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+/** Mantine's md breakpoint: wider screens show every view and open every input section. */
+export const DESKTOP = '(min-width: 62em)';
+
+/** A new design from `template`, or the stored design `opened`. */
+export type Start<I> =
+  | { readonly template: Template<I>; readonly opened?: undefined }
+  | { readonly template?: undefined; readonly opened: { design: Design; input: I } };
+
+interface Field {
+  readonly key: string;
+  readonly optional: boolean;
+}
+
+export function useDesignDraft<I>(
+  moduleId: 'shower' | 'flat-glass',
+  start: Start<I>,
+  opts: {
+    readonly units: UnitSystem;
+    readonly defaultRules: RuleSet;
+    readonly parse: (raw: unknown) => I | undefined;
+    readonly setField: (input: I, key: string, ticks: number | undefined) => I;
+    readonly onCreated: (design: Design) => void;
+  },
+) {
+  const { units, defaultRules, parse, setField, onCreated } = opts;
+  const [input, setInput] = useState<I>(start.opened ? start.opened.input : start.template.input);
+  const [name, setName] = useState(start.opened ? start.opened.design.name : start.template.name);
+  // What the owner typed; untouched fields show the design's value in the install's units.
+  const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  // The server's copy after a save; `savedInput` is the input it holds.
+  const [saved, setSaved] = useState<{ design: Design; input: I } | null>(start.opened ?? null);
+  const [conflict, setConflict] = useState(false);
+  const rules = useMemo(
+    // A saved design solves with its own rules snapshot, as the server does.
+    () => (saved ? RuleSet.parse(saved.design.rules) : defaultRules),
+    [saved, defaultRules],
+  );
+  const ctx = useMemo<SolveContext>(
+    () => ({ rules, catalog: GENERIC_SHOWER_CATALOG, units }),
+    [rules, units],
+  );
+  const live = useLiveSolve(moduleId, input, ctx);
+  const queryClient = useQueryClient();
+  const dirty = saved?.input !== input || saved.design.name !== name.trim();
+  // The server result wins when it disagrees with the browser's, until the next edit.
+  const mismatch = !dirty && saved.design.clientHashMatches === false;
+  const result = mismatch ? (saved.design.result as unknown as DesignResult) : live.result;
+  const resetTexts = () => {
+    setTexts({});
+    setErrors({});
+  };
+  const save = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: (body: { input: I; clientHash?: string }) => {
+      const json = body.input as unknown as DesignCreate['input']; // module inputs are plain JSON
+      const hash = body.clientHash === undefined ? {} : { clientHash: body.clientHash };
+      const named = { name: name.trim(), input: json, ...hash };
+      return saved
+        ? designApi.update(saved.design.id, { version: saved.design.version, ...named })
+        : designApi.create({ moduleId, ...named });
+    },
+    onSuccess: (design, body) => {
+      setSaved({ design, input: body.input });
+      setConflict(false);
+      void queryClient.invalidateQueries({ queryKey: designsQuery.queryKey, exact: true });
+      if (!saved) onCreated(design);
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.status === 409) setConflict(true);
+    },
+  });
+  const reload = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: (id: string) => designApi.get(id),
+    onSuccess: (design) => {
+      const next = parse(design.input) ?? input;
+      setInput(next);
+      setName(design.name);
+      resetTexts();
+      setSaved({ design, input: next });
+      setConflict(false);
+    },
+  });
+  const dxf = useMutation({ meta: { inlineErrors: true }, mutationFn: downloadDxf });
+
+  function edit(f: Field, text: string) {
+    setTexts((t) => ({ ...t, [f.key]: text }));
+    const parsed = parseField(text, units, f.optional);
+    if ('error' in parsed) {
+      setErrors((e) => ({ ...e, [f.key]: parsed.error }));
+      return; // the design keeps its last good value
+    }
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== f.key)));
+    setInput((i) => setField(i, f.key, parsed.ticks));
+  }
+
+  return {
+    start,
+    units,
+    input,
+    setInput,
+    name,
+    setName,
+    texts,
+    errors,
+    edit,
+    resetTexts,
+    saved,
+    dirty,
+    mismatch,
+    result,
+    live,
+    save,
+    reload,
+    dxf,
+    conflict,
+  };
+}
+
+export type Draft<I> = ReturnType<typeof useDesignDraft<I>>;
+
+/** One typed length: the owner's text, else the design's value in the install's units. */
+export function LengthInput<I>({
+  d,
+  f,
+}: {
+  d: Draft<I>;
+  f: Field & {
+    label: string;
+    ticks: number | undefined;
+    placeholder?: string;
+    description?: string;
+  };
+}) {
+  return (
+    <TextInput
+      label={f.label}
+      description={f.description}
+      placeholder={f.placeholder}
+      inputMode="decimal"
+      value={d.texts[f.key] ?? (f.ticks === undefined ? '' : formatMeasured(f.ticks, 64, d.units))}
+      error={d.errors[f.key]}
+      onChange={(e) => {
+        d.edit(f, e.currentTarget.value);
+      }}
+    />
+  );
+}
+
+/** Name, Save (POST then PUT with version + clientHash), Download DXF, and what went wrong. */
+export function SaveBar<I>({ d }: { d: Draft<I> }) {
+  const { saved, dirty, live, save, reload, dxf, conflict, mismatch, name } = d;
+  return (
+    <>
+      <TextInput
+        label="Design name"
+        value={name}
+        error={name.trim() === '' ? 'Give the design a name' : undefined}
+        maxLength={120}
+        onChange={(e) => {
+          d.setName(e.currentTarget.value);
+        }}
+      />
+      <Group gap="xs">
+        <Button
+          disabled={!dirty || live.pending || name.trim() === ''}
+          loading={save.isPending}
+          onClick={() => {
+            save.mutate({
+              input: d.input,
+              ...(live.hash === null ? {} : { clientHash: live.hash }),
+            });
+          }}
+        >
+          {saved && !dirty ? 'Saved' : 'Save'}
+        </Button>
+        <Button
+          variant="default"
+          disabled={!saved || dirty}
+          loading={dxf.isPending}
+          onClick={() => {
+            if (saved) dxf.mutate(saved.design.id);
+          }}
+        >
+          Download DXF
+        </Button>
+      </Group>
+      {saved && dirty && (
+        <Text size="xs" c="dimmed">
+          The DXF is of the last save.
+        </Text>
+      )}
+      {conflict && saved && (
+        <Alert color="red" title="Changed elsewhere — reload">
+          <Stack gap="xs" align="flex-start">
+            This design was changed on another device. Reload it, then reapply your edits.
+            <Button
+              size="xs"
+              loading={reload.isPending}
+              onClick={() => {
+                reload.mutate(saved.design.id);
+              }}
+            >
+              Reload
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {[save, reload, dxf].map(
+        (m, i) =>
+          m.error &&
+          !(m === save && conflict) && (
+            <Alert key={i} color="red" title="That did not work">
+              {errorMessage(m.error)}
+            </Alert>
+          ),
+      )}
+      {mismatch && saved && (
+        <Alert color="yellow" title="Developer warning: result hash mismatch">
+          {`The server's result (${saved.design.resultHash}) differs from this browser's (${live.hash ?? '?'}). Showing the server's result; this is a bug to report.`}
+        </Alert>
+      )}
+    </>
+  );
+}
+
+export interface Drawing {
+  readonly value: string;
+  readonly label: string;
+  readonly node: ReactNode;
+}
+
+/** The 3D view first, then the drawings; a phone shows one at a time. */
+export function Views({
+  result,
+  units,
+  drawings,
+}: {
+  result: DesignResult | null;
+  units: UnitSystem;
+  drawings: readonly Drawing[];
+}) {
+  const [view, setView] = useState('3d');
+  const show = (v: string) => ({ base: view === v ? 'block' : 'none', md: 'block' });
+  return (
+    <Stack gap="sm">
+      <SegmentedControl
+        hiddenFrom="md"
+        fullWidth
+        aria-label="View"
+        data={[
+          { value: '3d', label: '3D' },
+          ...drawings.map(({ value, label }) => ({ value, label })),
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      <Box display={show('3d')}>
+        <Title order={5} mb={4}>
+          3D view
+        </Title>
+        {result && <Viewer3D result={result} units={units} height="clamp(320px, 60vh, 720px)" />}
+      </Box>
+      <SimpleGrid cols={{ base: 1, md: 2 }}>
+        {drawings.map((dr) => (
+          <Box key={dr.value} display={show(dr.value)}>
+            {dr.node}
+          </Box>
+        ))}
+      </SimpleGrid>
+    </Stack>
+  );
+}
+
+function CutList({ result, units }: { result: DesignResult; units: UnitSystem }) {
+  return (
+    <Table.ScrollContainer minWidth={320}>
+      <Table aria-label="Cut list" striped>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Panel</Table.Th>
+            <Table.Th>Width</Table.Th>
+            <Table.Th>Height</Table.Th>
+            <Table.Th>Shape</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {result.panels.map((p) => {
+            const notches = p.features.filter((f) => f.kind === 'notch').length;
+            const holes = p.shape.holes.length;
+            return (
+              <Table.Tr key={p.id}>
+                <Table.Td>{`${p.id} (${p.role})`}</Table.Td>
+                {/* formatCut rounds down: a printed cut size is never oversize. */}
+                <Table.Td>{formatCut(p.cutSize.widthTicks, 16, units)}</Table.Td>
+                <Table.Td>{formatCut(p.cutSize.heightTicks, 16, units)}</Table.Td>
+                <Table.Td>
+                  {shapeOf(p)}
+                  {notches > 0 && `, ${String(notches)} notch${notches > 1 ? 'es' : ''}`}
+                  {holes > 0 && `, ${String(holes)} cut-out${holes > 1 ? 's' : ''}`}
+                </Table.Td>
+              </Table.Tr>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  );
+}
+
+function Bom({ result, units }: { result: DesignResult; units: UnitSystem }) {
+  const lengths = result.hardware.some((l) => l.lengthTicks !== undefined);
+  return (
+    <Table.ScrollContainer minWidth={320}>
+      <Table aria-label="Hardware" striped>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Item</Table.Th>
+            <Table.Th>Qty</Table.Th>
+            <Table.Th>Panel</Table.Th>
+            {lengths && <Table.Th>Length</Table.Th>}
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {result.hardware.map((l) => (
+            <Table.Tr key={`${l.sku}|${l.panelId ?? ''}`}>
+              <Table.Td>{l.sku}</Table.Td>
+              <Table.Td>{l.qty}</Table.Td>
+              <Table.Td>{l.panelId ?? ''}</Table.Td>
+              {lengths && (
+                <Table.Td>
+                  {l.lengthTicks === undefined ? '' : formatMeasured(l.lengthTicks, 16, units)}
+                </Table.Td>
+              )}
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  );
+}
+
+/** Price as of the last save, diagnostics, cut list, hardware, and the hash behind Details. */
+export function ResultColumn<I>({ d }: { d: Draft<I> }) {
+  const { result, live, saved, mismatch, units } = d;
+  const blocking = result?.diagnostics.filter((x) => x.severity === 'error').length ?? 0;
+  return (
+    <Stack gap="sm">
+      <PricePanel price={saved?.design.price ?? null} stale={d.dirty} />
+      <Title order={4}>Diagnostics {live.pending && <Loader size="xs" />}</Title>
+      <Stack gap="xs" aria-live="polite">
+        {live.error && (
+          <Alert color="red" title={live.error.code}>
+            <Stack gap="xs" align="flex-start">
+              {live.error.message}
+              <Button size="xs" onClick={live.retry}>
+                Retry
+              </Button>
+            </Stack>
+          </Alert>
+        )}
+        {blocking > 0 && (
+          <Alert color="red" variant="filled" title="Blocking">
+            {`${String(blocking)} problem${blocking > 1 ? 's' : ''} to fix before ordering glass`}
+          </Alert>
+        )}
+        {result && <Diagnostics list={result.diagnostics} />}
+      </Stack>
+      <Title order={4}>Cut list</Title>
+      {result && <CutList result={result} units={units} />}
+      <Title order={4}>Hardware</Title>
+      {result && <Bom result={result} units={units} />}
+      <details>
+        <summary>Details</summary>
+        <Text size="xs" c="dimmed">
+          Result hash:{' '}
+          <span data-testid="result-hash">
+            {(mismatch && saved ? saved.design.resultHash : live.hash) ?? ''}
+          </span>
+        </Text>
+      </details>
+    </Stack>
+  );
+}

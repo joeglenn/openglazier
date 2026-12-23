@@ -171,6 +171,32 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'SavedShowerPage',
     ),
   });
+  const flatGlassRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/flat-glass',
+    validateSearch: (search: Record<string, unknown>): { template?: string } =>
+      typeof search['template'] === 'string' ? { template: search['template'] } : {},
+    component: lazyRouteComponent(
+      () => import('./features/design/FlatGlassDesignerPage.js'),
+      'FlatGlassDesignerPage',
+    ),
+  });
+  const savedFlatGlassRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/flat-glass/$designId',
+    component: lazyRouteComponent(
+      () => import('./features/design/FlatGlassDesignerPage.js'),
+      'SavedFlatGlassPage',
+    ),
+  });
+  const dxfImportRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/import-dxf',
+    component: lazyRouteComponent(
+      () => import('./features/design/DxfImportPage.js'),
+      'DxfImportPage',
+    ),
+  });
   // Phase 5a: crm, jobs, quotes and the diary, each code-split like the catalogue.
   const workRoutes = [
     createRoute({
@@ -253,6 +279,9 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       designsRoute,
       showerRoute,
       savedShowerRoute,
+      flatGlassRoute,
+      savedFlatGlassRoute,
+      dxfImportRoute,
       ...workRoutes,
       sectionRoute,
     ]),

@@ -6,7 +6,18 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { designsQuery } from './api.js';
 
-const TEMPLATES = DESIGN_MODULES.shower.templates();
+/** Every module with a designer page, and its templates. */
+const DESIGNERS = [
+  { group: 'Shower', moduleId: 'shower', to: '/designs/shower' },
+  { group: 'Flat glass', moduleId: 'flat-glass', to: '/designs/flat-glass' },
+] as const;
+const TEMPLATE_GROUPS = DESIGNERS.map(({ group, moduleId }) => ({
+  group,
+  items: DESIGN_MODULES[moduleId].templates().map((t) => ({
+    value: `${moduleId}|${t.id}`,
+    label: t.name,
+  })),
+}));
 const MODULE_NAMES = {
   shower: 'Shower',
   'flat-glass': 'Flat glass',
@@ -18,27 +29,32 @@ const updated = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyl
 export function DesignsPage() {
   const { data: designs } = useSuspenseQuery(designsQuery);
   const navigate = useNavigate();
-  const [template, setTemplate] = useState(TEMPLATES[0]?.id ?? '');
+  const [picked, setPicked] = useState(TEMPLATE_GROUPS[0]?.items[0]?.value ?? '');
   return (
     <Stack>
       <Title order={2}>Designs</Title>
       <Group align="flex-end" gap="xs">
         <Select
-          label="New shower from template"
-          data={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))}
-          value={template}
+          label="New design from template"
+          data={TEMPLATE_GROUPS}
+          value={picked}
           allowDeselect={false}
           onChange={(v) => {
-            if (v !== null) setTemplate(v);
+            if (v !== null) setPicked(v);
           }}
           w={{ base: '100%', xs: 320 }}
         />
         <Button
           onClick={() => {
-            void navigate({ to: '/designs/shower', search: { template } });
+            const [moduleId, template = ''] = picked.split('|');
+            const to = DESIGNERS.find((m) => m.moduleId === moduleId)?.to ?? '/designs/shower';
+            void navigate({ to, search: { template } });
           }}
         >
           New design
+        </Button>
+        <Button component={Link} to="/designs/import-dxf" variant="default">
+          Import a DXF
         </Button>
       </Group>
       {designs.length === 0 ? (
@@ -58,11 +74,11 @@ export function DesignsPage() {
               {designs.map((d) => (
                 <Table.Tr key={d.id}>
                   <Table.Td>
-                    {d.moduleId === 'shower' ? (
+                    {d.moduleId !== 'test-panel' ? (
                       <Anchor
                         renderRoot={(props) => (
                           <Link
-                            to="/designs/shower/$designId"
+                            to={`/designs/${d.moduleId}/$designId` as const}
                             params={{ designId: d.id }}
                             {...props}
                           />
