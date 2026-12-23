@@ -68,7 +68,8 @@ export function codeChecks(
       posts ? p('post.gapTicks') : p(`${SYSTEM_KEY[input.system]}.jointGapTicks`),
     ]);
   }
-  if (ends.includes('wall') || runs.some((r) => r.kind === 'gate' && r.ends.includes('wall'))) {
+  // A gate at a wall has its own hinge or latch gap there, checked below.
+  if (ends.includes('wall')) {
     gaps.push(['wall gap', p('wallGapTicks')]);
   }
   if (ends.includes('corner') || ends.includes('joint')) {

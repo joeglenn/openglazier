@@ -41,7 +41,7 @@ export const SYSTEM_KEY = {
 const runLength = (r: RailingRun) => (r.kind === 'gate' ? r.opening : r.length);
 
 /** `toTicks(L × rise / going, 'down')` on the magnitude, signed by the rake's direction. */
-export function riseOver(lengthTicks: number, r: RailingRun | undefined): number {
+function riseOver(lengthTicks: number, r: RailingRun | undefined): number {
   if (r?.kind !== 'panels' || !r.rake) return 0;
   const rise = toTicks((lengthTicks * r.rake.riseTicks) / r.rake.goingTicks, 'down');
   return r.rake.direction === 'up' ? rise : -rise;
