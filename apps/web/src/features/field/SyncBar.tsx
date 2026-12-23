@@ -130,7 +130,8 @@ export function SyncBar({ me }: { me: FieldMe }) {
     <>
       <Group gap="xs" wrap="nowrap">
         <Button
-          variant="subtle"
+          variant={waiting.length === 0 ? 'subtle' : 'light'}
+          color={waiting.length === 0 ? undefined : online ? 'yellow' : 'orange'}
           {...TOUCH}
           onClick={() => {
             setOpen(true);

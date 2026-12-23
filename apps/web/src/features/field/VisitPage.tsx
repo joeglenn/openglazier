@@ -10,6 +10,7 @@ import {
   Image,
   Modal,
   Paper,
+  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -75,7 +76,9 @@ function GlassList({ rows, units }: { rows: FieldVisit['glass']; units: FieldMe[
             <Table.Tr key={`${g.item}-${g.panelId}`}>
               <Table.Td>{g.item}</Table.Td>
               <Table.Td>{g.panelId}</Table.Td>
-              <Table.Td>{`${formatCut(g.widthTicks, 16, units)} × ${formatCut(g.heightTicks, 16, units)}`}</Table.Td>
+              <Table.Td
+                style={{ whiteSpace: 'nowrap' }}
+              >{`${formatCut(g.widthTicks, 16, units)} × ${formatCut(g.heightTicks, 16, units)}`}</Table.Td>
               <Table.Td>{g.glass}</Table.Td>
             </Table.Tr>
           ))}
@@ -138,7 +141,7 @@ function Drawings({ drawings }: { drawings: FieldVisit['drawings'] }) {
   ]);
   return (
     <>
-      <Group gap="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         {views.map((v) => (
           <button
             key={v.alt}
@@ -149,19 +152,10 @@ function Drawings({ drawings }: { drawings: FieldVisit['drawings'] }) {
               setOpen(v);
             }}
           >
-            {/* Drawings are black line work on paper, so they keep a white sheet in dark mode too. */}
-            <Image
-              src={v.src}
-              alt={v.alt}
-              w={160}
-              h={120}
-              fit="contain"
-              bg="var(--mantine-color-white)"
-              radius="sm"
-            />
+            <Image src={v.src} alt={v.alt} h={200} fit="contain" radius="sm" />
           </button>
         ))}
-      </Group>
+      </SimpleGrid>
       <Modal
         opened={open !== null}
         onClose={() => {
@@ -171,13 +165,7 @@ function Drawings({ drawings }: { drawings: FieldVisit['drawings'] }) {
         title={open?.alt}
       >
         {/* Native pinch zoom works on a plain image in a scrolling page. */}
-        {open && (
-          <img
-            src={open.src}
-            alt={open.alt}
-            style={{ width: '100%', background: 'var(--mantine-color-white)' }}
-          />
-        )}
+        {open && <img src={open.src} alt={open.alt} style={{ width: '100%' }} />}
       </Modal>
     </>
   );

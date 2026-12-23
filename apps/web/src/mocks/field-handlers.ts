@@ -98,6 +98,8 @@ type FieldCtx = WorkCtx & { p: Principal };
 /** Every /field route but pair (withWork's owner guard is replaced by `principalOf`): a principal, and on writes the Idempotency-Key replay rules. */
 function field(fn: (c: FieldCtx) => Promise<Response> | Response, keyed = false) {
   return withWork(async (c) => {
+    // Mock-only: the worker answers even in airplane mode, so it fails like the network would.
+    if (!navigator.onLine) return HttpResponse.error();
     const p = principalOf(c.db, c.request);
     if (p instanceof Response) return p;
     if (!keyed) return fn({ ...c, p });

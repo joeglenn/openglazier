@@ -14,12 +14,17 @@ export async function seed(page: Page, db: Partial<MockDb>): Promise<void> {
 }
 
 /** Saves a labelled (mock or real) screenshot when OG_SHOTS names a directory; a no-op otherwise. */
-export async function shot(page: Page, name: string, label = 'mock'): Promise<void> {
+export async function shot(
+  page: Page,
+  name: string,
+  label = 'mock',
+  fullPage = true,
+): Promise<void> {
   const dir = process.env['OG_SHOTS'];
   if (dir === undefined || dir === '') return;
   mkdirSync(dir, { recursive: true });
   const width = page.viewportSize()?.width ?? 0;
-  await page.screenshot({ path: join(dir, `${label}-${width}-${name}.png`), fullPage: true });
+  await page.screenshot({ path: join(dir, `${label}-${width}-${name}.png`), fullPage });
 }
 
 /** A calendar day column's label, formatted by the page's own Intl as the schedule formats it. */
