@@ -93,7 +93,7 @@ test('an entrance design saved through the real api keeps the browser’s hash',
     /^transom \(transom\)36"23 7\/8"/,
   ]);
   await page.getByLabel('Design name').fill('Lobby entrance');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/designs\/entrance\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
   // clientHashMatches: the api's solve of the input gives the hash the browser sent.

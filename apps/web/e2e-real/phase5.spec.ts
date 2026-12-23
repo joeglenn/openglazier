@@ -61,7 +61,7 @@ test('a quote from a saved shower design: send, open the link, accept, PDF', asy
   await test.step('a saved shower design', async () => {
     await page.goto('/designs/shower?template=door-panel');
     await page.getByLabel('Design name').fill('Smith ensuite');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
   });
 
