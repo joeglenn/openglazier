@@ -55,7 +55,7 @@ function retryAfterSeconds(header: string | null): number | undefined {
   return seconds > 0 ? seconds : undefined;
 }
 
-async function toApiError(res: Response): Promise<ApiError> {
+export async function toApiError(res: Response): Promise<ApiError> {
   const retryAfter = retryAfterSeconds(res.headers.get('retry-after'));
   const parsed = ProblemSchema.safeParse(await res.json().catch(() => null));
   if (parsed.success) return new ApiError(parsed.data, retryAfter);

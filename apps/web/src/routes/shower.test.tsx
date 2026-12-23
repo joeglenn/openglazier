@@ -27,6 +27,13 @@ describe('/designs/shower', () => {
     expect(await screen.findByText(/The solver could not start/)).toBeInTheDocument();
   });
 
+  it('the Designs section opens the shower designer', async () => {
+    resetMockDb(seededOwner());
+    const { router } = renderApp('/designs');
+    expect(await screen.findByRole('heading', { name: 'Shower designer' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/designs/shower');
+  });
+
   it('shows metric measures on a metric install', async () => {
     resetMockDb(
       seededOwner({

@@ -148,6 +148,14 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'ImportPage',
     ),
   });
+  // shortcut: the shower is the only designer; /designs becomes a list of saved designs later.
+  const designsRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs',
+    beforeLoad: () => {
+      redirect({ to: '/designs/shower', search: {}, throw: true });
+    },
+  });
   const showerRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs/shower',
@@ -175,6 +183,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       testPanelRoute,
       catalogRoute,
       importRoute,
+      designsRoute,
       showerRoute,
       sectionRoute,
     ]),

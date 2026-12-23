@@ -1,5 +1,5 @@
 import { DesignSchema, type DesignCreate, type DesignUpdate } from '@openglazier/contracts';
-import { ApiError, NetworkError, apiFetch } from '../../api/client.js';
+import { NetworkError, apiFetch, toApiError } from '../../api/client.js';
 
 /** docs/contracts/design.md v1, as the designers use it. */
 export const designApi = {
@@ -18,19 +18,7 @@ export async function downloadDxf(id: string): Promise<void> {
   } catch (err) {
     throw new NetworkError({ cause: err });
   }
-  if (!res.ok) {
-    throw new ApiError(
-      {
-        status: res.status,
-        code: `HTTP_${String(res.status)}`,
-        title: 'Download failed',
-        detail: `The DXF download failed (${String(res.status)}).`,
-        errors: [],
-        traceId: '',
-      },
-      undefined,
-    );
-  }
+  if (!res.ok) throw await toApiError(res);
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement('a'), { href: url, download: `design-${id}.dxf` });
   a.click();
