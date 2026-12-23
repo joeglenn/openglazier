@@ -16,7 +16,7 @@ beforeAll(async () => {
   await createQueues(boss);
   jobs = createJobQueue(boss);
 });
-afterAll(() => db?.stop());
+afterAll(() => db.stop());
 
 async function waitForState(name: string, state: string): Promise<void> {
   for (let i = 0; i < 100; i++) {

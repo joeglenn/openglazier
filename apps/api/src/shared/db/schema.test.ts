@@ -5,7 +5,7 @@ let db: TestDb;
 beforeAll(async () => {
   db = await startTestDb();
 });
-afterAll(() => db?.stop());
+afterAll(() => db.stop());
 
 describe('schema v1', () => {
   it('migrates an empty database', async () => {

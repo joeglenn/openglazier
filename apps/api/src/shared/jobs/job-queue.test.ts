@@ -14,8 +14,8 @@ beforeAll(async () => {
   jobs = createJobQueue(boss);
 });
 afterAll(async () => {
-  await boss?.stop({ graceful: false });
-  await db?.stop();
+  await boss.stop({ graceful: false });
+  await db.stop();
 });
 
 const count = async () =>
