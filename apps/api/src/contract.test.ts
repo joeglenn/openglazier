@@ -6,6 +6,10 @@ import {
   CustomerInputSchema,
   CustomerSchema,
   DiaryEntrySchema,
+  EnquiryConfigSchema,
+  LeadConvertSchema,
+  LeadInputSchema,
+  LeadSchema,
   NoteInputSchema,
   PinSchema,
   SiteInputSchema,
@@ -81,7 +85,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Secret, TOTP } from 'otpauth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
@@ -1146,6 +1150,59 @@ describe('auth-setup contract v1.3', () => {
       });
       await noContent({ ...one, method: 'DELETE' });
       await problem({ ...one, method: 'DELETE' }, 404, 'NOT_FOUND');
+    });
+
+    it('leads and the public enquiry form', async () => {
+      await ok({ url: '/api/enquiries/config' }, 200, EnquiryConfigSchema);
+      const boundary = 'q';
+      const received = await ok(
+        {
+          method: 'POST',
+          url: '/api/enquiries',
+          headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+          payload: Buffer.from(
+            [
+              ['name', 'Web Jo'],
+              ['jobType', 'Shower'],
+            ]
+              .map(
+                ([k, v]) =>
+                  `--${boundary}\r\nContent-Disposition: form-data; name="${k ?? ''}"\r\n\r\n${v ?? ''}\r\n`,
+              )
+              .join('') + `--${boundary}--\r\n`,
+          ),
+        },
+        201,
+        z.object({ received: z.literal(true) }),
+      );
+      expect(received).toEqual({ received: true });
+      const lead = await ok(
+        {
+          method: 'POST',
+          url: '/api/leads',
+          payload: LeadInputSchema.parse({ source: 'phone', name: 'Phone Jo', jobType: 'Mirror' }),
+          auth,
+        },
+        201,
+        LeadSchema,
+      );
+      const all = await ok({ url: '/api/leads?status=new', auth }, 200, LeadSchema.array());
+      expect(all.map((l) => l.source)).toEqual(['phone', 'web_form']);
+      const action = (a: string, payload: unknown) => ({
+        method: 'POST' as const,
+        url: `/api/leads/${lead.id}/${a}`,
+        route: `/api/leads/:id/${a}`,
+        payload,
+        auth,
+      });
+      // TODO(p5a-task9): a 201 LeadConvertResultSchema once sales' createJob is wired.
+      await problem(
+        action('convert', LeadConvertSchema.parse({ version: 1, jobTitle: 'Mirror' })),
+        409,
+        'CONFLICT',
+      );
+      await ok(action('dismiss', { version: lead.version }), 200, LeadSchema);
+      await problem(action('dismiss', { version: lead.version }), 409, 'CONFLICT');
     });
   });
 

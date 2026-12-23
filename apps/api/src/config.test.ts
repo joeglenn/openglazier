@@ -73,4 +73,12 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...validEnv, PDF_PAGES: '3' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...validEnv, CHROMIUM_NO_SANDBOX: 'yes' })).toThrow(ConfigError);
   });
+
+  it('Turnstile is off without keys, on with both, and refused with only one', () => {
+    expect(loadConfig(validEnv).turnstile).toBeNull();
+    expect(
+      loadConfig({ ...validEnv, TURNSTILE_SITE_KEY: 's', TURNSTILE_SECRET_KEY: 'k' }).turnstile,
+    ).toEqual({ siteKey: 's', secretKey: 'k' });
+    expect(() => loadConfig({ ...validEnv, TURNSTILE_SITE_KEY: 's' })).toThrow(/both/);
+  });
 });

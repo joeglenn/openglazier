@@ -25,6 +25,8 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /internal/tls-allowed',
   'GET /api/files/:key',
   'GET /api/setup/status',
+  'GET /api/enquiries/config',
+  'POST /api/enquiries',
   ...PRE_SESSION,
   // Customer portal: the link's token is the credential (sales.md, portal).
   'GET /api/portal/:token',

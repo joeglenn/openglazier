@@ -19,7 +19,12 @@ import { importRoutes } from './modules/catalog/import.routes.js';
 import { createImportService } from './modules/catalog/import.service.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
 import { createCatalogService } from './modules/catalog/service.js';
-import { createCrmService, crmRoutes } from './modules/crm/index.js';
+import {
+  createCrmService,
+  createLeadService,
+  crmRoutes,
+  leadsRoutes,
+} from './modules/crm/index.js';
 import { createDiaryService, diaryRoutes } from './modules/diary/index.js';
 import {
   createJobService,
@@ -133,6 +138,13 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     clock,
   });
   void app.register(crmRoutes, { crm: createCrmService(prisma) });
+  void app.register(leadsRoutes, {
+    // TODO(p5a-task9): pass sales' `createJob` (modules/sales/index.ts) once lane C lands.
+    leads: createLeadService(prisma, storage, () =>
+      Promise.reject(new Error('Lead conversion needs sales createJob (phase 5a Task 9)')),
+    ),
+    config,
+  });
   void app.register(diaryRoutes, { diary: createDiaryService(prisma, storage) });
   return app;
 }

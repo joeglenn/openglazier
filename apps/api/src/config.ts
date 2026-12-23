@@ -24,6 +24,8 @@ export interface Config {
   readonly pdfPages: 1 | 2;
   /** Only for containers whose seccomp profile refuses Chromium's user namespace. */
   readonly chromiumNoSandbox: boolean;
+  /** Null: the public enquiry form has no Cloudflare Turnstile check. */
+  readonly turnstile: { readonly siteKey: string; readonly secretKey: string } | null;
 }
 
 export class ConfigError extends Error {
@@ -80,6 +82,8 @@ const Env = z.object({
     .transform((s) => (s === undefined || s === '' ? null : s)),
   PDF_PAGES: z.enum(['1', '2']).default('2'),
   CHROMIUM_NO_SANDBOX: z.enum(['0', '1']).default('0'),
+  TURNSTILE_SITE_KEY: z.string().min(1).optional(),
+  TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 });
 
 const REQUIRED = ['DATABASE_URL', 'STORAGE_FS_ROOT'] as const;
@@ -105,6 +109,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
   const parsed = Env.safeParse(env);
   if (!parsed.success) throw new ConfigError(z.prettifyError(parsed.error));
   const e = parsed.data;
+  if ((e.TURNSTILE_SITE_KEY === undefined) !== (e.TURNSTILE_SECRET_KEY === undefined)) {
+    throw new ConfigError('Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither');
+  }
   return {
     role: e.ROLE,
     port: e.PORT,
@@ -120,5 +127,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     chromiumPath: e.CHROMIUM_PATH,
     pdfPages: e.PDF_PAGES === '1' ? 1 : 2,
     chromiumNoSandbox: e.CHROMIUM_NO_SANDBOX === '1',
+    turnstile:
+      e.TURNSTILE_SITE_KEY === undefined || e.TURNSTILE_SECRET_KEY === undefined
+        ? null
+        : { siteKey: e.TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY },
   };
 }
