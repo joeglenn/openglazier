@@ -56,7 +56,7 @@ import { startTestDb, type TestDb } from './shared/db/test-db.js';
 import { OWNER, authOf, buildDbTestApp, type Auth, type DbTestApp } from './test-app.js';
 
 /**
- * docs/contracts/auth-setup.md v1.3, catalog.md v1 and design.md v1 against the real api: every request is built with the
+ * docs/contracts/auth-setup.md v1.3, catalog.md v1 and design.md v1.1 against the real api: every request is built with the
  * contract's request schema and every answer is parsed with its response schema.
  */
 let db: TestDb;
@@ -341,28 +341,46 @@ describe('auth-setup contract v1.3', () => {
     );
   });
 
-  it('design v1', async () => {
+  it('design v1.1', async () => {
     const input = TEMPLATE_20x30;
     const created = await ok(
       {
         method: 'POST',
         url: '/api/designs',
-        payload: DesignCreateSchema.parse({ moduleId: 'test-panel', input }),
+        payload: DesignCreateSchema.parse({ moduleId: 'test-panel', name: ' Lite ', input }),
         auth,
       },
       201,
       DesignSchema,
     );
     const { id, resultHash } = created;
+    expect([created.name, created.price.diagnostics.map((d) => d.code)]).toEqual([
+      'Lite',
+      ['CATALOG_SAMPLE'],
+    ]);
     const at = `/api/designs/${id}`;
+    await problem(
+      {
+        method: 'POST',
+        url: '/api/designs',
+        payload: { moduleId: 'shower', name: ' ', input },
+        auth,
+      },
+      400,
+      'VALIDATION_FAILED',
+    );
     await problem(
       { method: 'POST', url: '/api/designs', payload: { moduleId: 'railing', input }, auth },
       400,
       'VALIDATION_FAILED',
     );
     expect(
-      (await ok({ url: '/api/designs', auth }, 200, DesignListSchema)).map((d) => d.id),
-    ).toEqual([id]);
+      (await ok({ url: '/api/designs', auth }, 200, DesignListSchema)).map((d) => [
+        d.id,
+        d.name,
+        d.sell,
+      ]),
+    ).toEqual([[id, 'Lite', created.price.sell]]);
     expect(await ok({ url: at, route: '/api/designs/:id', auth }, 200, DesignSchema)).toEqual(
       created,
     );
@@ -371,7 +389,12 @@ describe('auth-setup contract v1.3', () => {
       404,
       'NOT_FOUND',
     );
-    const update = DesignUpdateSchema.parse({ version: 0, input, clientHash: resultHash });
+    const update = DesignUpdateSchema.parse({
+      version: 0,
+      name: 'Lite 2',
+      input,
+      clientHash: resultHash,
+    });
     const put = {
       method: 'PUT' as const,
       url: at,
@@ -379,7 +402,11 @@ describe('auth-setup contract v1.3', () => {
       payload: update,
       auth,
     };
-    expect(await ok(put, 200, DesignSchema)).toMatchObject({ version: 1, clientHashMatches: true });
+    expect(await ok(put, 200, DesignSchema)).toMatchObject({
+      version: 1,
+      name: 'Lite 2',
+      clientHashMatches: true,
+    });
     await problem(put, 409, 'CONFLICT');
     expect(
       await ok(

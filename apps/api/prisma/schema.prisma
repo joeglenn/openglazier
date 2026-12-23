@@ -164,8 +164,11 @@ model Design {
   id            String           @id @default(uuid(7)) @db.Uuid
   moduleId      String           @map("module_id")
   moduleVersion Int              @map("module_version")
+  name          String           @default("Untitled design")
   input         Json
   rules         Json
+  /// The price books snapshotted at creation (CatalogueSnapshot); null before 0004b.
+  catalog       Json?
   result        Json
   resultHash    String           @map("result_hash")
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { SHOWER_DEFAULT_RULES } from '@openglazier/core/design-modules';
+import { Money } from '@openglazier/core/units';
+import type { PriceOptions } from '@openglazier/pricing';
 import type { PrismaClient } from '@prisma/client';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -25,6 +27,12 @@ import { registerAuth } from './shared/http/auth-hook.js';
 import { registerErrorHandler } from './shared/http/error-handler.js';
 import { filesRoutes } from './shared/storage/files.routes.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
+
+const PRICE_OPTIONS: PriceOptions = {
+  strategy: { kind: 'cost-plus', markupBp: 5_000n },
+  minMarginBp: 2_500n,
+  labourRatePerHour: Money.cents(8_500n),
+};
 
 export interface AppDeps {
   readonly config: Config;
@@ -76,6 +84,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
   });
   void app.register(settingsRoutes, { settings, config });
+  const catalog = createCatalogService(prisma);
   const designs = createDesignService({
     repo: createDesignRepo(prisma),
     cpu: deps.cpu,
@@ -83,10 +92,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     // shortcut: the seeded defaults (the engine's plus the shower's) are the active rules until
     // Settings can edit them.
     activeRules: () => SHOWER_DEFAULT_RULES,
+    activeBooks: () => catalog.activeBooks(),
+    // shortcut: SYNTHETIC pricing defaults (50% markup, 25% minimum margin, $85/h) until Settings
+    // edits them. TODO(real-data): the owner's markup and labour rate.
+    priceOptions: () => PRICE_OPTIONS,
     units: async () => (await settings.company()).units,
   });
   void app.register(designRoutes, { designs });
-  void app.register(catalogRoutes, { catalog: createCatalogService(prisma) });
+  void app.register(catalogRoutes, { catalog });
   void app.register(importRoutes, {
     imports: createImportService(prisma, cpu, storage, clock),
     config,

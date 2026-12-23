@@ -1,7 +1,13 @@
-import type { DesignCreate, DesignModuleId, DesignUpdate } from '@openglazier/contracts';
+import type {
+  DesignCreate,
+  DesignModuleId,
+  DesignUpdate,
+  PriceSummary,
+} from '@openglazier/contracts';
 import type { CatalogSnapshot, RuleSet } from '@openglazier/core/design-engine';
 import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
-import type { UnitSystem } from '@openglazier/core/units';
+import type { MoneyJSON, UnitSystem } from '@openglazier/core/units';
+import type { PriceBook, PriceOptions } from '@openglazier/pricing';
 import type { Logger } from 'pino';
 import { CpuTimeoutError, type CpuPool } from '../../../shared/cpu/cpu-pool.js';
 import { NotFoundError } from '../../../shared/errors.js';
@@ -9,10 +15,11 @@ import {
   DesignTimeoutError,
   staleDesign,
   type Design,
+  type DesignListRow,
   type DesignRepo,
-  type DesignSummary,
   type DesignWrite,
 } from '../domain/design.js';
+import { priceSummary, snapshotOf } from './price.js';
 
 export interface DesignDeps {
   readonly repo: DesignRepo;
@@ -20,25 +27,35 @@ export interface DesignDeps {
   readonly log: Pick<Logger, 'warn'>;
   /** The rule set a new design snapshots. */
   readonly activeRules: () => RuleSet;
+  /** Every supplier's active price book; a new design snapshots them. */
+  readonly activeBooks: () => Promise<readonly PriceBook[]>;
+  readonly priceOptions: () => PriceOptions;
   readonly units: () => Promise<UnitSystem>;
 }
 
-/** A design as the api returns it; `clientHashMatches` only when the request sent `clientHash`. */
-export type DesignView = Design & { readonly clientHashMatches?: boolean };
+/**
+ * A design as the api returns it: priced, without its catalogue snapshot; `clientHashMatches` only
+ * when the request sent `clientHash`.
+ */
+export type DesignView = Omit<Design, 'catalog'> & {
+  readonly price: PriceSummary;
+  readonly clientHashMatches?: boolean;
+};
 
 export interface DesignService {
   create(cmd: DesignCreate, actorId: string): Promise<DesignView>;
   update(id: string, cmd: DesignUpdate, actorId: string): Promise<DesignView>;
   /** Re-solves the stored input with the design's own rules; writes only if the result moved. */
   solve(id: string, clientHash: string | undefined, actorId: string): Promise<DesignView>;
-  get(id: string): Promise<Design>;
-  list(): Promise<readonly DesignSummary[]>;
+  get(id: string): Promise<DesignView>;
+  list(): Promise<readonly (Omit<DesignListRow, 'result' | 'catalog'> & { sell: MoneyJSON })[]>;
   svg(id: string, panelId: string | undefined): Promise<string>;
   dxf(id: string): Promise<string>;
 }
 
-// shortcut: the SYNTHETIC generic shower hardware, as the browser uses; snapshot the catalog
-// context's cutouts and hardware per design once the designers pick from it.
+// shortcut: the solve uses the SYNTHETIC generic shower hardware, as the browser does, because the
+// shower module picks SKUs by GENERIC_STYLE; snapshot the catalogue's hardware and cutouts per design
+// (beside its price books) once styles come from the catalogue.
 const CATALOG: CatalogSnapshot = GENERIC_SHOWER_CATALOG;
 
 export function createDesignService(deps: DesignDeps): DesignService {
@@ -65,8 +82,13 @@ export function createDesignService(deps: DesignDeps): DesignService {
     }
   }
 
+  function view({ catalog, ...d }: Design): DesignView {
+    return { ...d, price: priceSummary(d.result, catalog, deps.priceOptions()) };
+  }
+
   /** The browser solves live, the server's answer is the one stored; a mismatch is a bug to find. */
-  function withParity(d: Design, clientHash: string | undefined): DesignView {
+  function withParity(design: Design, clientHash: string | undefined): DesignView {
+    const d = view(design);
     if (clientHash === undefined) return d;
     const clientHashMatches = clientHash === d.resultHash;
     if (!clientHashMatches) {
@@ -85,17 +107,22 @@ export function createDesignService(deps: DesignDeps): DesignService {
   }
 
   return {
-    async create({ moduleId, input, clientHash }, actorId) {
+    async create({ moduleId, name = 'Untitled design', input, clientHash }, actorId) {
       const rules = deps.activeRules();
+      const catalog = snapshotOf(await deps.activeBooks());
       const solved = await solve(moduleId, input, rules);
-      return withParity(await repo.create({ ...solved, moduleId, rules }, actorId), clientHash);
+      return withParity(
+        await repo.create({ ...solved, moduleId, name, rules, catalog }, actorId),
+        clientHash,
+      );
     },
 
-    async update(id, { version, input, clientHash }, actorId) {
+    async update(id, { version, name, input, clientHash }, actorId) {
       const d = await load(id);
       if (d.version !== version) throw staleDesign(id); // early, to skip the solve; the repo re-checks
       const solved = await solve(d.moduleId, input, d.rules);
-      return withParity(await repo.update(id, version, solved, actorId), clientHash);
+      const write = name === undefined ? solved : { ...solved, name };
+      return withParity(await repo.update(id, version, write, actorId), clientHash);
     },
 
     async solve(id, clientHash, actorId) {
@@ -105,9 +132,15 @@ export function createDesignService(deps: DesignDeps): DesignService {
       return withParity(moved ? await repo.update(id, d.version, solved, actorId) : d, clientHash);
     },
 
-    get: load,
+    get: async (id) => view(await load(id)),
 
-    list: () => repo.list(),
+    async list() {
+      const opts = deps.priceOptions();
+      return (await repo.list()).map(({ result, catalog, ...row }) => ({
+        ...row,
+        sell: priceSummary(result, catalog, opts).sell,
+      }));
+    },
 
     async svg(id, panelId) {
       const { panels } = (await load(id)).result;

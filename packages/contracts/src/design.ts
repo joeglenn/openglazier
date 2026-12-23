@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { MoneySchema } from './catalog.js';
 
-/** Zod mirror of docs/contracts/design.md v1. Lengths inside `input` and `result` are ticks. */
+/** Zod mirror of docs/contracts/design.md v1.1. Lengths inside `input` and `result` are ticks. */
 
 /** The modules the server can solve; each later designer adds its id here. */
 export const DesignModuleIdSchema = z.enum(['test-panel', 'shower']);
@@ -15,13 +16,20 @@ export const DesignInputSchema = z.record(z.string(), z.json());
 /** The hash the browser worker computed, so the server can check parity. */
 const clientHash = { clientHash: ResultHashSchema.optional() };
 
+/** The owner's name for a design; trimmed, 1–120 characters. */
+export const DesignNameSchema = z.string().trim().min(1).max(120);
+
 export const DesignCreateSchema = z.object({
   moduleId: DesignModuleIdSchema,
+  /** Default: "Untitled design". */
+  name: DesignNameSchema.optional(),
   input: DesignInputSchema,
   ...clientHash,
 });
 export const DesignUpdateSchema = z.object({
   version: z.int().nonnegative(),
+  /** Omitted: the name stays. */
+  name: DesignNameSchema.optional(),
   input: DesignInputSchema,
   ...clientHash,
 });
@@ -50,9 +58,27 @@ export const DesignResultSchema = z.looseObject({
   plan: z.unknown(),
 });
 
+const Bp = z.string().regex(/^-?\d+$/);
+
+/** The server's price of `result` from the design's pinned catalogue (docs/contracts/design.md). */
+export const PriceSummarySchema = z.object({
+  cost: MoneySchema,
+  sell: MoneySchema,
+  marginBp: Bp,
+  warnings: z.array(
+    z.discriminatedUnion('code', [
+      z.object({ code: z.literal('MISSING_PRICE'), key: z.string() }),
+      z.object({ code: z.literal('MARGIN_BELOW_MIN'), marginBp: Bp, minBp: Bp }),
+    ]),
+  ),
+  /** `CATALOG_SAMPLE` (info): priced from the SAMPLE book, because there was no active price book. */
+  diagnostics: z.array(DiagnosticSchema),
+});
+
 export const DesignSchema = z.object({
   id: z.uuid(),
   version: z.int().nonnegative(),
+  name: DesignNameSchema,
   moduleId: DesignModuleIdSchema,
   moduleVersion: z.int().positive(),
   /** The RuleSet snapshot taken at creation; solve in the browser with it to match the hash. */
@@ -60,6 +86,7 @@ export const DesignSchema = z.object({
   input: DesignInputSchema,
   result: DesignResultSchema,
   resultHash: ResultHashSchema,
+  price: PriceSummarySchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   /** Only on a write that sent `clientHash`; false means the server result replaced the browser's. */
@@ -69,11 +96,12 @@ export const DesignSchema = z.object({
 export const DesignSummarySchema = DesignSchema.pick({
   id: true,
   version: true,
+  name: true,
   moduleId: true,
   moduleVersion: true,
   resultHash: true,
   updatedAt: true,
-});
+}).extend({ sell: MoneySchema });
 export const DesignListSchema = z.array(DesignSummarySchema);
 
 export type DesignCreate = z.infer<typeof DesignCreateSchema>;
@@ -81,3 +109,4 @@ export type DesignUpdate = z.infer<typeof DesignUpdateSchema>;
 export type DesignSolve = z.infer<typeof DesignSolveSchema>;
 export type Design = z.infer<typeof DesignSchema>;
 export type DesignSummary = z.infer<typeof DesignSummarySchema>;
+export type PriceSummary = z.infer<typeof PriceSummarySchema>;

@@ -1,3 +1,4 @@
+import type { DesignCreate } from '@openglazier/contracts';
 import { execFile } from 'node:child_process';
 import { rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,8 @@ import {
   solveById,
   TEMPLATE_20x30,
 } from '@openglazier/core/design-modules';
+import { Money } from '@openglazier/core/units';
+import { SAMPLE_BOOK, type PriceBook, type PriceOptions } from '@openglazier/pricing';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CpuTimeoutError, type CpuPool } from '../../shared/cpu/cpu-pool.js';
@@ -18,6 +21,11 @@ import { buildDbTestApp, completeSetup, type Auth, type DbTestApp } from '../../
 import { createDesignRepo, createDesignService } from './index.js';
 
 const IN = 8128;
+const OPTS: PriceOptions = {
+  strategy: { kind: 'cost-plus', markupBp: 5_000n },
+  minMarginBp: 2_500n,
+  labourRatePerHour: Money.cents(8_500n),
+};
 const CTX = { rules: DEFAULT_RULES, catalog: { cutouts: new Map(), hardware: new Map() } };
 const HASH_20x30 = resultHash(
   solveById('test-panel', TEMPLATE_20x30, { ...CTX, units: 'imperial' }),
@@ -128,6 +136,8 @@ describe('design context', () => {
       cpu: t.deps.cpu,
       log: t.deps.log,
       activeRules: () => active,
+      activeBooks: () => Promise.resolve([]),
+      priceOptions: () => OPTS,
       units: () => Promise.resolve('imperial'),
     });
     const input = { ...TEMPLATE_20x30, widthTicks: 100 * IN };
@@ -178,6 +188,54 @@ describe('design context', () => {
       where: { designId: id, version: 1 },
     });
     expect([revision.moduleVersion, revision.resultHash]).toEqual([2, expected]);
+  });
+
+  it("pins the price books at creation: a later book never moves a saved design's price", async () => {
+    const { id: actor } = await db.prisma.user.findFirstOrThrow();
+    const priced = (cents: bigint): PriceBook => ({
+      ...SAMPLE_BOOK,
+      id: `book-${String(cents)}`,
+      lines: SAMPLE_BOOK.lines.map((l) => ({ ...l, cost: Money.cents(cents) })),
+    });
+    let books: PriceBook[] = [];
+    const designs = createDesignService({
+      repo: createDesignRepo(db.prisma),
+      cpu: t.deps.cpu,
+      log: t.deps.log,
+      activeRules: () => SHOWER_DEFAULT_RULES,
+      activeBooks: () => Promise.resolve(books),
+      priceOptions: () => OPTS,
+      units: () => Promise.resolve('imperial'),
+    });
+    const [t1] = DESIGN_MODULES.shower.templates();
+    if (!t1) throw new Error('no shower template');
+    const input = t1.input as unknown as DesignCreate['input']; // ShowerInput is plain JSON
+    const sample = await designs.create({ moduleId: 'shower', input }, actor);
+    books = [priced(100n)];
+    const owned = await designs.create({ moduleId: 'shower', name: 'Smith ensuite', input }, actor);
+    books = [priced(999n)];
+    const later = await designs.update(owned.id, { version: 0, input }, actor);
+    const again = await designs.get(sample.id);
+    expect(sample.price.diagnostics.map((d) => d.code)).toEqual(['CATALOG_SAMPLE']);
+    expect([again.price, later.price]).toEqual([sample.price, owned.price]);
+    expect(owned.price.diagnostics).toEqual([]);
+    expect(owned.price.sell).not.toEqual(sample.price.sell);
+    expect([owned.name, later.name, sample.name]).toEqual([
+      'Smith ensuite',
+      'Smith ensuite',
+      'Untitled design',
+    ]);
+    const renamed = await designs.update(
+      owned.id,
+      { version: 1, name: 'Smith main bath', input },
+      actor,
+    );
+    const row = (await designs.list()).find((d) => d.id === owned.id);
+    expect([renamed.name, row?.name, row?.sell]).toEqual([
+      'Smith main bath',
+      'Smith main bath',
+      owned.price.sell,
+    ]);
   });
 
   it('a solve that times out → 422 DESIGN_TIMEOUT problem+json', async () => {

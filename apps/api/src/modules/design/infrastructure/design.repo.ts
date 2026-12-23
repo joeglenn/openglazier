@@ -1,19 +1,48 @@
 import type { DesignModuleId } from '@openglazier/contracts';
 import type { DesignResult, RuleSet } from '@openglazier/core/design-engine';
+import { Money } from '@openglazier/core/units';
+import type { PriceBook, PriceBookLine } from '@openglazier/pricing';
 import type { Design as Row, Prisma, PrismaClient } from '@prisma/client';
 import { NotFoundError } from '../../../shared/errors.js';
-import { staleDesign, type Design, type DesignRepo, type DesignWrite } from '../domain/design.js';
+import {
+  staleDesign,
+  type CatalogueSnapshot,
+  type Design,
+  type DesignRepo,
+  type DesignWrite,
+} from '../domain/design.js';
 
-// Our own rows: the columns were written from these types.
+interface Stored {
+  source: CatalogueSnapshot['source'];
+  books: (Omit<PriceBook, 'lines'> & {
+    lines: (Omit<PriceBookLine, 'cost'> & { cost: unknown })[];
+  })[];
+}
+
+// Our own rows: the columns were written from these types; Money is stored as `{ cents }`.
+const toCatalog = (v: Prisma.JsonValue): CatalogueSnapshot | null => {
+  if (v === null) return null;
+  const c = v as unknown as Stored;
+  return {
+    source: c.source,
+    books: c.books.map((b) => ({
+      ...b,
+      lines: b.lines.map((l) => ({ ...l, cost: Money.fromJSON(l.cost) })),
+    })),
+  };
+};
+
 const toDesign = (r: Row): Design => ({
   id: r.id,
   version: r.version,
+  name: r.name,
   moduleVersion: r.moduleVersion,
   resultHash: r.resultHash,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
   moduleId: r.moduleId as DesignModuleId,
   rules: r.rules as RuleSet,
+  catalog: toCatalog(r.catalog),
   input: r.input as Design['input'],
   result: r.result as unknown as DesignResult,
 });
@@ -24,6 +53,7 @@ const columns = (d: DesignWrite) => ({
   input: json(d.input),
   result: json(d.result),
   resultHash: d.resultHash,
+  ...(d.name === undefined ? {} : { name: d.name }),
 });
 
 async function addRevision(tx: Prisma.TransactionClient, r: Row, actorId: string) {
@@ -46,26 +76,45 @@ export function createDesignRepo(prisma: PrismaClient): DesignRepo {
       return r && toDesign(r);
     },
 
-    // shortcut: no paging; one shop has hundreds of designs, page when the list gets slow.
+    // shortcut: no paging, and every row brings its result to be priced; one shop has hundreds of
+    // designs, page (and store the sell price) when the list gets slow.
     async list() {
       const rows = await prisma.design.findMany({
         select: {
           id: true,
           version: true,
+          name: true,
           moduleId: true,
           moduleVersion: true,
           resultHash: true,
           updatedAt: true,
+          result: true,
+          catalog: true,
         },
         orderBy: { updatedAt: 'desc' },
       });
-      return rows.map((r) => ({ ...r, moduleId: r.moduleId as DesignModuleId }));
+      return rows.map((r) => ({
+        ...r,
+        moduleId: r.moduleId as DesignModuleId,
+        result: r.result as unknown as DesignResult,
+        catalog: toCatalog(r.catalog),
+      }));
     },
 
     create(d, actorId) {
       return prisma.$transaction(async (tx) => {
         const r = await tx.design.create({
-          data: { ...columns(d), moduleId: d.moduleId, rules: json(d.rules), createdBy: actorId },
+          data: {
+            ...columns(d),
+            moduleId: d.moduleId,
+            name: d.name,
+            rules: json(d.rules),
+            // Money.toJSON writes `{ cents: "…" }`.
+            ...(d.catalog && {
+              catalog: JSON.parse(JSON.stringify(d.catalog)) as Prisma.InputJsonObject,
+            }),
+            createdBy: actorId,
+          },
         });
         await addRevision(tx, r, actorId);
         return toDesign(r);

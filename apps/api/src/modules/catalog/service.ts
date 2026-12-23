@@ -10,12 +10,14 @@ import type {
 import {
   CutoutDefSchema,
   GlassProductSchema,
+  MinBillableSchema,
   HardwareItemSchema,
   HardwareStyleSchema,
   ImportProfileSchema,
   PriceBookSchema,
   PriceBookSummarySchema,
   SupplierSchema,
+  TargetKindSchema,
   TaxCodeSchema,
   type CutoutDef,
   type GlassProduct,
@@ -27,6 +29,8 @@ import {
   type Supplier,
   type TaxCodeDto,
 } from '@openglazier/contracts';
+import { Money } from '@openglazier/core/units';
+import type { PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { z } from 'zod';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
@@ -111,6 +115,8 @@ export interface CatalogService {
   importProfiles: Resource<In<typeof ImportProfileInputSchema>, ImportProfileDto>;
   priceBooks(supplierId?: string): Promise<PriceBookSummary[]>;
   priceBook(id: string): Promise<PriceBookDto>;
+  /** Every supplier's active book, ready for `priceDesign`, oldest supplier first. */
+  activeBooks(): Promise<PriceBook[]>;
 }
 
 export function createCatalogService(prisma: PrismaClient): CatalogService {
@@ -226,6 +232,29 @@ export function createCatalogService(prisma: PrismaClient): CatalogService {
       return PriceBookSchema.parse({
         ...bookDto(b, b.lines.length),
         lines: b.lines.map((l) => ({ ...l, cost: { cents: l.costCents.toString() } })),
+      });
+    },
+
+    async activeBooks() {
+      const rows = await prisma.priceBook.findMany({
+        where: { status: 'active' },
+        orderBy: { supplier: { createdAt: 'asc' } },
+        include: { lines: { orderBy: [{ targetKind: 'asc' }, { targetKey: 'asc' }] } },
+      });
+      return rows.map((b) => {
+        const min = MinBillableSchema.nullable().parse(b.minBillable);
+        return {
+          id: b.id,
+          supplierId: b.supplierId,
+          version: b.version,
+          ...(min ? { minBillable: min } : {}),
+          lines: b.lines.map((l) => ({
+            targetKind: TargetKindSchema.parse(l.targetKind),
+            targetKey: l.targetKey,
+            unit: l.unit,
+            cost: Money.cents(l.costCents),
+          })),
+        };
       });
     },
   };

@@ -74,7 +74,7 @@ module.exports = {
       'geometry',
       'units',
     ]),
-    coreFolders('pricing', '^packages/pricing/', ['units']),
+    coreFolders('pricing', '^packages/pricing/', ['units', 'geometry', 'design-engine']),
     coreFolders('contracts', '^packages/contracts/', ['units']),
     {
       name: 'pure-packages-no-io',
