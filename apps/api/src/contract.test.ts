@@ -85,6 +85,8 @@ import {
   PortalDeclineSchema,
   PortalQuestionSchema,
   PortalQuoteSchema,
+  PurchaseOrderSchema,
+  PurchaseOrderSummarySchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -1337,6 +1339,121 @@ describe('auth-setup contract v1.3', () => {
         DiaryEntrySchema.array(),
       );
       expect(found.map((e) => e.id)).toEqual([note.id]);
+    });
+  });
+
+  describe('procurement contract v1', () => {
+    it('drafts, lines and the self-check', async () => {
+      const supplier = await db.prisma.supplier.findFirstOrThrow({ where: { kind: 'glass' } });
+      const customer = await db.prisma.customer.create({
+        data: { name: 'PO Contract', type: 'residential' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-PO1', customerId: customer.id, title: 'Contract' },
+      });
+      const po = await ok(
+        {
+          method: 'POST',
+          url: `/api/jobs/${job.id}/purchase-orders`,
+          route: '/api/jobs/:id/purchase-orders',
+          payload: { supplierId: supplier.id },
+          auth,
+        },
+        201,
+        PurchaseOrderSchema,
+      );
+      await problem(
+        {
+          method: 'POST',
+          url: `/api/jobs/${customer.id}/purchase-orders`,
+          route: '/api/jobs/:id/purchase-orders',
+          payload: { supplierId: supplier.id },
+          auth,
+        },
+        404,
+        'NOT_FOUND',
+      );
+      const adHoc = await ok(
+        { method: 'POST', url: '/api/purchase-orders', payload: { supplierId: supplier.id }, auth },
+        201,
+        PurchaseOrderSchema,
+      );
+      expect(adHoc.jobId).toBeNull();
+      const one = { url: `/api/purchase-orders/${po.id}`, route: '/api/purchase-orders/:id', auth };
+      await ok(one, 200, PurchaseOrderSchema);
+      const header = { ...one, method: 'PUT' as const };
+      const v1 = await ok(
+        { ...header, payload: { version: po.version, expectedAt: null, notes: 'n' } },
+        200,
+        PurchaseOrderSchema,
+      );
+      await problem(
+        { ...header, payload: { version: po.version, expectedAt: null, notes: 'n' } },
+        409,
+        'CONFLICT',
+      );
+      const line = { kind: 'other', description: 'Shims', qty: 2, unitCost: { cents: '150' } };
+      const withLine = await ok(
+        {
+          method: 'POST',
+          url: `/api/purchase-orders/${po.id}/lines`,
+          route: '/api/purchase-orders/:id/lines',
+          payload: { version: v1.version, ...line },
+          auth,
+        },
+        201,
+        PurchaseOrderSchema,
+      );
+      const lineId = withLine.lines[0]?.id ?? '';
+      const lineUrl = { url: `/api/po-lines/${lineId}`, route: '/api/po-lines/:id', auth };
+      const edited = await ok(
+        { ...lineUrl, method: 'PUT', payload: { version: withLine.version, ...line, qty: 3 } },
+        200,
+        PurchaseOrderSchema,
+      );
+      await problem(
+        {
+          method: 'POST',
+          url: `/api/po-lines/${lineId}/refresh`,
+          route: '/api/po-lines/:id/refresh',
+          payload: { version: edited.version },
+          auth,
+        },
+        422,
+        'PO_LINE_STALE',
+      );
+      const checked = await ok(
+        {
+          method: 'PUT',
+          url: `/api/purchase-orders/${po.id}/self-check`,
+          route: '/api/purchase-orders/:id/self-check',
+          payload: {
+            version: edited.version,
+            drawingsConfirmed: true,
+            noApproximateMeasures: true,
+            quantitiesChecked: true,
+          },
+          auth,
+        },
+        200,
+        PurchaseOrderSchema,
+      );
+      const removed = await ok(
+        {
+          ...lineUrl,
+          method: 'DELETE',
+          url: `/api/po-lines/${lineId}?version=${String(checked.version)}`,
+        },
+        200,
+        PurchaseOrderSchema,
+      );
+      expect([removed.lines, removed.selfCheck]).toEqual([[], null]);
+      const list = await ok(
+        { url: `/api/purchase-orders?jobId=${job.id}&status=DRAFT`, auth },
+        200,
+        PurchaseOrderSummarySchema.array(),
+      );
+      expect(list.map((x) => x.id)).toEqual([po.id]);
     });
   });
 

@@ -41,11 +41,15 @@ export class NotFoundError extends AppError {
 }
 
 export class ValidationError extends AppError {
-  readonly status = 400;
+  readonly status: number = 400;
   readonly issues: readonly ZodIssue[];
 
-  constructor(source: ZodError | readonly ZodIssue[], message = 'Request validation failed') {
-    super('VALIDATION_FAILED', message);
+  constructor(
+    source: ZodError | readonly ZodIssue[],
+    message = 'Request validation failed',
+    code = 'VALIDATION_FAILED',
+  ) {
+    super(code, message);
     this.issues = 'issues' in source ? source.issues : source;
   }
 }
@@ -67,7 +71,8 @@ export class ConflictError extends AppError {
       | 'ALREADY_CONFIGURED'
       | 'SETUP_REQUIRED'
       | 'REVISION_LOCKED'
-      | 'QUOTE_EXPIRED' = 'CONFLICT',
+      | 'QUOTE_EXPIRED'
+      | 'PO_LOCKED' = 'CONFLICT',
   ) {
     super(code, message, details);
   }

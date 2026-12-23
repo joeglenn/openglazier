@@ -28,6 +28,7 @@ import {
   leadsRoutes,
 } from './modules/crm/index.js';
 import { createDiaryService, diaryRoutes } from './modules/diary/index.js';
+import { createPurchaseOrderService, procurementRoutes } from './modules/procurement/index.js';
 import {
   createJobService,
   createPortalService,
@@ -150,5 +151,15 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
   });
   void app.register(diaryRoutes, { diary: createDiaryService(prisma, storage) });
+  // ── procurement (Phase 6 lane C)
+  void app.register(procurementRoutes, {
+    pos: createPurchaseOrderService({
+      prisma,
+      designs,
+      activeBooks: () => catalog.activeBooks(),
+      units,
+      clock,
+    }),
+  });
   return app;
 }
