@@ -23,6 +23,8 @@ Customers are not users. They reach their own quote or invoice through a public 
 
 Every table keeps `created_by` (and the audit log keeps `actor_id`). If a crew is ever added, adding staff is then an additive change, not a rewrite.
 
+Crew members are scheduling resources, not users. A crew member's phone can hold a revocable **field link** that reaches only the field routes for that member's own visits, with no prices ([ADR-013](adr/013-crew-field-links.md)). It is a capability token like a portal link, not an account.
+
 ### 0.3 Out of scope
 
 | Removed                                                              | Why                                                                             |
@@ -135,7 +137,7 @@ Disposition codes: **B** = build. **R** = build an open or self-hosted replaceme
 | --- | ------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------- | ----- |
 | F1  | **My visits:** addresses, durations, linked quote or work order                       | B (PWA) |                                                                                                          | 8     |
 | F2  | **Task-level visit control:** complete, partial, or unsuccessful with a required note | B       |                                                                                                          | 8     |
-| F3  | **Clock in/out** against visits and tasks; time logs                                  | B       | Time logs are editable by the owner                                                                      | 8     |
+| F3  | **Clock in/out** against visits and tasks; time logs                                  | B       | Per visit and person (per-task time is a shortcut); editable by the owner; labour feeds job costing      | 8     |
 | F4  | Optional location stamp on clock-in; geofenced auto clock-in                          | B / D   | Stamp is B. Geofencing needs native background location: D (12)                                          | 8     |
 | F5  | Photos with **tags** (Before, After, Measurements, Show Customer), notes, files       | B       |                                                                                                          | 8     |
 | F6  | Record measures (accurate/approximate); create and edit designs on site               | B       | Design editing works online only (S16 below)                                                             | 8     |
@@ -214,7 +216,7 @@ Disposition codes: **B** = build. **R** = build an open or self-hosted replaceme
 | #   | Feature                                                                                   | Disp. | Reason / note                                                                                                                                               | Phase |
 | --- | ----------------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | A1  | Sign-in                                                                                   | B     | One owner, argon2id password + optional TOTP (§0.2, §6)                                                                                                     | 1     |
-| A2  | Free field users vs office users                                                          | X     | Single user                                                                                                                                                 | —     |
+| A2  | Free field users vs office users                                                          | X     | Single user; crew phones get field links to their own visits (ADR-013)                                                                                      | —     |
 | A3  | **Workflow automation**                                                                   | B / D | Shrunk: fixed reminder jobs with switches, day offsets and templates (§4). The generic trigger → condition → action engine is D (12)                        | 9     |
 | A4  | Email/SMS templates with variables                                                        | B     | LiquidJS, sandboxed                                                                                                                                         | 9     |
 | A5  | Email send (SMTP); Gmail/M365 inbound to the diary                                        | B / D | Send in 9. Inbound is D (12)                                                                                                                                | 9     |
@@ -299,7 +301,8 @@ RAM on the VPS: Postgres about 1 GB, the app about 1 GB, Chromium 0.3–0.6 GB, 
 | `catalog`      | suppliers, glass products, hardware, cutouts, styles, price books, import profiles and runs                        | CRUD        |
 | `design`       | designs (input + solved snapshot), templates, panel library, design rules                                          | Full layers |
 | `sales`        | jobs, job items, tasks, custom statuses, quotes (revisions, options, lines), acceptances, portal tokens for quotes | Full layers |
-| `scheduling`   | vehicles, blocked time, visits, visit tasks, time logs, ICS feed                                                   | CRUD        |
+| `scheduling`   | crew members, blocked time, visits, visit tasks, time logs, ICS feed                                               | CRUD        |
+| `field`        | field routes (`/api/field/*`), the offline visit bundle, crew device links (ADR-013)                               | CRUD        |
 | `diary`        | diary entries, attachments, pins, search                                                                           | CRUD        |
 | `procurement`  | purchase orders, receipts, reworks, stock counts                                                                   | Full layers |
 | `billing`      | invoices, payments, credit notes, payment links, invoice portal view                                               | Full layers |
@@ -446,7 +449,8 @@ crew_members(name uniq, color, active)                                          
 blocked_time(crew_member_id?, starts_at, ends_at, reason)                                                                         -- null crew = everyone
 visits(work_order_id, starts_at, ends_at, arrival_window_minutes, crew_member_ids uuid[], status, highlight, notes, confirmed_at?, change_request?) -- kind = the WO's
 visit_tasks(visit_id, job_item_id?, title, outcome enum[pending,complete,partial,unsuccessful], outcome_note?)
-time_logs(visit_id, visit_task_id?, clock_in, clock_out?, lat?, lng?, source)
+time_logs(visit_id, crew_member_id? /* null = owner */, clock_in, clock_out?, lat?, lng?, source)  -- id from the client
+field_devices(crew_member_id, token_hash uniq, label, last_seen_at?, expires_at, revoked_at?)    -- ADR-013
 
 -- diary
 diary_entries(job_id, kind enum[note,photo,file,email,sms,system,acceptance,payment], body, pinned, tags text[], tsv tsvector)
@@ -508,7 +512,7 @@ Every job handler is idempotent (delivery is at-least-once). If `send({ db })` c
    - Anything else is a bug: 500, logged with its stack, generic message to the client.
 2. **problem+json:** Fastify's `setErrorHandler` calls `toProblemDetails(err, traceId)` and returns RFC 9457 `{ type, title, status, detail, code, traceId, errors[] }`. The web client has one `ApiError` class and one mapper, so zod field errors land on the right inputs.
 3. **Optimistic concurrency:** `UPDATE … WHERE id = ? AND version = ?`. On conflict the UI says "changed on another device" and offers reload.
-4. **Idempotency:** an `Idempotency-Key` header on POSTs that create payments, invoices and field mutations, stored 24 h. Webhooks dedupe on `(provider, event_id)`.
+4. **Idempotency:** an `Idempotency-Key` header on POSTs that create payments and invoices, stored 24 h, and on every field write, stored 30 days (a phone can stay offline for days). Webhooks dedupe on `(provider, event_id)`.
 5. **Failed jobs:** after the last retry a job stays `failed` in `pgboss.job`. Settings → Failed jobs lists them with retry and discard. A failed customer message also adds a diary entry ("SMS to customer failed: …"), so nothing fails silently.
 6. **External calls:** `fetch` with a 10 s timeout. In-request calls retry once on 429/5xx, honouring `Retry-After`. Queued calls use pg-boss backoff.
 7. **Webhooks:** verify the Stripe signature and `X-Twilio-Signature`; reject events older than 5 minutes and log them.

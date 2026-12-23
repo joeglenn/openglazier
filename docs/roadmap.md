@@ -2,7 +2,7 @@
 
 **Spec:** [`spec.md`](spec.md). Row ids (D1, Q6b …) are the feature-inventory rows in spec §1.
 
-**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–7. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
+**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–8. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
 
 **Estimates** are agent-hours of build, test and debug time, reviews included. They are not human developer-weeks.
 
@@ -16,7 +16,7 @@
 | 5     | CRM, jobs, quotes, portal, diary, flat-glass, DXF importer     | 12      | [`5a`](plans/phase-05a-crm-jobs-quotes.md) (7 h) + [`5b`](plans/phase-05b-flat-glass-and-dxf-import.md) (5 h)    |
 | 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9       | [`plans/phase-06-statuses-tasks-procurement-entrance.md`](plans/phase-06-statuses-tasks-procurement-entrance.md) |
 | 7     | Scheduling and railing designer                                | 8       | [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md)                           |
-| 8     | Field PWA                                                      | 7       | just in time                                                                                                     |
+| 8     | Field PWA                                                      | 7       | [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md)                                                     |
 | 9     | Invoicing, payments, messages, reminders                       | 8       | just in time                                                                                                     |
 | 10    | Reporting                                                      | 3       | just in time                                                                                                     |
 | 11    | Accountant export and stock                                    | 3       | just in time                                                                                                     |
@@ -128,8 +128,9 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 
 - **Goal:** the owner runs the day from a phone, including in basements with no signal.
 - **Scope:** F1, F2, F3, F4 (stamp), F5, F6, F7, F9, F11, D19, Q15.
+- **Plan:** [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md) (7 h): an offline-first field app for the owner and crew phones (ADR-013 device links). It covers today's visits, the glass and picking lists, SVG drawings, task outcomes, tagged photos, notes, site measures, clock in/out, sign-off and Done. An IndexedDB outbox syncs exactly once through idempotency keys.
 - **Exit criteria:**
-  - Installable PWA (Lighthouse).
+  - Installable PWA: Chromium's installability check (`Page.getInstallabilityErrors` is empty), since Lighthouse 12 dropped its PWA audits.
   - Airplane-mode e2e: note + photo + clock-out sync exactly once on reconnect.
   - An unsuccessful outcome without a note is rejected.
   - Gate green.
