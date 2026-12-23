@@ -227,7 +227,15 @@ describe('reminders', () => {
       `visit.reminder:${v.id}:${v.startsAt}`,
       `visit.reminder:${v.id}:${moved.startsAt}`,
     ]);
-    await api.put(`/api/visits/${v.id}`, { ...moved, notes: 'crew-only edits queue nothing' });
+    const noted = await api.put<Visit>(`/api/visits/${v.id}`, {
+      ...moved,
+      notes: 'queues nothing',
+    });
+    // A longer visit at the same start keeps its one reminder.
+    await api.put(`/api/visits/${v.id}`, {
+      ...noted,
+      endsAt: local('2027-01-13', '14:00').toISOString(),
+    });
     expect(reminders(v.id)).toHaveLength(2);
     expect(await visitReminderDue(db.prisma, { visitId: v.id, startsAt: v.startsAt })).toBe(false);
     expect(await visitReminderDue(db.prisma, { visitId: v.id, startsAt: moved.startsAt })).toBe(

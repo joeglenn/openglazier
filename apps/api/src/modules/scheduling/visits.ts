@@ -371,7 +371,8 @@ export function createVisitService(deps: VisitDeps): VisitService {
         const tz = await companyZone(tx);
         await syncScheduledFor(tx, v.workOrderId, tz);
         await diary(tx, v.workOrder.jobId, line('Visit moved', v.workOrder, startsAt, tz));
-        await reminder(tx, { id, startsAt });
+        // Only a new start needs a new reminder: the queued one still matches otherwise.
+        if (startsAt.getTime() !== v.startsAt.getTime()) await reminder(tx, { id, startsAt });
       });
       return one(id);
     },

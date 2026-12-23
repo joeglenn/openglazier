@@ -3,6 +3,7 @@ import {
   zonedParts,
   type CalendarFeed,
   type CalendarFeedCreated,
+  type WorkOrderKind,
 } from '@openglazier/contracts';
 import type { PrismaClient } from '@prisma/client';
 import { NotFoundError } from '../../shared/errors.js';
@@ -15,7 +16,6 @@ const DAY_MS = 86_400_000;
 // shortcut: a feed token lives 5 years; rotate it in Settings (scheduling.md).
 const FEED_DAYS = 5 * 365;
 const KIND = { measure: 'Measure', install: 'Install', service: 'Service' } as const;
-const kindName = (k: string) => (k in KIND ? KIND[k as keyof typeof KIND] : k);
 
 export interface FeedService {
   status(): Promise<CalendarFeed>;
@@ -107,7 +107,7 @@ export function createFeedService({
           end: v.endsAt,
           stamp: v.updatedAt,
           summary: [
-            kindName(v.workOrder.kind),
+            KIND[v.workOrder.kind as WorkOrderKind],
             v.workOrder.number,
             v.workOrder.job.customer.name,
             ...(v.status === 'CHANGE_REQUESTED' ? ['CHANGE REQUESTED'] : []),
