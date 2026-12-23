@@ -76,6 +76,7 @@ describe('phase 6 mock refuses what the api refuses', () => {
       ordered: received.total,
       actual: received.total,
       actualMarginBp: null,
+      labour: { minutes: 0, cost: { cents: '0' } },
     });
     const install = (await dashboardApi.get()).cards.find((c) => c.id === 'install-ready');
     expect(install?.items.map((i) => i.label)).toEqual(['J-000001 · Ensuite shower']);

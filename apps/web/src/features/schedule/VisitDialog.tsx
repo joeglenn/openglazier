@@ -186,6 +186,7 @@ function VisitForm({
           <Text>{`${KIND[v.kind]} · ${v.customerName} · ${v.jobNumber} ${v.jobTitle}`}</Text>
           {v.status === 'CONFIRMED' && <Badge color="green">Confirmed</Badge>}
           {v.status === 'CHANGE_REQUESTED' && <Badge color="orange">Change requested</Badge>}
+          {v.status === 'DONE' && <Badge color="teal">Done</Badge>}
         </Group>
       )}
       {v?.siteAddress && (

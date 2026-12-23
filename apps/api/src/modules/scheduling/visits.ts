@@ -36,6 +36,7 @@ export const VISIT_FLOW: Transitions<VisitStatus, VisitEvent> = {
   CONFIRMED: LIVE_FLOW,
   CHANGE_REQUESTED: LIVE_FLOW,
   CANCELLED: {},
+  DONE: {},
 };
 
 const SCHEDULABLE: readonly string[] = ['DRAFT', 'ISSUED'] satisfies WorkOrderStatus[];
@@ -99,6 +100,10 @@ function toVisit(r: VisitRow, conflicts: Conflict[]): Visit {
         ? { message: r.changeRequest, at: r.changeRequestedAt.toISOString() }
         : null,
     conflicts,
+    // TODO(Task 6): done, sign-off and task counts once 0009_field and visit tasks land.
+    doneAt: null,
+    tasks: { total: 0, open: 0 },
+    signedBy: null,
   };
 }
 

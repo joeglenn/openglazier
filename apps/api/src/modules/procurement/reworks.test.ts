@@ -141,6 +141,7 @@ describe('job costing', () => {
         ((BigInt(totals.subtotal.cents) - 5000n) * 10_000n * 2n + BigInt(totals.subtotal.cents)) /
           (2n * BigInt(totals.subtotal.cents)),
       ),
+      labour: { minutes: 0, cost: { cents: '0' } },
     });
     const draftOnly = await ctx.api.post<{ id: string }>(`/api/jobs/${job.id}/purchase-orders`, {
       supplierId: po.supplierId,

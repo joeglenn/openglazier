@@ -119,6 +119,10 @@ function view(db: WorkDb, v: StoredVisit): Visit {
         time: (t) => zonedParts(t, zone).time,
       },
     ),
+    // TODO(Task 9): done, sign-off and task counts from the field mock.
+    doneAt: null,
+    tasks: { total: 0, open: 0 },
+    signedBy: null,
   };
 }
 

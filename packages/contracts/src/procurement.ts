@@ -3,7 +3,7 @@ import { BpSchema, MoneySchema, Name, withRow } from './catalog.js';
 import { ResultHashSchema } from './design.js';
 
 /**
- * Zod mirror of docs/contracts/procurement.md v1.1: purchase orders, lines, receipts, reworks and
+ * Zod mirror of docs/contracts/procurement.md v1.3: purchase orders, lines, receipts, reworks and
  * job costing. Routes are relative to `/api`.
  */
 
@@ -138,6 +138,8 @@ export const JobCostingSchema = z.object({
   ordered: MoneySchema,
   actual: MoneySchema,
   actualMarginBp: BpSchema.nullable(),
+  /** Closed time logs, each rounded down to a minute; cost = minutes × labourRatePerHour ÷ 60, half-up. */
+  labour: z.object({ minutes: z.int().nonnegative(), cost: MoneySchema }),
 });
 
 export type PoStatus = z.infer<typeof PoStatusSchema>;

@@ -586,6 +586,8 @@ export const procurementHandlers: HttpHandler[] = [
           t && lines.some((l) => l.receivedQty > 0)
             ? marginBp(actual, t.subtotal).toString()
             : null,
+        // TODO(Task 9): labour from the field mock's time logs.
+        labour: { minutes: 0, cost: { cents: '0' } },
       });
     }),
   ),

@@ -3,7 +3,7 @@ import { Name, withRow } from './catalog.js';
 import { WorkOrderKindSchema, WorkOrderStatusSchema } from './sales.js';
 
 /**
- * Zod mirror of docs/contracts/scheduling.md v1: crew members, blocked time, visits, scheduling
+ * Zod mirror of docs/contracts/scheduling.md v1.2: crew members, blocked time, visits, scheduling
  * settings, the customer's appointment page and the calendar feed. Routes are relative to `/api`.
  */
 
@@ -43,7 +43,13 @@ export const BlockedTimeUpdateSchema = BlockedTimeFields.extend({ version: Versi
 );
 export const BlockedTimeSchema = withRow(BlockedTimeFields);
 
-export const VISIT_STATUSES = ['SCHEDULED', 'CONFIRMED', 'CHANGE_REQUESTED', 'CANCELLED'] as const;
+export const VISIT_STATUSES = [
+  'SCHEDULED',
+  'CONFIRMED',
+  'CHANGE_REQUESTED',
+  'CANCELLED',
+  'DONE',
+] as const;
 export const VisitStatusSchema = z.enum(VISIT_STATUSES);
 
 const VisitFields = z.object({
@@ -98,6 +104,10 @@ export const VisitSchema = withRow(VisitFields).extend({
   confirmedAt: Timestamp.nullable(),
   changeRequest: z.object({ message: z.string(), at: Timestamp }).nullable(),
   conflicts: z.array(ConflictSchema),
+  doneAt: Timestamp.nullable(),
+  /** `open` counts the tasks whose outcome is still pending. */
+  tasks: z.object({ total: z.int().nonnegative(), open: z.int().nonnegative() }),
+  signedBy: z.string().nullable(),
 });
 
 /** Company-local dates, `to` exclusive, 1…42 days. */

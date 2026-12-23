@@ -122,6 +122,8 @@ export function createReworkService(prisma: PrismaClient): ReworkService {
           accepted && lines.some((l) => l.receivedQty > 0)
             ? String(marginBp(actual, accepted.sell))
             : null,
+        // TODO(Task 8): labour from closed time logs.
+        labour: { minutes: 0, cost: Money.zero().toJSON() },
       };
     },
   };

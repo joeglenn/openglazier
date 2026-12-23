@@ -21,6 +21,7 @@ export const KIND: Readonly<Record<Visit['kind'], string>> = {
 const STATUS: Partial<Record<Visit['status'], [string, string]>> = {
   CONFIRMED: ['Confirmed', 'green'],
   CHANGE_REQUESTED: ['Change requested', 'orange'],
+  DONE: ['Done', 'teal'],
 };
 const NUDGE: Readonly<Record<string, readonly [days: number, minutes: number]>> = {
   ArrowUp: [0, -15],
