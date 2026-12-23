@@ -10,8 +10,9 @@ import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
-import { createQueues } from './shared/jobs/job-queue.js';
+import { createJobQueue, createQueues } from './shared/jobs/job-queue.js';
 import { startWorkers } from './shared/jobs/workers.js';
+import { unavailablePdf } from './shared/pdf/pdf-renderer.js';
 import { createFsStorage } from './shared/storage/object-storage.js';
 import { shutdown } from './shutdown.js';
 
@@ -48,7 +49,17 @@ const cpu = createCpuPool({ maxThreads: config.cpuPoolThreads });
 const parts = partsForRole(config.role);
 const storage = createFsStorage(config.storageRoot, deriveKey(config.encryptionKey, 'storage-url'));
 const app = parts.http
-  ? buildApp({ config, log, prisma, clock, storage, dns: createDnsLookup(), cpu })
+  ? buildApp({
+      config,
+      log,
+      prisma,
+      clock,
+      storage,
+      dns: createDnsLookup(),
+      cpu,
+      jobs: createJobQueue(boss),
+      pdf: unavailablePdf,
+    })
   : undefined;
 if (parts.http) {
   const setupToken = await createSetupService(

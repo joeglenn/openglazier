@@ -6,17 +6,9 @@ import { z } from 'zod';
 import type { Config } from '../../config.js';
 import { fieldError } from '../../shared/errors.js';
 import { actorOf } from '../../shared/http/auth-hook.js';
+import { sniffImage } from '../../shared/media/sniff.js';
 import { normaliseDomain } from './domain-name.js';
 import type { SettingsService } from './settings.service.js';
-
-const MAGIC: readonly (readonly [string, readonly number[]])[] = [
-  ['image/png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
-  ['image/jpeg', [0xff, 0xd8, 0xff]],
-];
-
-/** The MIME type the bytes really are; the browser-sent type and filename are not trusted. */
-export const sniffImage = (bytes: Uint8Array): string | undefined =>
-  MAGIC.find(([, magic]) => magic.every((b, i) => bytes[i] === b))?.[0];
 
 /** Accepts what people type (`https://Shop.Example.com/`) and stores the bare hostname. */
 const TypedDomain = z.string().transform((s, ctx) => {

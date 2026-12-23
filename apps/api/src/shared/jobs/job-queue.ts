@@ -16,6 +16,8 @@ export interface JobQueue {
 const QUEUE_OPTIONS: Readonly<Record<QueueName, Omit<Queue, 'name'>>> = {
   noop: {},
   'account.sweep-sessions': {},
+  'email.send': { retryLimit: 5 },
+  'sales.expire-quotes': {},
 };
 
 /** pg-boss refuses sends to a queue that does not exist; run once after `boss.start()`. */

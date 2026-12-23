@@ -13,6 +13,9 @@ import { createSetupService } from './modules/account/setup.service.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import type { TestDb } from './shared/db/test-db.js';
+import type { JobQueue } from './shared/jobs/job-queue.js';
+import type { JobData, QueueName } from './shared/jobs/queues.js';
+import { createFakePdfRenderer } from './shared/pdf/pdf-renderer.js';
 import { createFsStorage } from './shared/storage/object-storage.js';
 
 const KEY_HEX = 'ab'.repeat(32);
@@ -33,6 +36,22 @@ export function buildTestApp(): FastifyInstance {
       (req) => req.body,
     );
   return app;
+}
+
+export interface RecordingJobQueue extends JobQueue {
+  readonly sent: { queue: QueueName; data: JobData[QueueName] }[];
+}
+
+/** shortcut: ignores `tx`, so a send inside a transaction that later rolls back is still recorded. */
+export function createRecordingJobQueue(): RecordingJobQueue {
+  const sent: RecordingJobQueue['sent'] = [];
+  return {
+    sent,
+    send(_tx, queue, data) {
+      sent.push({ queue, data });
+      return Promise.resolve();
+    },
+  };
 }
 
 export interface DbTestApp {
@@ -67,6 +86,8 @@ export async function buildDbTestApp(
     cpu:
       rest.cpu ??
       createCpuPool({ maxThreads: 2, execArgv: ['--import', import.meta.resolve('tsx')] }),
+    jobs: createRecordingJobQueue(),
+    pdf: createFakePdfRenderer(),
     ...rest,
   };
   const app = buildApp(deps);

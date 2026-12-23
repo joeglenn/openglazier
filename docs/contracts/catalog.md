@@ -42,6 +42,8 @@ Job items that are not designs (D20): a category names the fields an item of it 
 | `ItemCategoryInput` | `name`, `fields: ItemField[] = []`                                                                |
 | `ItemCategory`      | `ItemCategoryInput` + `id`, `version`, `imageUrl: string \| null`                                 |
 
+`PUT /catalog/item-categories/:id/image` takes multipart `file` (PNG or JPEG by magic bytes, ≤ 2 MiB) and answers `200 ItemCategory` with `imageUrl` signed for 7 days, like the logo · `400` path `file` · `404` · `413 REQUEST_REJECTED`.
+
 The migration seeds five SYNTHETIC categories (Framed shower, Window / door glass, Cabinet glass, Framed storefront, Security screen), each with `width` (length), `height` (length) and `notes` (text). They are editable.
 
 ## Price books (read-only)

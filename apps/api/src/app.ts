@@ -25,6 +25,9 @@ import type { CpuPool } from './shared/cpu/cpu-pool.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
 import { registerErrorHandler } from './shared/http/error-handler.js';
+import { registerRateLimit } from './shared/http/rate-limit.js';
+import type { JobQueue } from './shared/jobs/job-queue.js';
+import type { PdfRenderer } from './shared/pdf/pdf-renderer.js';
 import { filesRoutes } from './shared/storage/files.routes.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
 
@@ -42,6 +45,8 @@ export interface AppDeps {
   readonly storage: ObjectStorage;
   readonly dns: DnsLookup;
   readonly cpu: CpuPool;
+  readonly jobs: JobQueue;
+  readonly pdf: PdfRenderer;
 }
 
 /** Fastify with zod schemas and problem+json errors, but no routes and no auth. */
@@ -66,6 +71,8 @@ export function createServer(log: Logger): FastifyInstance {
 export function buildApp(deps: AppDeps): FastifyInstance {
   const { config, prisma, clock, storage, cpu } = deps;
   const app = createServer(deps.log);
+  // Before any route: the plugin attaches limits in an onRoute hook.
+  void registerRateLimit(app, config);
   const sessions = createSessionStore(prisma);
   const setup = createSetupService(prisma, sessions, clock);
   registerAuth(app, {

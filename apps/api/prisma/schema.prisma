@@ -87,6 +87,8 @@ model InstanceSettings {
   dashboard        Json      @default("{}")
   reminders        Json      @default("{}")
   surcharge        Json      @default("{}")
+  /// QuotingSettings (sales); `{}` means the SYNTHETIC defaults.
+  quoting          Json      @default("{}")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   version          Int       @default(0)
@@ -176,6 +178,8 @@ model Design {
   version       Int              @default(0)
   createdBy     String?          @map("created_by") @db.Uuid
   revisions     DesignRevision[]
+  jobItems      JobItem[]
+  lineItems     LineItem[]
 
   @@index([updatedAt])
   @@map("designs")
@@ -330,6 +334,7 @@ model PriceBook {
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz
   createdBy         String?         @map("created_by") @db.Uuid
   lines             PriceBookLine[]
+  lineItems         LineItem[]
 
   @@unique([supplierId, version])
   @@map("price_books")
@@ -393,4 +398,371 @@ model ImportRun {
 
   @@index([profileId, fileKey])
   @@map("import_runs")
+}
+
+// ── crm (0005_crm_sales) ── keep this block contiguous for easy merges.
+
+enum CustomerType {
+  residential
+  commercial
+  builder
+
+  @@map("customer_type")
+}
+
+enum LeadSource {
+  walk_in
+  phone
+  email
+  web_form
+
+  @@map("lead_source")
+}
+
+enum LeadStatus {
+  new
+  converted
+  dismissed
+
+  @@map("lead_status")
+}
+
+model Customer {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  name             String
+  type             CustomerType
+  email            String?
+  phoneE164        String?      @map("phone_e164")
+  billingAddress   String       @default("") @map("billing_address")
+  province         String       @default("AB")
+  termsDays        Int          @default(0) @map("terms_days")
+  creditLimitCents BigInt?      @map("credit_limit_cents")
+  priceLevelBp     Int?         @map("price_level_bp")
+  notes            String       @default("")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  version          Int          @default(0)
+  createdBy        String?      @map("created_by") @db.Uuid
+  contacts         Contact[]
+  sites            Site[]
+  leads            Lead[]
+  jobs             Job[]
+
+  @@index([name])
+  @@map("customers")
+}
+
+model Contact {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name       String
+  role       String   @default("")
+  email      String?
+  phoneE164  String?  @map("phone_e164")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version    Int      @default(0)
+  createdBy  String?  @map("created_by") @db.Uuid
+
+  @@index([customerId])
+  @@map("contacts")
+}
+
+model Site {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  customerId  String   @map("customer_id") @db.Uuid
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  address     String
+  lat         Float?
+  lng         Float?
+  accessNotes String   @default("") @map("access_notes")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int      @default(0)
+  createdBy   String?  @map("created_by") @db.Uuid
+  jobs        Job[]
+
+  @@index([customerId])
+  @@map("sites")
+}
+
+/// `payload` holds the LeadInput fields and `photos` (storage keys).
+model Lead {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  source     LeadSource
+  status     LeadStatus @default(new)
+  customerId String?    @map("customer_id") @db.Uuid
+  customer   Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  jobId      String?    @map("job_id") @db.Uuid
+  job        Job?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  payload    Json
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  version    Int        @default(0)
+  createdBy  String?    @map("created_by") @db.Uuid
+
+  @@index([status, createdAt])
+  @@map("leads")
+}
+
+/// Catalog (D20), added by 0005: job items that are not designs. `fields` is ItemField[].
+model ItemCategory {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  name      String    @unique
+  fields    Json      @default("[]")
+  imageKey  String?   @map("image_key")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int       @default(0)
+  createdBy String?   @map("created_by") @db.Uuid
+  jobItems  JobItem[]
+
+  @@map("item_categories")
+}
+
+// ── sales (0005_crm_sales) ── keep this block contiguous for easy merges.
+
+model Job {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  number     String       @unique
+  customerId String       @map("customer_id") @db.Uuid
+  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  siteId     String?      @map("site_id") @db.Uuid
+  site       Site?        @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  title      String
+  location   String?
+  closedAt   DateTime?    @map("closed_at") @db.Timestamptz
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  version    Int          @default(0)
+  createdBy  String?      @map("created_by") @db.Uuid
+  items      JobItem[]
+  quotes     Quote[]
+  leads      Lead[]
+  diary      DiaryEntry[]
+
+  @@index([customerId])
+  @@map("jobs")
+}
+
+model JobItem {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  jobId       String        @map("job_id") @db.Uuid
+  job         Job           @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  designId    String?       @map("design_id") @db.Uuid
+  design      Design?       @relation(fields: [designId], references: [id], onDelete: Restrict)
+  categoryId  String?       @map("category_id") @db.Uuid
+  category    ItemCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  description String
+  qty         Int           @default(1)
+  fields      Json          @default("{}")
+  sort        Int           @default(0)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int           @default(0)
+  createdBy   String?       @map("created_by") @db.Uuid
+  lineItems   LineItem[]
+
+  @@index([jobId])
+  @@map("job_items")
+}
+
+/// `status` is one of QUOTE_STATUSES (CHECK in the migration). The current revision is the highest rev_no.
+model Quote {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  jobId      String          @map("job_id") @db.Uuid
+  job        Job             @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  number     String          @unique
+  status     String
+  sentAt     DateTime?       @map("sent_at") @db.Timestamptz
+  viewedAt   DateTime?       @map("viewed_at") @db.Timestamptz
+  expiresAt  DateTime?       @map("expires_at") @db.Timestamptz
+  lostReason String?         @map("lost_reason")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  version    Int             @default(0)
+  createdBy  String?         @map("created_by") @db.Uuid
+  revisions  QuoteRevision[]
+
+  @@index([jobId])
+  @@index([status])
+  @@map("quotes")
+}
+
+/// Immutable once `sent_at` is set: a trigger refuses UPDATE and DELETE. `snapshot` is the
+/// customer-facing QuoteSnapshot; `totals` are internal (cost and margin included).
+model QuoteRevision {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  quoteId           String        @map("quote_id") @db.Uuid
+  quote             Quote         @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  revNo             Int           @map("rev_no")
+  coverNote         String        @default("") @map("cover_note")
+  terms             String        @default("")
+  presentation      Json
+  validDays         Int           @map("valid_days")
+  snapshot          Json?
+  totals            Json?
+  priceBookVersions Json?         @map("price_book_versions")
+  sentAt            DateTime?     @map("sent_at") @db.Timestamptz
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  version           Int           @default(0)
+  createdBy         String?       @map("created_by") @db.Uuid
+  options           QuoteOption[]
+  acceptances       Acceptance[]
+
+  @@unique([quoteId, revNo])
+  @@map("quote_revisions")
+}
+
+model QuoteOption {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  revisionId  String        @map("revision_id") @db.Uuid
+  revision    QuoteRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  label       String
+  sort        Int           @default(0)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int           @default(0)
+  createdBy   String?       @map("created_by") @db.Uuid
+  lines       LineItem[]
+  acceptances Acceptance[]
+
+  @@index([revisionId])
+  @@map("quote_options")
+}
+
+/// `kind` is 'item' or 'manual' and `qty` > 0 (CHECKs in the migration). A design line pins the
+/// design's result hash and the price book version it was priced with.
+model LineItem {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  optionId         String      @map("option_id") @db.Uuid
+  option           QuoteOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  kind             String
+  jobItemId        String?     @map("job_item_id") @db.Uuid
+  jobItem          JobItem?    @relation(fields: [jobItemId], references: [id], onDelete: Restrict)
+  description      String
+  qty              Int
+  unitPriceCents   BigInt      @map("unit_price_cents")
+  costCents        BigInt      @default(0) @map("cost_cents")
+  taxCodeIds       String[]    @default([]) @map("tax_code_ids") @db.Uuid
+  designId         String?     @map("design_id") @db.Uuid
+  design           Design?     @relation(fields: [designId], references: [id], onDelete: Restrict)
+  designResultHash String?     @map("design_result_hash")
+  designSummary    Json?       @map("design_summary")
+  priceBookId      String?     @map("price_book_id") @db.Uuid
+  priceBook        PriceBook?  @relation(fields: [priceBookId], references: [id], onDelete: Restrict)
+  priceBookVersion Int?        @map("price_book_version")
+  warnings         String[]    @default([])
+  sort             Int         @default(0)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  version          Int         @default(0)
+  createdBy        String?     @map("created_by") @db.Uuid
+
+  @@index([optionId])
+  @@index([jobItemId])
+  @@map("line_items")
+}
+
+/// Typed-name acceptance by the customer (no drawn signature).
+model Acceptance {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  quoteRevisionId String        @map("quote_revision_id") @db.Uuid
+  quoteRevision   QuoteRevision @relation(fields: [quoteRevisionId], references: [id], onDelete: Restrict)
+  optionId        String        @map("option_id") @db.Uuid
+  option          QuoteOption   @relation(fields: [optionId], references: [id], onDelete: Restrict)
+  name            String
+  ip              String
+  userAgent       String        @map("user_agent")
+  acceptedAt      DateTime      @map("accepted_at") @db.Timestamptz
+  notes           String        @default("")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  version         Int           @default(0)
+  createdBy       String?       @map("created_by") @db.Uuid
+
+  @@index([quoteRevisionId])
+  @@map("acceptances")
+}
+
+/// Only the sha256 hex of the link's token is stored. `subject_kind` is 'quote' for now.
+model PortalToken {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  subjectKind  String    @map("subject_kind")
+  subjectId    String    @map("subject_id") @db.Uuid
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
+  lastViewedAt DateTime? @map("last_viewed_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int       @default(0)
+  createdBy    String?   @map("created_by") @db.Uuid
+
+  @@index([subjectKind, subjectId])
+  @@map("portal_tokens")
+}
+
+// ── diary (0005_crm_sales) ── keep this block contiguous for easy merges.
+
+enum DiaryKind {
+  note
+  photo
+  file
+  email
+  sms
+  system
+  acceptance
+  payment
+
+  @@map("diary_kind")
+}
+
+enum AttachmentTag {
+  before
+  after
+  measurement
+  show_customer
+
+  @@map("attachment_tag")
+}
+
+/// Append-only: a trigger allows only `pinned` (and the row bookkeeping) to change, and no deletes.
+model DiaryEntry {
+  id          String                   @id @default(uuid(7)) @db.Uuid
+  jobId       String                   @map("job_id") @db.Uuid
+  job         Job                      @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  kind        DiaryKind
+  body        String
+  pinned      Boolean                  @default(false)
+  tags        String[]                 @default([])
+  /// GENERATED ALWAYS AS (to_tsvector('english', body)) STORED, with a GIN index.
+  tsv         Unsupported("tsvector")?
+  createdAt   DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int                      @default(0)
+  createdBy   String?                  @map("created_by") @db.Uuid
+  attachments Attachment[]
+
+  @@index([jobId, createdAt])
+  @@map("diary_entries")
+}
+
+model Attachment {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  diaryEntryId String          @map("diary_entry_id") @db.Uuid
+  diaryEntry   DiaryEntry      @relation(fields: [diaryEntryId], references: [id], onDelete: Restrict)
+  objectKey    String          @map("object_key")
+  mime         String
+  bytes        Int
+  tags         AttachmentTag[] @default([])
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int             @default(0)
+  createdBy    String?         @map("created_by") @db.Uuid
+
+  @@index([diaryEntryId])
+  @@map("attachments")
 }

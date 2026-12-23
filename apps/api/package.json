@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",
+    "@fastify/rate-limit": "^11.3.1",
     "@node-rs/argon2": "^2.2.2",
     "@openglazier/contracts": "workspace:*",
     "@openglazier/core": "workspace:*",
@@ -38,6 +39,7 @@
     "piscina": "^5.4.0",
     "prisma": "^6.19.3",
     "read-excel-file": "^9.3.31",
+    "sharp": "^0.35.6",
     "zod": "catalog:"
   },
   "devDependencies": {
