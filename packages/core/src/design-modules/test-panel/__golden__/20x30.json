@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "hash": "3c1b12245578c6b4",
+  "result": {
+    "panels": [
+      {
+        "id": "p1",
+        "role": "lite",
+        "shape": {
+          "outer": {
+            "vertices": [
+              {
+                "x": 0,
+                "y": 0,
+                "bulge": 0
+              },
+              {
+                "x": 162560,
+                "y": 0,
+                "bulge": 0
+              },
+              {
+                "x": 162560,
+                "y": 243840,
+                "bulge": 0
+              },
+              {
+                "x": 0,
+                "y": 243840,
+                "bulge": 0
+              }
+            ]
+          },
+          "holes": []
+        },
+        "glass": {
+          "type": "clear",
+          "thicknessTicks": 3048
+        },
+        "edgework": ["flat-polish", "flat-polish", "flat-polish", "flat-polish"],
+        "features": [],
+        "cutSize": {
+          "widthTicks": 162560,
+          "heightTicks": 243840
+        }
+      }
+    ],
+    "hardware": [],
+    "labour": [],
+    "diagnostics": [],
+    "scene": {
+      "panels": [
+        {
+          "panelId": "p1",
+          "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+        }
+      ]
+    },
+    "plan": {
+      "segments": [
+        {
+          "panelId": "p1",
+          "from": {
+            "x": 0,
+            "y": 0
+          },
+          "to": {
+            "x": 162560,
+            "y": 0
+          }
+        }
+      ]
+    }
+  }
+}

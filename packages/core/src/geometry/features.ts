@@ -3,7 +3,15 @@ import type { Diagnostic } from './diagnostic.js';
 import { area } from './measure.js';
 import type { Shape, Vec2, Vertex } from './types.js';
 
-export type EdgeworkKind = 'none' | 'flat-polish' | 'pencil' | 'bevel' | 'seamed' | 'mitre';
+export const EDGEWORK_KINDS = [
+  'none',
+  'flat-polish',
+  'pencil',
+  'bevel',
+  'seamed',
+  'mitre',
+] as const;
+export type EdgeworkKind = (typeof EDGEWORK_KINDS)[number];
 
 export type Feature =
   | {

@@ -70,6 +70,7 @@ module.exports = {
     coreFolders('design-modules', '^packages/core/src/design-modules/', [
       'design-modules',
       'design-engine',
+      'geometry',
       'units',
     ]),
     coreFolders('pricing', '^packages/pricing/', ['units']),
