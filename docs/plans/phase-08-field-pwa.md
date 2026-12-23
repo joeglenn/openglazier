@@ -823,6 +823,14 @@ it('a crew device is 401 on every route outside /api/field/ (Review Focus 1)', a
 - [ ] **Step 4: Run** the same command, plus `src/contract.test.ts` → PASS.
 - [ ] **Step 5: Commit.** `git add apps/api && git commit -m "feat(field): idempotency keys, the field principal and crew device pairing (ADR-013)"`
 
+**Deviations (as built):**
+
+- `FieldDeviceStore` and `CrewPrincipal` are declared in `auth-hook.ts` (the consumer) and implemented in `devices.ts`, so the hook and the field module do not import each other (depcheck counts `import type` cycles).
+- `createDeviceService` already has `list` and `revoke` (the revocation test needs them); Task 8 only adds their routes. The pairing token is `mintToken(tx, crewMemberId, now, 'field-pair', now + 15 min)`: `TokenKind` gains `'field-pair'`, and `sales/index.ts` also exports `hashToken`.
+- The pair route's `og_csrf` cookie is `Path=/; SameSite=Lax` like `setSessionCookies`; `og_field` is `HttpOnly; Path=/api/field; SameSite=Strict`, both with `Max-Age` 180 d and `Secure` over HTTPS.
+- `shared/log.ts` is unchanged: request bodies are never logged; `log.test.ts` now proves a pairing body token stays out of the log.
+- `idempotent()` runs its transaction with a 30 s timeout (Prisma's default is 5 s), because site measures solve inside it.
+
 ### Task 6: Field reads: today's visits and the visit bundle; visit tasks seeded on booking
 
 **Files:**
@@ -915,6 +923,14 @@ it('the WO PDF HTML is unchanged after the sheet() split', async () => {
 - [ ] **Step 3: Implement.** depcheck: `field` imports `scheduling`, `sales`, `design` and `diary` only through their `index.ts`.
 - [ ] **Step 4: Run** the same command, plus contract and route-table → PASS.
 - [ ] **Step 5: Commit.** `git add apps/api && git commit -m "feat(field): today's visits and the offline visit bundle (glass, picking, drawings, tasks, measures); visit tasks seeded on booking"`
+
+**Deviations (as built):**
+
+- `GET /field/visits` reuses `VisitService.list` (`to` = date + 1; a device adds its `crewMemberId`), so field and office lists agree, conflicts included. `visible()` compares company-local dates `[today − 1, today + 7]`.
+- `VISIT_INCLUDE` also loads each visit's task outcomes, so `toVisit` counts `tasks` with no extra query (the `TODO(Task 6)` is gone). `seedVisitTasks` is called from `VisitService.create` with the same titles as the 0009 backfill.
+- `diary/index.ts` exports `readEntry(db, storage, id)` and `taggedEntries(db, storage, tag)` (the DTO mapper moved to module level): `DiaryService.list` has no tag filter, and a write's answer must be read inside its transaction.
+- `scheduling/time-logs.ts` starts here with `listTimeLogs`/`toTimeLog` for the bundle.
+- `WorkOrderService.pdf()` builds from the private `build(id)` that also backs `sheet()`; the PDF input is unchanged (the existing PDF tests pass as they were).
 
 ### Task 7: Field writes: notes, photos, clock in/out, outcomes, measures, Done
 
@@ -1034,6 +1050,15 @@ it('PUT /visits/:id or cancel on a DONE visit is 409 ILLEGAL_TRANSITION', async 
 - [ ] **Step 4: Run** the same command, plus contract and route-table → PASS.
 - [ ] **Step 5: Commit.** `git add apps/api && git commit -m "feat(field): notes, photos, clock in/out, task outcomes, site measures and Done with sign-off, each exactly once"`
 
+**Deviations (as built):**
+
+- `markDone(tx, visitId, { at, signedBy, signatureKey })` takes no actor: the only audited effect is the work order's, and `completeWorkOrderInTx(tx, id, actor, now)` writes it (the shared `moved()` helper behind `WorkOrderService.move`). The pending-task check (`422 VISIT_TASKS_PENDING`) sits inside `markDone`, after the row lock and after the `CANCELLED` transition check, so a cancelled visit answers `409` first.
+- `ConflictError` gains the code `ALREADY_CLOCKED_IN`. `DesignService.update` (and the repo) take `actorId: string | null`, so a device's measures record `created_by = NULL`.
+- Done's answer is `toVisit(row, [])` read inside the key's transaction: a done visit reports no conflicts in that answer (`GET /visits/:id` still computes them).
+- A field photo must be an image (`400 file` for a PDF too); the request hash is `sha256(file)` plus `body` and `attachmentTags`. Field diary lines are `<who>: …`, and outcome, Done and measure lines are tagged `field` + `visit:<id>` too.
+- Review Focus 5's PO refusal is not re-tested here: the test asserts `MEASURE_APPROXIMATE` on the design result, which Phase 6's PO send already refuses.
+- An unseen visit's time log, task or design is a `404` naming that log, task or design, never the visit.
+
 ### Task 8: Owner side: devices, time-log edits, field settings, labour in costing
 
 **Files:**
@@ -1071,6 +1096,12 @@ it('GET /visits/:id/field shows tasks with outcomes, logs and the sign-off with 
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the same command, plus contract and route-table → PASS.
 - [ ] **Step 5: Commit.** `git add apps/api && git commit -m "feat(field): owner pairing and revocation, time-log edits, field settings; labour minutes and cost in job costing"`
+
+**Deviations (as built):**
+
+- `GET/PUT /settings/field` and the three device routes live in `modules/field/routes.ts`; `GET /jobs/:id/time-logs`, `PUT /time-logs/:id` and `GET /visits/:id/field` live in `scheduling/routes.ts`, whose deps gain `prisma` and `storage` (the report signs the signature URL for 1 h).
+- `PUT /time-logs/:id` maps a reopened log that clashes with another open one (`time_logs_one_open`) to `409 ALREADY_CLOCKED_IN`.
+- `actualMarginBp` is non-null once a quote is accepted and either something is received or `minutes > 0`; the labour cost is `rate.mulFrac(minutes, 60)` (half-up), and the `TODO(Task 8)` is gone.
 
 ---
 
