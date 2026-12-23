@@ -25,6 +25,13 @@ const count = async () =>
     >`SELECT count(*)::bigint n FROM pgboss.job WHERE name='noop'`
   )[0]?.n;
 
+describe('createQueues', () => {
+  it('creates the dead-letter queues and points email and sms at them', async () => {
+    expect((await boss.getQueue('email.send'))?.deadLetter).toBe('email.dead');
+    expect((await boss.getQueue('sms.send'))?.deadLetter).toBe('sms.dead');
+  });
+});
+
 describe('JobQueue.send inside a Prisma transaction', () => {
   it('a committed transaction leaves exactly one job', async () => {
     await db.prisma.$transaction(async (tx) => {

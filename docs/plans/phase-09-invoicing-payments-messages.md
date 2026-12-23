@@ -582,6 +582,17 @@ it('PaymentPreviewInput rejects a non-ctoken id', () => {
 - [ ] **Step 4: Run the tests to verify they pass** (same command), then the gate.
 - [ ] **Step 5: Commit and push at once** — `git add docs packages/contracts apps/api/src/shared/jobs && git commit -m "docs(contract): billing v1, comms v1; email/sms queue payloads and dead letters (Task 1)"`
 
+**Deviations (as built, reconciled with Phases 7 and 8 on main):**
+
+- **Names on main that differ from this plan's Base:** `mintToken(tx, subjectId, now, kind = 'quote', expiresAt = now + 90 d)` and `findToken(db, raw, now, kind = 'quote')` (Phase 7 Task 5–8 Deviations; not `mintToken(tx, kind, subjectId, now, days)`). The `email.send` handler lives in `apps/api/src/email-worker.ts` (Phase 7 Task 19), not `main.ts`: Task 6 replaces it there and `main.ts` only wires it. Quote links are `<base>/p/<token>` and appointment links `<base>/a/<token>`; the invoice link is `<base>/i/<token>`. `portal_tokens.subject_kind` has no CHECK, so `'invoice'` needs no migration.
+- **Contract versions:** billing and comms are new (v1). `sales.md` stays v1.2 (`sales.ts` only exports its `SnapMoney` and `Dimensions`; no wire change); scheduling v1.2, field v1 and procurement v1.3 are untouched.
+- Tax `rateBp` in `DocumentTotals`, `InvoiceSnapshot.taxes` and `LedgerTaxRow` is `BpSchema` (an integer string), as in `OptionTotalsSchema` and `QuoteSnapshotSchema`, not `z.int()`, so the invoice and quote documents read tax rows the same way. `percentBp`, `depositBp` and the surcharge `rateBp` stay integers.
+- `ManualPayment.amount`, `RefundCreate.amount` and `PaymentPreviewInput.amount` (so also `PayInput.amount`) are a positive-cents schema (`/^[1-9]\d*$/`): zero, negative and zero-padded amounts are `400 amount` from the schema, in the api and the mock alike.
+- Extra exports: `InvoiceListQuerySchema` (the `GET /invoices` query; `overdue` is a `z.stringbool()`), `INVOICE_WARNINGS`, `PHOTO_TAGS`, `SURCHARGE_REASONS`, `MESSAGE_STATUSES`, `InvoiceStatusInput`, `DraftSchema` (`{ body }`), `TestEmailSchema` and `TestEmailResultSchema`. `PortalInvoice.company` reuses `PortalQuoteSchema.shape.company`.
+- `TEMPLATE_VARS` (the plan named only `invoice.reminder`'s): every key has `company` and `customer`; the full table is in `comms.md`.
+- `queues.ts`: `quote.sent` and `quote.follow-up` join the existing quote arm of `email.send`, which gains an optional `reminderKey` like the invoice arm. `createQueues` creates every queue without a `deadLetter` before those with one (instead of a hand-kept order); `job-queue.test.ts` checks `email.send` and `sms.send` point at their dead letters on real pg-boss.
+- `email.send` is a standard-policy pg-boss queue that does not enforce `singletonKey` (Phase 7 Deviations), so the reminder guard is the `reminders_sent` row alone, as planned; spec §4's reminders row now says so instead of "`singletonKey` per document + reminder".
+
 ### Task 2: Migration `0010_billing_comms`
 
 **Files:**

@@ -185,9 +185,9 @@ Disposition codes: **B** = build. **R** = build an open or self-hosted replaceme
 | #   | Feature                                                                                                                               | Disp. | Reason / note                                                             | Phase |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------- | ----- |
 | I1  | **Quote → invoice in one click:** deposits, progress, final; credit notes; receipts                                                   | B     |                                                                           | 9     |
-| I2  | Branded **templates** (itemised/summary; show labour/hardware/glass or totals)                                                        | B     |                                                                           | 9     |
+| I2  | Branded **templates** (itemised/summary; show labour/hardware/glass or totals)                                                        | B     | Reuses the quote presentation; no labour/hardware/glass split yet         | 9     |
 | I3  | **Online invoice viewer** with customer-tagged Before/After photos                                                                    | B     | Only `show_customer` photos appear                                        | 9     |
-| I4  | **Online payments:** card, saved card, deposits, pay now or later, optional **surcharge**                                             | R     | Stripe. Surcharge rules in §6 item 6                                      | 9     |
+| I4  | **Online payments:** card, saved card, deposits, pay now or later, optional **surcharge**                                             | R     | Stripe Payment Element + ConfirmationToken. Surcharge rules §6 item 6     | 9     |
 | I5  | Payments matched to the job; automatic receipts                                                                                       | B     |                                                                           | 9     |
 | I6  | Invoice status, **aging 30/60/90**, credit limits, account terms                                                                      | B     | Credit limit is a warning only                                            | 9     |
 | I7  | **Automated payment reminders** (email/SMS)                                                                                           | B     | A fixed reminder job (due+1, due+7), see §4                               | 9     |
@@ -218,7 +218,7 @@ Disposition codes: **B** = build. **R** = build an open or self-hosted replaceme
 | A1  | Sign-in                                                                                   | B     | One owner, argon2id password + optional TOTP (§0.2, §6)                                                                                                     | 1     |
 | A2  | Free field users vs office users                                                          | X     | Single user; crew phones get field links to their own visits (ADR-013)                                                                                      | —     |
 | A3  | **Workflow automation**                                                                   | B / D | Shrunk: fixed reminder jobs with switches, day offsets and templates (§4). The generic trigger → condition → action engine is D (12)                        | 9     |
-| A4  | Email/SMS templates with variables                                                        | B     | LiquidJS, sandboxed                                                                                                                                         | 9     |
+| A4  | Email/SMS templates with variables                                                        | B     | `{{variable}}` substitution from a fixed per-template list (no LiquidJS; [comms.md](contracts/comms.md))                                                    | 9     |
 | A5  | Email send (SMTP); Gmail/M365 inbound to the diary                                        | B / D | Send in 9. Inbound is D (12)                                                                                                                                | 9     |
 | A6  | **SMS via Twilio**, two-way, logged to the diary                                          | B     |                                                                                                                                                             | 9     |
 | A7  | **Web configurator** embeddable on the owner's website, price-or-enquiry mode             | D     | There is no website to embed it in yet. The enquiry form (J8) comes first. Later it is a route of `apps/web` reusing the module schemas, not a separate app | 14    |
@@ -405,14 +405,14 @@ users(email uniq, password_hash, totp_secret_enc?, totp_enabled, totp_last_step?
 sessions(id_hash uniq, user_id, created_at, last_seen_at, expires_at, ip, user_agent)                                             -- no version/created_by
 login_attempts(key /* ip or email */, window_start, count)                                                                        -- lockout counters
 company_profile(name?, logo_key?, address?, phone?, email?, gst_number?, default_terms, units='imperial', timezone='America/Edmonton')
-instance_settings(public_base_url?, domain?, setup_completed_at?, setup_token_hash, dashboard jsonb, reminders jsonb, surcharge jsonb)
+instance_settings(public_base_url?, domain?, setup_completed_at?, setup_token_hash, dashboard jsonb, reminders jsonb, surcharge jsonb, billing jsonb)
 numbering_sequences(kind uniq, prefix, next)                                                                                      -- next(tx, kind), gapless
 tax_codes(code uniq, name, rate_bp, active)
 audit_log(actor_id?, action, entity, entity_id, diff jsonb, ip, at)                                                               -- money and documents only (G4)
 idempotency_keys(key uniq, request_hash, response jsonb, expires_at)
 
 -- crm
-customers(name, type, email, phone_e164, billing_address, province, terms_days, credit_limit_cents?, price_level_bp?, notes)
+customers(name, type, email, phone_e164, billing_address, province, terms_days, credit_limit_cents?, price_level_bp?, notes, stripe_customer_id? uniq, reminders_opt_out)
 sites(customer_id, address, lat?, lng?, access_notes)
 leads(source enum[walk_in,phone,email,web_form], customer_id?, payload jsonb, status)
 
@@ -461,15 +461,20 @@ purchase_orders(job_id?, supplier_id, number uniq, status, self_check jsonb?, ex
 po_lines(po_id, job_item_id?, description, qty, cost_cents, actual_cost_cents?, received_qty)
 reworks(po_line_id, fault enum[supplier,me,site_condition], reason, replacement_po_id?)
 
--- billing
-invoices(job_id, number uniq, kind enum[deposit,progress,final,credit], status, due_at, totals jsonb) → invoice_lines
-payments(invoice_id, provider, provider_ref uniq, amount_cents, surcharge_cents, card_funding?, method, received_at)
+-- billing (0010; status, balances and the ledger are views over these append-only rows)
+invoices(job_id, customer_id, kind enum[deposit,progress,final,credit], number? uniq, quote_revision_id?, option_id?, percent_bp?, credited_invoice_id?,
+         presentation jsonb, terms, notes, due_on?, issued_on?, overdue_at?, issued_at?, snapshot jsonb?, subtotal_cents, tax_cents, total_cents)  -- frozen once issued (trigger)
+invoice_lines(invoice_id, sort, description, qty, unit_price_cents, amount_cents, tax_code_ids uuid[], source_invoice_id?, job_item_id?, dimensions jsonb)
+invoice_tax_lines(invoice_id, tax_code_id, code, name, rate_bp, taxable_cents, tax_cents, uniq(invoice_id, tax_code_id))
+payments(invoice_id, provider, provider_ref? uniq, method, amount_cents, surcharge_cents, card_brand?, card_last4?, card_funding?, received_at, received_on, reference)  -- append-only
+refunds(payment_id, provider_ref? uniq, amount_cents, surcharge_cents, refunded_at, refunded_on, reason)                                                            -- append-only
 
 -- comms and integrations
-message_templates(channel, key uniq, subject?, body_liquid)
-messages(direction, channel, to, from, job_id?, status, provider_ref?, error?)
+message_templates(channel, key, subject?, body, uniq(channel, key))  -- the owner's overrides only; defaults live in code
+messages(direction, channel, template?, job_id?, customer_id?, to, from, subject?, body, status, provider_ref?, error?, queue_job_id? uniq, sent_at?)
+reminders_sent(subject_kind, subject_id, key, sent_at, uniq(subject_kind, subject_id, key))  -- no version/created_by
 integration_connections(provider, tokens_enc, realm_id?, status) / sync_mappings(provider, entity, local_id, remote_id)
-webhook_events(provider, event_id, received_at, processed_at?, error?, uniq(provider, event_id))
+webhook_events(provider, event_id, type, received_at, uniq(provider, event_id))
 
 -- jobs queue: the `pgboss` schema, created and migrated by pg-boss itself
 ```
@@ -494,7 +499,7 @@ There is no outbox table (pg-boss jobs are inserted in the business transaction,
 | Queue `email`                                                                                         | pg-boss worker                                                                                                                                                                                          | concurrency 2, 5 retries                                                                                                                     |
 | Queue `sms`                                                                                           | pg-boss worker                                                                                                                                                                                          | concurrency 1 and a 1 s gap between sends (Twilio long code ≈ 1 msg/s)                                                                       |
 | Queue `sync` (QBO)                                                                                    | pg-boss worker                                                                                                                                                                                          | concurrency 1, 5 retries                                                                                                                     |
-| Reminders (quote follow-up 3/7 days, payment due+1/+7, overdue-for-sending, appointment confirmation) | One pg-boss **cron** sweep every 15 min reads document state from the DB and sends each due reminder once (`singletonKey` per document + reminder)                                                      | Restores from backup lose nothing: state is in Postgres                                                                                      |
+| Reminders (quote follow-up 3/7 days, payment due+1/+7, overdue-for-sending, appointment confirmation) | One pg-boss **cron** sweep every 15 min reads document state from the DB and sends each due reminder once (a unique `reminders_sent` row inserted with the job in one transaction)                      | Restores from backup lose nothing: state is in Postgres                                                                                      |
 | Housekeeping                                                                                          | pg-boss cron: expired sessions and idempotency keys (hourly), ops check (§8.4, every 15 min), nightly backup and restic upload (§8.2)                                                                   | —                                                                                                                                            |
 | Database                                                                                              | Prisma pool `connection_limit=10`; pg-boss pool `max=4`; Postgres `max_connections=40`                                                                                                                  | —                                                                                                                                            |
 

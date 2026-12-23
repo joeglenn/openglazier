@@ -16,13 +16,25 @@ export interface JobQueue {
 const QUEUE_OPTIONS: Readonly<Record<QueueName, Omit<Queue, 'name'>>> = {
   noop: {},
   'account.sweep-sessions': {},
-  'email.send': { retryLimit: 5 },
+  'email.send': { retryLimit: 5, retryBackoff: true, retryDelay: 30, deadLetter: 'email.dead' },
+  'sms.send': { retryLimit: 3, retryBackoff: true, retryDelay: 30, deadLetter: 'sms.dead' },
+  'email.dead': {},
+  'sms.dead': {},
+  'comms.reminder-sweep': {},
   'sales.expire-quotes': {},
 };
 
-/** pg-boss refuses sends to a queue that does not exist; run once after `boss.start()`. */
+/**
+ * pg-boss refuses sends to a queue that does not exist; run once after `boss.start()`.
+ * Queues without a dead letter go first: a `deadLetter` must name an existing queue.
+ */
 export async function createQueues(boss: PgBoss): Promise<void> {
-  for (const [name, options] of Object.entries(QUEUE_OPTIONS)) {
+  const entries = Object.entries(QUEUE_OPTIONS);
+  const ordered = [
+    ...entries.filter(([, o]) => o.deadLetter === undefined),
+    ...entries.filter(([, o]) => o.deadLetter !== undefined),
+  ];
+  for (const [name, options] of ordered) {
     await boss.createQueue(name, options);
   }
 }

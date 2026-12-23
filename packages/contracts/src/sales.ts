@@ -176,7 +176,7 @@ export const LineInputSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-const Dimensions = { widthTicks: z.int().nonnegative(), heightTicks: z.int().nonnegative() };
+export const Dimensions = { widthTicks: z.int().nonnegative(), heightTicks: z.int().nonnegative() };
 export const LineSchema = z.object({
   id: Id,
   kind: z.enum(['item', 'manual']),
@@ -344,7 +344,7 @@ export const PortalLinkSchema = z.object({ url: z.url(), expiresAt: Timestamp })
  * What the customer sees: frozen at send, the only source for the portal and the PDF.
  * Strict at every level, so a `cost` or margin key anywhere fails to parse.
  */
-const SnapMoney = MoneySchema.strict();
+export const SnapMoney = MoneySchema.strict();
 export const QuoteSnapshotSchema = z.strictObject({
   number: z.string(),
   revNo: z.int().positive(),
