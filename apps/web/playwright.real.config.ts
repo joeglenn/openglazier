@@ -11,7 +11,27 @@ export default defineConfig({
   use: {
     baseURL: process.env['E2E_BASE_URL'] ?? 'http://127.0.0.1:8640',
     trace: 'retain-on-failure',
-    ...devices['Desktop Chrome'],
-    viewport: { width: 1440, height: 900 },
   },
+  projects: [
+    {
+      name: 'desktop',
+      testIgnore: 'phase8.spec.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // The field app on a phone, after phase1.spec.ts has signed the owner in.
+      name: 'phone',
+      testMatch: 'phase8.spec.ts',
+      dependencies: ['desktop'],
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
+        // The compose hostname is plain HTTP: treated as secure, the service worker, Web Locks and
+        // navigator.storage run as they do over HTTPS on the domain. Full Chromium (new headless):
+        // the default headless shell ignores this flag.
+        channel: 'chromium',
+        launchOptions: { args: ['--unsafely-treat-insecure-origin-as-secure=http://openglazier'] },
+      },
+    },
+  ],
 });

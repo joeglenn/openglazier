@@ -36,8 +36,9 @@ export default defineConfig({
         shortcuts: [{ name: 'Today', url: '/field' }],
       },
       injectManifest: {
-        // App shell only: API responses are never cached (no runtime caching in sw.ts).
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // App shell only: API responses are never cached (no runtime caching in sw.ts). No
+        // webmanifest: the plugin adds it, and a second entry makes the worker throw on install.
+        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
       },
     }),
   ],

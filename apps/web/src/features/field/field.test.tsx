@@ -68,7 +68,8 @@ describe('field app (read)', () => {
     renderApp(`/field/visits/${visit.id}`);
     await screen.findByRole('region', { name: 'Glass' });
     cleanup();
-    server.use(http.get('/api/field/*', () => HttpResponse.error()));
+    // No signal: every request fails, the root's setup check too (a fresh app open offline).
+    server.use(http.get('/api/*', () => HttpResponse.error()));
     renderApp(`/field/visits/${visit.id}`);
     expect(await screen.findByText(/^Offline copy from /)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Glass' })).toBeInTheDocument();

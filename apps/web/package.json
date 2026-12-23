@@ -47,6 +47,7 @@
     "jsdom": "^31.3.0",
     "msw": "^3.0.13",
     "pdfjs-dist": "^6.5.438",
+    "sharp": "^0.35.6",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-pwa": "^2.0.0",

@@ -10,7 +10,7 @@ import {
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { ApiError, errorMessage, shouldRetry } from './api/client.js';
+import { ApiError, NetworkError, errorMessage, shouldRetry } from './api/client.js';
 import { meQuery, setupStatusQuery } from './api/endpoints.js';
 import { NotFound, RouteError } from './ErrorBoundary.js';
 import { RootLayout, Shell } from './Shell.js';
@@ -76,10 +76,16 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
 
   const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
     beforeLoad: async ({ context, location }) => {
-      const { configured } = await context.queryClient.query({
-        ...setupStatusQuery,
-        staleTime: 'static',
-      });
+      const { configured } = await context.queryClient
+        .query({ ...setupStatusQuery, staleTime: 'static' })
+        .catch((error: unknown) => {
+          // The field app opens with no signal (its pages read the phone's copy); a phone that
+          // has the app was set up already.
+          const down =
+            error instanceof NetworkError || (error instanceof ApiError && error.status >= 500);
+          if (down && location.pathname.startsWith('/field')) return { configured: true };
+          throw error;
+        });
       const onSetup = location.pathname === '/setup';
       if (!configured && !onSetup) redirect({ to: '/setup', throw: true });
       if (configured && onSetup) redirect({ to: '/', throw: true });
