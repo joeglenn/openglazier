@@ -1,7 +1,6 @@
 import {
   LeadInputSchema,
   LeadSchema,
-  type JobInput,
   type Lead,
   type LeadConvert,
   type LeadConvertResult,
@@ -16,12 +15,7 @@ import { normaliseImage } from '../../shared/media/images.js';
 import { sniffUpload } from '../../shared/media/sniff.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
 import { addEntry } from '../diary/index.js';
-
-/** sales' `createJob` (Task 9): numbers the job inside the caller's transaction. */
-export type CreateJob = (
-  tx: Tx,
-  j: JobInput & { actorId: string | null },
-) => Promise<{ id: string; number: string }>;
+import { createJob } from '../sales/index.js';
 
 export type Enquiry = Omit<LeadInput, 'source'>;
 
@@ -36,7 +30,7 @@ export interface LeadService {
   dismiss(id: string, version: number): Promise<Lead>;
 }
 
-/** `leads.payload`: the LeadInput fields without `source`, plus the photos' storage keys. */
+/** `leads.payload`: the LeadInput fields without `source`, plus the stored photos. */
 const Payload = LeadInputSchema.omit({ source: true }).extend({
   photos: z.array(z.object({ key: z.string(), mime: z.string(), bytes: z.int() })).default([]),
 });
@@ -44,11 +38,7 @@ const SIGNED_SECONDS = 3600;
 const handled = () =>
   new ConflictError('This lead was changed on another device or is already handled; reload it.');
 
-export function createLeadService(
-  prisma: PrismaClient,
-  storage: ObjectStorage,
-  createJob: CreateJob,
-): LeadService {
+export function createLeadService(prisma: PrismaClient, storage: ObjectStorage): LeadService {
   const dto = (r: LeadRow): Lead => {
     const { photos, ...p } = Payload.parse(r.payload);
     return LeadSchema.parse({
@@ -91,12 +81,12 @@ export function createLeadService(
     },
 
     async enquire(input, photos) {
+      // Check every photo before storing any, so a refused enquiry leaves no files behind.
+      if (photos.some((b) => [undefined, 'application/pdf'].includes(sniffUpload(b)))) {
+        throw fieldError('photo', 'Photos must be PNG, JPEG or WebP');
+      }
       const stored = [];
       for (const bytes of photos) {
-        const mime = sniffUpload(bytes);
-        if (mime === undefined || mime === 'application/pdf') {
-          throw fieldError('photo', 'Photos must be PNG, JPEG or WebP');
-        }
         const img = await normaliseImage(bytes);
         stored.push({ ...(await storage.put(img.bytes, img.mime)), mime: img.mime });
       }

@@ -587,6 +587,12 @@ it('GET /customers/:id returns its contacts and sites', async () => {
 - [ ] **Step 4: Run tests to verify they pass** — same command + `pnpm exec vitest run apps/api/src/contract.test.ts apps/api/src/shared/http/route-table.test.ts` → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(crm): customers, contacts and sites with search and optimistic locking"`
 
+**Deviations (as built):**
+
+- Customer search is Prisma `contains` (case-insensitive) on name and email, plus the digits of `q` on `phone_e164`, rather than raw `ILIKE`.
+- `DELETE /customers/:id` deletes the customer's sites first in the same transaction (sites restrict the FK), so a customer with sites but no job deletes; a job on the customer or one of its sites still makes it `409`.
+- A contact or site for a missing customer is `404` (checked first), not the FK's `409`.
+
 ---
 
 ### Task 7: Leads, lead conversion and the public enquiry form — lane A
@@ -655,6 +661,14 @@ it('convert makes customer + site + job + a photo diary entry, once', async () =
 - [ ] **Step 4: Run tests to verify they pass** — same command + contract + route-table tests → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(crm): leads, conversion to customer + job, public enquiry form with photos, rate limit and optional Turnstile"`
 
+**Deviations (as built):**
+
+- `leads.payload.photos` holds `{ key, mime, bytes }` (not bare keys), so conversion writes the diary attachments without a storage `head` per photo.
+- Lane C's Task 9 landed first, so `leads.service.ts` imports `createJob` from `modules/sales/index.ts` and the convert test runs over HTTP. The new job also gets sales' `system` entry "Job J-000001 created" beside the `photo` entry.
+- Convert checks `version` and `status` before the transaction (a fast `409`). The final `updateMany` on `{ id, version, status: 'new' }` is the race guard: a second concurrent convert waits on the row lock, matches 0 rows and rolls back.
+- Multipart allows `ENQUIRY_MAX_PHOTOS + 1` files, so a 6th photo is our `400` on `photo`. Every photo is sniffed before any is stored. Empty form fields count as absent (a blank email is `null`). The honeypot is checked before validation.
+- `Config.turnstile` is `{ siteKey, secretKey } | null`; one key without the other is a `ConfigError`. `GET /enquiries/config` lists a fixed set of job types.
+
 ---
 
 ### Task 8: Diary: timeline, pinned notes, files, search — lane A
@@ -707,6 +721,11 @@ it('signed files carry Content-Security-Policy: sandbox', async () => {
 - [ ] **Step 3: Implement**; add the diary describe to `contract.test.ts`.
 - [ ] **Step 4: Run tests to verify they pass** — same command + contract + route-table tests → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(diary): append-only job timeline, pinned notes, photo/file uploads, full-text search"`
+
+**Deviations (as built):**
+
+- The `content-security-policy` on `/api/files/:key` is lane C's version (`default-src 'none'; sandbox`, not on PDFs, which Chrome refuses to show sandboxed); the diary test checks it on an image.
+- Search without `q` is newest first with the `kind` and `jobId` filters; with `q` it ranks by `ts_rank`, then newest. File uploads take at most 20 tags of each kind.
 
 ---
 

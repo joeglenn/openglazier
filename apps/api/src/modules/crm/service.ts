@@ -36,7 +36,7 @@ export interface Children<In, Out> {
 
 const bump = { version: { increment: 1 } } as const;
 
-export const customerDto = (r: CustomerRow): Customer =>
+const customerDto = (r: CustomerRow): Customer =>
   CustomerSchema.parse({
     ...r,
     phone: r.phoneE164,
@@ -44,7 +44,7 @@ export const customerDto = (r: CustomerRow): Customer =>
     priceLevelBp: r.priceLevelBp === null ? null : String(r.priceLevelBp),
   });
 
-export const customerData = ({ phone, creditLimit, priceLevelBp, ...rest }: CustomerInput) => ({
+const customerData = ({ phone, creditLimit, priceLevelBp, ...rest }: CustomerInput) => ({
   ...rest,
   phoneE164: phone,
   creditLimitCents: creditLimit === null ? null : BigInt(creditLimit.cents),

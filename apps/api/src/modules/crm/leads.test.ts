@@ -1,10 +1,8 @@
 import { ENQUIRY_MAX_PHOTOS } from '@openglazier/contracts';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { next } from '../account/numbering.js';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import { buildDbTestApp, completeSetup, type Auth, type DbTestApp } from '../../test-app.js';
-import { createLeadService, type CreateJob } from './leads.service.js';
 import { verifyTurnstile } from './turnstile.js';
 
 let db: TestDb;
@@ -183,23 +181,15 @@ describe('leads', () => {
     );
   });
 
-  // shortcut: a stand-in for sales' createJob (Task 9) that numbers the job but adds no diary entry.
-  const fakeCreateJob: CreateJob = async (tx, { actorId, ...j }) => {
-    const number = await next(tx, 'JOB');
-    const { id } = await tx.job.create({ data: { ...j, number, createdBy: actorId } });
-    return { id, number };
-  };
-
   it('convert makes customer + site + job + a photo diary entry, once', async () => {
     await enquiry({ ...JO, phone: '+15875550123' }, [GPS_JPEG], '203.0.113.20');
     const [lead] = await leads();
-    const svc = createLeadService(db.prisma, t.deps.storage, fakeCreateJob);
-    const r = await svc.convert(
-      lead?.id ?? '',
-      { version: 0, jobTitle: 'Master ensuite shower' },
-      null,
-    );
+    const convert = (body: object) => req('POST', `/api/leads/${lead?.id ?? ''}/convert`, body);
+    const res = await convert({ version: 0, jobTitle: 'Master ensuite shower' });
+    expect(res.statusCode).toBe(201);
+    const r = res.json<{ customerId: string; jobId: string }>();
     expect(await db.prisma.job.findUniqueOrThrow({ where: { id: r.jobId } })).toMatchObject({
+      number: 'J-000001',
       title: 'Master ensuite shower',
       customerId: r.customerId,
     });
@@ -217,8 +207,10 @@ describe('leads', () => {
     const diary = await db.prisma.diaryEntry.findMany({
       where: { jobId: r.jobId },
       include: { attachments: true },
+      orderBy: { createdAt: 'asc' },
     });
     expect(diary.map((e) => [e.kind, e.body, e.attachments.map((a) => a.mime)])).toEqual([
+      ['system', 'Job J-000001 created', []],
       ['photo', 'Enquiry photos', ['image/jpeg']],
     ]);
     expect((await leads())[0]).toMatchObject({
@@ -227,31 +219,26 @@ describe('leads', () => {
       jobId: r.jobId,
       version: 1,
     });
-    await expect(
-      svc.convert(lead?.id ?? '', { version: 1, jobTitle: 'x' }, null),
-    ).rejects.toMatchObject({ status: 409 });
+    expect((await convert({ version: 1, jobTitle: 'x' })).statusCode).toBe(409);
   });
 
   it('convert onto an existing customer adds no customer or site; a stale version is 409', async () => {
-    const res = await req('POST', '/api/leads', { ...JO, source: 'email' });
-    const lead = res.json<Lead>();
+    const lead = (await req('POST', '/api/leads', { ...JO, source: 'email' })).json<Lead>();
     const existing = await db.prisma.customer.create({
       data: { name: 'Existing', type: 'builder' },
     });
-    const svc = createLeadService(db.prisma, t.deps.storage, fakeCreateJob);
-    await expect(svc.convert(lead.id, { version: 3, jobTitle: 'x' }, null)).rejects.toMatchObject({
-      status: 409,
-    });
+    const convert = (body: object) => req('POST', `/api/leads/${lead.id}/convert`, body);
+    expect((await convert({ version: 3, jobTitle: 'x' })).statusCode).toBe(409);
     const before = await db.prisma.customer.count();
-    const r = await svc.convert(
-      lead.id,
-      { version: 0, customerId: existing.id, jobTitle: 'Mirror' },
-      null,
-    );
-    expect([r.customerId, await db.prisma.customer.count()]).toEqual([existing.id, before]);
-    expect(await db.prisma.diaryEntry.count({ where: { jobId: r.jobId } })).toBe(0);
+    const res = await convert({ version: 0, customerId: existing.id, jobTitle: 'Mirror' });
+    const r = res.json<{ customerId: string; jobId: string }>();
+    expect([res.statusCode, r.customerId, await db.prisma.customer.count()]).toEqual([
+      201,
+      existing.id,
+      before,
+    ]);
+    expect(await db.prisma.diaryEntry.findMany({ where: { jobId: r.jobId } })).toMatchObject([
+      { kind: 'system' },
+    ]);
   });
-
-  // TODO(p5a-task9): turn on once sales' createJob is on main and wired in app.ts.
-  it.todo('POST /leads/:id/convert over HTTP numbers the job J-000001 with sales createJob');
 });

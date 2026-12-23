@@ -153,9 +153,13 @@ describe('job diary', () => {
     expect(tag.statusCode).toBe(400);
   });
 
-  it('signed files carry Content-Security-Policy: sandbox', async () => {
-    const { key } = await t.deps.storage.put(Buffer.from('%PDF-1.7'), 'application/pdf');
+  it('signed images carry Content-Security-Policy: sandbox', async () => {
+    const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#fff' } })
+      .png()
+      .toBuffer();
+    const { key } = await t.deps.storage.put(png, 'image/png');
     const res = await t.app.inject({ method: 'GET', url: t.deps.storage.signedUrl(key, 60) });
-    expect([res.statusCode, res.headers['content-security-policy']]).toEqual([200, 'sandbox']);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-security-policy']).toMatch(/\bsandbox\b/);
   });
 });

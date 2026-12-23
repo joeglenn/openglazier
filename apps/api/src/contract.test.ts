@@ -7,6 +7,7 @@ import {
   CustomerSchema,
   DiaryEntrySchema,
   EnquiryConfigSchema,
+  LeadConvertResultSchema,
   LeadConvertSchema,
   LeadInputSchema,
   LeadSchema,
@@ -1195,14 +1196,19 @@ describe('auth-setup contract v1.3', () => {
         payload,
         auth,
       });
-      // TODO(p5a-task9): a 201 LeadConvertResultSchema once sales' createJob is wired.
-      await problem(
-        action('convert', LeadConvertSchema.parse({ version: 1, jobTitle: 'Mirror' })),
-        409,
-        'CONFLICT',
+      const convert = action(
+        'convert',
+        LeadConvertSchema.parse({ version: 0, jobTitle: 'Mirror' }),
       );
-      await ok(action('dismiss', { version: lead.version }), 200, LeadSchema);
-      await problem(action('dismiss', { version: lead.version }), 409, 'CONFLICT');
+      await ok(convert, 201, LeadConvertResultSchema);
+      await problem(convert, 409, 'CONFLICT');
+      const web = all.find((l) => l.source === 'web_form');
+      await ok(
+        { ...action('dismiss', { version: 0 }), url: `/api/leads/${web?.id ?? ''}/dismiss` },
+        200,
+        LeadSchema,
+      );
+      await problem(action('dismiss', { version: 1 }), 409, 'CONFLICT');
     });
   });
 

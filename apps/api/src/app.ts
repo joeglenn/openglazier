@@ -139,10 +139,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   void app.register(crmRoutes, { crm: createCrmService(prisma) });
   void app.register(leadsRoutes, {
-    // TODO(p5a-task9): pass sales' `createJob` (modules/sales/index.ts) once lane C lands.
-    leads: createLeadService(prisma, storage, () =>
-      Promise.reject(new Error('Lead conversion needs sales createJob (phase 5a Task 9)')),
-    ),
+    leads: createLeadService(prisma, storage),
     config,
   });
   void app.register(diaryRoutes, { diary: createDiaryService(prisma, storage) });
