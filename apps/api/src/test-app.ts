@@ -1,8 +1,10 @@
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { pino } from 'pino';
+import { z } from 'zod';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 
-/** A silent app for `inject` tests, with `/api/_echo` and `/api/_boom` for the error paths. */
+/** A silent app for `inject` tests, with `/api/_echo`, `/api/_boom` and `/api/_typed` for the error paths. */
 export async function buildTestApp() {
   const config = loadConfig({
     DATABASE_URL: 'postgres://unused',
@@ -14,5 +16,12 @@ export async function buildTestApp() {
   app.get('/api/_boom', () => {
     throw new Error('pg password=hunter2');
   });
+  app
+    .withTypeProvider<ZodTypeProvider>()
+    .post(
+      '/api/_typed',
+      { schema: { body: z.object({ owner: z.object({ email: z.email() }) }) } },
+      (req) => req.body,
+    );
   return app;
 }

@@ -36,4 +36,15 @@ describe('buildApp', () => {
     expect(r.statusCode).toBe(500);
     expect(r.body).not.toContain('hunter2');
   });
+
+  it('a body that fails its zod schema → 400 VALIDATION_FAILED with field errors', async () => {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/_typed',
+      payload: { owner: { email: 'nope' } },
+    });
+    const body = r.json<{ code: string; errors: { path: string; code: string }[] }>();
+    expect([r.statusCode, body.code]).toEqual([400, 'VALIDATION_FAILED']);
+    expect(body.errors).toEqual([expect.objectContaining({ path: 'owner.email' })]);
+  });
 });
