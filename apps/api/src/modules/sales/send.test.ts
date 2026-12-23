@@ -211,6 +211,19 @@ describe('send', () => {
     expect(diary.filter((d) => d.body === `Quote ${q.number} expired`)).toHaveLength(1);
   });
 
+  it('once public_base_url is set, send and links use it, not the Host header', async () => {
+    const base = 'https://glass.example.com';
+    await db.prisma.instanceSettings.updateMany({ data: { publicBaseUrl: base } });
+    try {
+      const { portalUrl } = await send(q);
+      const { url } = await api.post<{ url: string }>(`/api/quotes/${q.id}/links`);
+      for (const u of [portalUrl, url])
+        expect(u).toMatch(/^https:\/\/glass\.example\.com\/p\/[\w-]{43}$/);
+    } finally {
+      await db.prisma.instanceSettings.updateMany({ data: { publicBaseUrl: null } });
+    }
+  });
+
   it('links: a new token each time; revoke stops every live token of the quote; never sent is 409', async () => {
     const draftLink = await api.raw('POST', `/api/quotes/${q.id}/links`);
     expect([draftLink.statusCode, codeOf(draftLink)]).toEqual([409, 'ILLEGAL_TRANSITION']);
