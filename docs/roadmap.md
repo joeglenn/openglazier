@@ -89,12 +89,12 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
   - [`plans/phase-05a-crm-jobs-quotes.md`](plans/phase-05a-crm-jobs-quotes.md) (7 h): J1, J4 (quote), J8, Q7–Q12, G1–G5, D20, A9, and the headless-Chromium PDF pool.
   - [`plans/phase-05b-flat-glass-and-dxf-import.md`](plans/phase-05b-flat-glass-and-dxf-import.md) (5 h): D1, D3, D8, D17 (flat-glass 3D), O11.
 - **Exit criteria:**
-  - Portal e2e: opening the link sets VIEWED; accepting sets ACCEPTED, adds a diary entry and queues an email job in the same transaction.
-  - Sending freezes the revision snapshot and the price-book versions it used.
-  - The quote PDF renders through the headless-Chromium `PdfRenderer` page pool (ADR-012), and its text contains the customer name and total. `/readyz` gains `pdf`.
+  - Portal e2e: opening the link sets VIEWED; accepting sets ACCEPTED, adds a diary entry and queues an email job in the same transaction. ✓ (05a)
+  - Sending freezes the revision snapshot and the price-book versions it used. ✓ (05a)
+  - The quote PDF renders through the headless-Chromium `PdfRenderer` page pool (ADR-012), and its text contains the customer name and total. `/readyz` gains `pdf`. ✓ (05a)
   - A 96" glass wall with 3 panels and 2 outlets sums to 96" minus clearances.
   - DXF importer: SYNTHETIC files using LWPOLYLINE with bulges, POLYLINE, LINE, ARC and CIRCLE, in inches and in mm (`$INSUNITS`), with outline/holes/cutouts layers, import as flat-glass designs; exporting them again gives the same shapes within 1 tick. Real Flexijet exports become fixtures when the owner sends them (spec §10, IN-3).
-  - Photos keep no GPS tags.
+  - Photos keep no GPS tags. ✓ (05a)
   - Gate green.
 
 - **Plan 05b (flat-glass, glass/mirror walls, DXF importer):** [`plans/phase-05b-flat-glass-and-dxf-import.md`](plans/phase-05b-flat-glass-and-dxf-import.md), about 6 of the phase's 12 agent-h.

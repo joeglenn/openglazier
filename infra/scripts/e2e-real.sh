@@ -16,7 +16,6 @@ trap 'compose down -v --remove-orphans --timeout 5 >/dev/null 2>&1' EXIT
 compose up -d --wait postgres openglazier caddy
 OG_SETUP_TOKEN=$(compose exec -T openglazier node dist/cli.js setup-token)
 export OG_SETUP_TOKEN
-# /readyz names Chromium (the healthcheck only waits for 200); phase5 prices from the SAMPLE books.
-compose exec -T openglazier node -e "fetch('http://127.0.0.1:3000/readyz').then((r) => r.json()).then((j) => { console.log('readyz', JSON.stringify(j)); process.exit(j.pdf === 'ok' ? 0 : 1); })"
+# phase5.spec.ts prices a design from the SAMPLE books.
 compose exec -T openglazier node dist/cli.js seed-sample
 compose run --rm playwright

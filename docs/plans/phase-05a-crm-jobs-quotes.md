@@ -1298,6 +1298,15 @@ it('alt+q goes to /quotes; ? opens the shortcuts dialog; typing "n" in an input 
 - Designer fixes (owner report): the plan SVG samples the door's sweep into its bounds and carries `width`/`height`, so every engine knows its aspect ratio; elevation cut sizes are two lines sized at 1/16 of the drawing, shrunk only to fit their panel. `plan.test.ts` checks every point is in view and the label sizes; `e2e/shower.spec.ts` checks the shown aspect ratio and ≥ 12 px labels at 1440 and 390.
 - The real-api spec `e2e-real/phase5.spec.ts` is written but skipped until lanes A and C merge (Task 18).
 
+**Deviations (as built, Task 18):**
+
+- The real stack ran green on the first unskip except one web bug: a second accept (another tab or device) got the api's `409 ILLEGAL_TRANSITION` text "Cannot accept from ACCEPTED". The portal now refetches on any accept `409` and says "This quote was already accepted by <name>." (or the expired, declined or withdrawn message). No other web/api contract mismatch showed up on the exercised routes (every response is zod-parsed by the SPA).
+- Owner sign-in for later real specs: `phase1.spec.ts` saves its signed-in owner (TOTP on) to `node_modules/.playwright/real-owner.json` (`e2e-real/owner.ts`) and runs its lockout in a fresh context, so the session survives; `phase5.spec.ts` uses it through `test.use({ storageState })`. The runner applies `test.use` to `browser.newContext()` too, so customer and visitor contexts pass an empty `storageState` (else the owner's cookie makes the first view not count).
+- `e2e-real.sh` runs `openglazier seed-sample`, so the design line has a price book. The SAMPLE book has glass and processes only, so the shower line carries `MISSING_PRICE` (hardware), as designed.
+- The real spec checks the PDF text (customer name and total) of both the owner and the portal PDF with `pdfjs-dist` (now a web devDependency; apps may not import each other's test support), and that no key matching `/cost|margin/i` appears in the portal `GET` or `accept` JSON. `/readyz pdf` needs no test of its own: Caddy does not route `/readyz`, and the app container's healthcheck (which `up --wait` needs) is `200` only when `db`, `storage` and `pdf` are all `ok`. The enquiry test also uploads a photo through `sharp`.
+- `e2e/crm.spec.ts` (mock): public enquiry → lead → convert → job page.
+- Owed fixes: customer and job search escape `%`, `_` and `\` (`likeText` in `shared/db/prisma.ts`; Prisma passes them to `ILIKE` raw). Enquiry photos are capped at 10 MiB each (multipart `fileSize`) and 30 MiB together (a running sum, `413 REQUEST_REJECTED`); crm contract v1.1, mock matches; the rate limit and honeypot order are unchanged. A test pins portal links to `public_base_url` once set. Flat-glass pieces flag `HOLE_IN_CUTOUT` (error, targets the hole and the cut-out) when a hole's centre is inside a cut-out; a hole crossing a cut-out edge was already `HOLE_TOO_CLOSE_TO_EDGE`. No template hash changed, so the module stays at version 1. The mocks use `edge:pencil` and snapshot `DESIGN_DEFAULT_RULES`.
+
 ---
 
 ### Task 18: End-to-end (mock and real) and the phase exit check
