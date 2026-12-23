@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { shot as saveShot } from '../e2e/helpers.js';
+import { OWNER_STATE } from './owner.js';
 
 /** Real api, real Caddy (infra/compose/e2e-real.yml). The tests share one instance and run in order. */
 
@@ -64,7 +65,7 @@ test('Caddy: security headers, SPA fallback, nothing but /api/* reaches the app'
   ).rejects.toThrow();
 });
 
-test('setup → login → TOTP → settings → lockout', async ({ page }) => {
+test('setup → login → TOTP → settings → lockout', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const token = process.env['OG_SETUP_TOKEN'] ?? '';
   expect(token, 'OG_SETUP_TOKEN, from `openglazier setup-token`').not.toBe('');
@@ -76,11 +77,11 @@ test('setup → login → TOTP → settings → lockout', async ({ page }) => {
     await expect(page).toHaveURL(/\/login$/);
   }
   /** Submits the login form and returns the api's answer. */
-  async function submitLogin(password: string) {
-    await page.getByLabel(/^Email/).fill(EMAIL);
-    await page.getByLabel(/^Password/).fill(password);
-    const answer = page.waitForResponse((r) => r.url().endsWith('/api/auth/login'));
-    await signInButton.click();
+  async function submitLogin(password: string, on = page) {
+    await on.getByLabel(/^Email/).fill(EMAIL);
+    await on.getByLabel(/^Password/).fill(password);
+    const answer = on.waitForResponse((r) => r.url().endsWith('/api/auth/login'));
+    await on.getByRole('button', { name: 'Sign in' }).click();
     return answer;
   }
 
@@ -181,17 +182,25 @@ test('setup → login → TOTP → settings → lockout', async ({ page }) => {
     expect(refused.body.errors[0]?.path).toBe('file');
   });
 
+  // Later specs (phase5) reuse this signed-in owner: the lockout below runs in a fresh context.
+  await page.context().storageState({ path: OWNER_STATE });
+
   await test.step('lockout on the 6th attempt, Retry-After shown', async () => {
-    await logOut();
+    const other = await (await browser.newContext()).newPage();
+    await other.goto('/login');
     for (let attempt = 1; attempt <= 5; attempt++) {
-      expect((await submitLogin('wrong password!')).status(), `attempt ${attempt}`).toBe(401);
+      expect((await submitLogin('wrong password!', other)).status(), `attempt ${attempt}`).toBe(
+        401,
+      );
     }
-    const locked = await submitLogin('wrong password!');
+    const locked = await submitLogin('wrong password!', other);
     expect(locked.status()).toBe(429);
     const retryAfter = Number(locked.headers()['retry-after']);
     expect(retryAfter).toBeGreaterThan(800); // the 15 min window began a few seconds ago
-    await expect(page.getByText(/^Too many attempts\. Try again in \d+ s\.$/)).toBeVisible();
-    await expect(signInButton).toBeDisabled();
-    await shot(page, 'login-locked');
+    await expect(other.getByText(/^Too many attempts\. Try again in \d+ s\.$/)).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+    await shot(other, 'login-locked');
+    // The lockout guards sign-in only: the owner's session still works.
+    expect((await page.request.get('/api/auth/me')).status()).toBe(200);
   });
 });

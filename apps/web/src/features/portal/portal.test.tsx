@@ -7,6 +7,7 @@ import { renderApp } from '../../test/render.js';
 import { crmApi } from '../crm/api.js';
 import { jobsApi } from '../jobs/api.js';
 import { quotesApi } from '../quotes/api.js';
+import { portalApi } from './api.js';
 
 /** A sent SYNTHETIC quote; the customer opens its link without a session. */
 async function sentQuote() {
@@ -40,6 +41,20 @@ describe('customer portal', () => {
     expect(await screen.findByText(/Accepted by Jo Smith on/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Accept quote' })).not.toBeInTheDocument();
     expect(loadWork().quotes[0]?.status).toBe('ACCEPTED');
+  });
+
+  it('a second accept (another tab got there first) says "already accepted"', async () => {
+    const path = await sentQuote();
+    renderApp(path);
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Accept quote' });
+    const token = path.slice('/p/'.length);
+    const optionId = (await portalApi.get(token)).quote.options[0]?.id ?? '';
+    await portalApi.accept(token, { optionId, name: 'Jo Smith' });
+    await user.type(screen.getByLabelText(/^Your full name/), 'Someone Else');
+    await user.click(button);
+    expect(await screen.findByText(/already accepted by Jo Smith/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept quote' })).not.toBeInTheDocument();
   });
 
   it('renders "Smith & Sons <Ltd>" as text (Review Focus 4)', async () => {

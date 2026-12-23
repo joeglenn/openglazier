@@ -36,10 +36,20 @@ function useNoIndex() {
   }, []);
 }
 
-function Status({ p, acceptedAt }: { p: PortalQuote; acceptedAt: Date | null }) {
+function Status({
+  p,
+  acceptedAt,
+  refused,
+}: {
+  p: PortalQuote;
+  acceptedAt: Date | null;
+  refused: boolean;
+}) {
   const who = p.company.name ?? 'us';
   if (p.status === 'ACCEPTED')
-    return (
+    return refused ? (
+      <Alert color="gray">{`This quote was already accepted by ${p.acceptedName ?? 'someone'}.`}</Alert>
+    ) : (
       <Alert color="green" title="Thank you">
         {`Accepted by ${p.acceptedName ?? 'you'}${acceptedAt ? ` on ${day.format(acceptedAt)}` : ''}.`}
       </Alert>
@@ -60,10 +70,13 @@ function Accept({
   p,
   token,
   onDone,
+  onRefused,
 }: {
   p: PortalQuote;
   token: string;
   onDone: (q: PortalQuote) => void;
+  /** 409: accepted, declined, revised or expired since this page loaded. */
+  onRefused: () => void;
 }) {
   const options = p.quote.options;
   const [optionId, setOptionId] = useState(options.length === 1 ? (options[0]?.id ?? '') : '');
@@ -74,6 +87,9 @@ function Accept({
     meta: { inlineErrors: true },
     mutationFn: () => portalApi.accept(token, { optionId, name, notes }),
     onSuccess: onDone,
+    onError: (e) => {
+      if (e instanceof ApiError && e.status === 409) onRefused();
+    },
   });
   return (
     <Paper withBorder p="md">
@@ -245,6 +261,7 @@ export function PortalPage() {
     refetchOnWindowFocus: false,
   });
   const [acceptedAt, setAcceptedAt] = useState<Date | null>(null);
+  const [refused, setRefused] = useState(false);
   const [dialog, setDialog] = useState<'decline' | 'question' | null>(null);
   const done = (next: PortalQuote) => {
     if (next.status === 'ACCEPTED') setAcceptedAt(new Date());
@@ -307,7 +324,7 @@ export function PortalPage() {
             {`Issued ${day.format(new Date(q.issuedAt))} · valid until ${day.format(new Date(q.expiresAt))}`}
           </Text>
         </div>
-        <Status p={p} acceptedAt={acceptedAt} />
+        <Status p={p} acceptedAt={acceptedAt} refused={refused} />
         <QuoteDocument
           quote={q}
           footer={(o) =>
@@ -318,7 +335,17 @@ export function PortalPage() {
             )
           }
         />
-        {p.canAccept && <Accept p={p} token={token} onDone={done} />}
+        {p.canAccept && (
+          <Accept
+            p={p}
+            token={token}
+            onDone={done}
+            onRefused={() => {
+              setRefused(true);
+              void queryClient.invalidateQueries({ queryKey: key });
+            }}
+          />
+        )}
         <Group>
           {p.canAccept && (
             <Button
