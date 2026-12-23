@@ -9,7 +9,7 @@ import { runOf, type Topology } from './topology.js';
 // resultHash equal in every browser (exact at multiples of 90°). Revisit if a hash ever differs.
 const snap = (v: number) => Math.round(v * 2 ** 20) / 2 ** 20;
 
-interface Heading {
+export interface Heading {
   readonly cos: number;
   readonly sin: number;
 }
@@ -18,11 +18,11 @@ interface Placed extends Heading {
   readonly origin: Vec2;
 }
 
-const headingOf = (deg: number): Heading => {
+export const headingOf = (deg: number): Heading => {
   const a = (deg * Math.PI) / 180;
   return { cos: snap(Math.cos(a)), sin: snap(Math.sin(a)) };
 };
-const along = (o: Vec2, h: Heading, d: number): Vec2 => ({
+export const along = (o: Vec2, h: Heading, d: number): Vec2 => ({
   x: toTicks(o.x + d * h.cos, 'nearest'),
   y: toTicks(o.y + d * h.sin, 'nearest'),
 });
