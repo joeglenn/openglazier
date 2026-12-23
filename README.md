@@ -1,32 +1,129 @@
+<div align="center">
+
 # OpenGlazier
 
-Free, self-hosted business software for a glass installer. It covers:
+**Free, self-hosted business software for glass installers.**
 
-- glass designers with interactive 3D (shower, flat-glass, entrance & partition, railing);
-- pricing from supplier price sheets, quoting, online acceptance and payment;
-- ordering, scheduling, a field PWA and a job diary;
-- invoicing, QuickBooks Online sync and reporting.
+Design showers, entrances, mirrors and glass walls in 3D, price them from your supplier sheets,<br>
+send quotes the customer accepts online, order the glass, and run the job — on your own server.
 
-It is built for **one owner, one company**, and licensed under AGPL-3.0-only.
+[![CI](https://github.com/joeglenn/openglazier/actions/workflows/ci.yml/badge.svg)](https://github.com/joeglenn/openglazier/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)
+![Self-hosted](https://img.shields.io/badge/self--hosted-one%20container-success)
 
-> **Status:** early development, not usable yet.
->
-> - Built so far: Phase 0 (the scaffold, plus exact units, money, tax, errors and the state machine).
-> - Next: Phase 1 (platform). See the [roadmap](docs/roadmap.md).
-> - **CI runs on GitHub Actions** (public repo) and must be green. It runs the same gate as the local one.
+<img src="docs/screenshots/shower-designer.png" alt="Shower designer with live 3D, front and plan drawings, cut list and price" width="900">
 
-## Documents
+</div>
 
-- [`docs/spec.md`](docs/spec.md): the product spec. Feature inventory, architecture, data model, threading, errors, security, testing, operations.
-- [`docs/roadmap.md`](docs/roadmap.md): phases, scope, exit criteria and estimates.
-- [`docs/plans/`](docs/plans/): one implementation plan per phase, written just in time (Phases 1–4 exist).
-- [`docs/contracts/`](docs/contracts/): API contracts shared by the api and web branches.
-- [`docs/adr/`](docs/adr/): decisions that are expensive to reverse.
-- The original single plan (`docs/plans/2026-12-22-openglazier-plan.md`) was split into the spec and the roadmap and then deleted. It is still in git history.
+> [!WARNING]
+> **Early development — not ready for real jobs yet.** Phases 0–6 of the [roadmap](docs/roadmap.md) are built and tested; scheduling, the railing designer, the field app, invoicing/payments, reporting and QuickBooks are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+
+---
+
+## Why
+
+- **One owner, one company.** Built for a single glazing business, not a multi-tenant SaaS. No per-seat fees, no lock-in.
+- **Exact numbers.** Lengths are integers of 1/8128" (exact at 1/64" _and_ whole millimetres); money is integer cents with CRA-style half-up rounding. Cut sizes always round **down** — never oversize glass.
+- **Same answer everywhere.** Every design solves identically in Chrome, Firefox, Safari and on the server, proven by pinned result hashes in CI. A saved design never changes between devices.
+- **Yours to run.** One Docker container, one Postgres database to back up. AGPL-3.0.
+
+## Features
+
+Legend: ✅ built and tested · 🚧 planned (see [roadmap](docs/roadmap.md))
+
+### 🪟 Designers (interactive 3D)
+
+|     | Designer                              | What it covers                                                                                                                                                                                                           |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ✅  | **Shower**                            | Inline door, door + panel, 90° returns, neo-angle, bypass and barn sliders, knee-wall with notches, steam with transom. Out-of-plumb walls, door-swing animation, door-weight vs hinge-rating checks.                    |
+| ✅  | **Flat glass**                        | Single lites, round tabletops, arch-top mirrors, shelves, sneeze guards, replacement-for-opening. **Wall mode** for glass walls, mirror walls and backsplashes with joints, end gaps and outlet cut-outs. Panel library. |
+| ✅  | **Entrance & partition**              | Patch-fitting and pivot doors (floor spring / free pivot), sidelites, transoms, fins, U-channel or clamps, office fronts, sliding partitions. Door-weight vs patch-rating checks.                                        |
+| 🚧  | **Railing / balustrade / pool fence** | Base shoe, standoff, spigot, post-and-clamp, stairs, gates, with building-code guard checks.                                                                                                                             |
+
+Every designer gives a front elevation and plan drawing, per-panel shop drawings with cut sizes, a cut list, a hardware list, plain-language warnings, a price, and a **DXF** download for the fabricator.
+
+### 📐 DXF import (Flexijet / Prodim)
+
+- ✅ Own DXF reader: lines, arcs, polylines with bulges, circles, blocks, splines (flattened within 1/64").
+- ✅ Handles real measuring-device quirks: Flexijet edges whose corners don't meet are closed automatically; Prodim's mirrored "reverse extrusion" output is read correctly.
+- ✅ Layer → outline / hole / cut-out mapping with built-in and saved profiles; files without units are held until you choose inches or mm.
+- ✅ Hostile or corrupt files are refused with a clear error (fuzz-tested); our own DXF output passes an independent [ezdxf](https://ezdxf.mozman.at/) audit in CI.
+
+### 💲 Catalogue and pricing
+
+- ✅ Suppliers, glass, hardware and versioned price books.
+- ✅ Import supplier sheets from **CSV, XLSX and PDF** with editable import profiles: preview, flagged price jumps, accept as a new book version.
+- ✅ Each design pins the price books it was made with, so a new price list never silently changes an old quote.
+- ✅ Markup, minimum margin, labour rates, GST/PST, missing-price and low-margin warnings.
+
+### 🧾 Customers, quotes and the customer portal
+
+- ✅ Customers with contacts and sites, searchable; leads from a public **enquiry form** (spam trap, rate limit, optional Cloudflare Turnstile).
+- ✅ Quotes with options, lines from saved designs or typed in, live totals; **sent quotes are locked** — changes become a new revision.
+- ✅ Quote **PDFs** rendered in-app by a sandboxed headless Chromium (no scripts, no network), with a QR code to the online quote.
+- ✅ **Customer portal** by private, expiring, revocable link: view, accept with a typed name (time + IP recorded), decline, or ask a question. Cost and margin never reach the customer.
+
+### 🔧 Jobs, ordering and the shop floor
+
+- ✅ Jobs whose status updates itself (measured → ordered → awaiting delivery → awaiting install …), plus your own custom statuses.
+- ✅ Append-only **job diary** with notes, files and photos (GPS stripped), and full-text search.
+- ✅ Tasks with dependencies and due dates; **work orders** with an installation report and hardware picking list PDF.
+- ✅ **Purchase orders** from designs: a mandatory self-check, server re-check of every design before sending, partial and full receiving, reworks with a replacement PO, PO PDF + DXF.
+- ✅ Job costing (quoted vs ordered vs actual) and a customisable **dashboard**.
+
+### 🚧 Still to come
+
+Scheduling and crew calendar with customer confirmation and iCal feed · field PWA for phones · invoicing, Stripe payments, email and reminders · reporting · QuickBooks Online sync and stock · single-image deploy.
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/entrance-designer.png" alt="Entrance designer"><br><sub><b>Entrance designer</b> — door, sidelites and transom with patch fittings</sub></td>
+<td width="50%"><img src="docs/screenshots/flat-glass-backsplash.png" alt="Flat-glass wall mode"><br><sub><b>Flat glass, wall mode</b> — a 96" backsplash split into panels around outlets</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/quote-editor.png" alt="Quote editor"><br><sub><b>Quote editor</b> — live totals, owner-only cost and margin</sub></td>
+<td><img src="docs/screenshots/purchase-order.png" alt="Purchase order"><br><sub><b>Purchase order</b> — self-check before sending</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/dashboard.png" alt="Dashboard"><br><sub><b>Dashboard</b> — what needs doing today</sub></td>
+<td align="center"><img src="docs/screenshots/customer-portal-phone.png" alt="Customer portal on a phone" width="260"><br><sub><b>Customer portal</b> — accept a quote from a phone</sub></td>
+</tr>
+</table>
+
+<sub>Screenshots show SYNTHETIC demo data.</sub>
+
+## Architecture
+
+```
+apps/web      React SPA + PWA (Vite, TanStack Router/Query, Mantine, three.js lazy-loaded)
+apps/api      Fastify + zod · pg-boss jobs · Piscina CPU pool · headless Chromium PDF pool
+packages/
+  core        units, geometry, design engine, design modules (pure, runs in browser and server)
+  pricing     price books, design pricing, quote totals, PO lines
+  render      SVG drawings, DXF writer + reader, 3D scene
+  documents   quote / PO / work-order HTML for PDF
+  contracts   zod schemas = the API contract (docs in docs/contracts/)
+```
+
+- **Modular monolith**, one process, one container ([ADR-001](docs/adr/001-modular-monolith.md), [ADR-012](docs/adr/012-single-container.md)).
+- **PostgreSQL 16 is the only system of record** — data, background jobs and sessions ([ADR-005](docs/adr/005-queue-in-postgres.md)). Files on the filesystem ([ADR-010](docs/adr/010-object-storage.md)).
+- **Heavy work off the request thread:** design solving, DXF parsing and price-sheet reading run in a worker-thread pool with timeouts.
+- **Security basics:** argon2id passwords, TOTP, lockout, Postgres sessions, hashed portal tokens, sandboxed file serving, rate limits on public routes.
+
+## Quality
+
+- TypeScript strict everywhere, `typescript-eslint` strictTypeChecked, layering enforced by dependency-cruiser.
+- **~1,400 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
+- **Browser e2e** against a mock API and a **real-stack e2e** (Postgres + api + Caddy + Chromium) — both in CI on every push.
+- Pinned golden hashes for every design template, checked in Chromium, Firefox and WebKit.
 
 ## Quick start (dev box)
 
-Requirements: Node 22, pnpm (version pinned in `package.json`) and Docker with Compose v2 (for the dev Postgres and Testcontainers). No root needed.
+Requirements: Node 22, pnpm (version pinned in `package.json`) and Docker with Compose v2. No root needed.
 
 ```sh
 pnpm install
@@ -37,65 +134,48 @@ pnpm -w build
 Run the dev stack:
 
 ```sh
-pnpm dev        # dev Postgres, migrations, the api (tsx watch) on 127.0.0.1:3000, the SPA on :8640; prints the setup token
+pnpm dev        # dev Postgres, migrations, the api on 127.0.0.1:3000, the SPA on :8640; prints the setup token
 pnpm dev:down   # stops Postgres and deletes the dev database and .dev-data/
 ```
 
 - The first run writes `infra/compose/.env` with fresh secrets (from `.env.example`). Change `POSTGRES_PORT` there, or set `WEB_PORT`, if a port is taken.
-- Each checkout gets its own compose project (`og-dev-<folder>`), so worktrees do not share a database.
-- Open the SPA from the LAN or tailnet. Plain HTTP is accepted only from private and tailnet addresses. Every api restart issues a new setup token and logs it.
+- Each checkout gets its own compose project (`og-dev-<folder>`), so worktrees don't share a database.
+- Plain HTTP is accepted only from private and tailnet addresses. Every api restart issues a new setup token and logs it.
 
 End-to-end tests (Docker only, no browser libraries needed on the host):
 
 ```sh
 pnpm --filter @openglazier/web e2e:docker   # the UI against the MSW mock
-pnpm e2e:real   # builds, then the real api + Postgres behind real Caddy (infra/caddy/Caddyfile), torn down after
+pnpm e2e:real                               # real api + Postgres + Chromium behind real Caddy, torn down after
+pnpm --filter @openglazier/api test:pdf     # real-Chromium PDF tests
 ```
 
-`pnpm e2e:real` runs setup → login → TOTP → settings → lockout and checks Caddy's headers and routing. It also runs in CI. `OG_SHOTS=/some/dir` keeps its screenshots.
-
-Production is one container (ADR-012), built in Phase 13:
+Production will be one container (Phase 13):
 
 ```sh
 docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.io/joeglenn/openglazier:latest
 ```
 
-## Layout
+## Documents
 
-- `apps/api`: Fastify HTTP, pg-boss workers and the Piscina `CpuPool` in one process. `apps/web`: React SPA + PWA.
-- `packages/core`: pure, with the folders `units`, `geometry`, `design-engine` and `design-modules`, imported as `@openglazier/core/<folder>`.
-- `packages/pricing`, `packages/render`, `packages/documents`, `packages/contracts`: the other pure libraries.
-- `packages/tsconfig`, `packages/eslint-config`: shared config.
-- `.dependency-cruiser.cjs` holds the layering rules.
-- `infra/compose`: dev-only Postgres. `infra/caddy`: the Caddy config for the all-in-one image.
-- `fixtures/price-sheets`: SYNTHETIC supplier sheets for the import tests.
+- [`docs/spec.md`](docs/spec.md) — product spec: feature inventory, architecture, data model, threading, errors, security, testing, operations.
+- [`docs/roadmap.md`](docs/roadmap.md) — phases, scope, exit criteria and estimates.
+- [`docs/plans/`](docs/plans/) — one implementation plan per phase, written just in time, each with a _Deviations_ section recording what was actually built.
+- [`docs/contracts/`](docs/contracts/) — versioned API contracts shared by api and web.
+- [`docs/adr/`](docs/adr/) — decisions that are expensive to reverse.
 
-## Decisions
+<details>
+<summary><b>Design decisions in brief</b></summary>
 
-ADRs cover the choices that are expensive to reverse:
+- **TypeScript everywhere** — one language for api, web and packages, so the design engine runs the same in the browser and on the server. Zod schemas in `packages/contracts` are the single source of truth for DTOs.
+- **Integer units** ([ADR-004](docs/adr/004-integer-units.md)) — 8128 ticks per inch, 320 per mm; CAD cents only.
+- **Fastify over Nest** ([ADR-011](docs/adr/011-fastify-over-nest.md)); **PWA over native** ([ADR-006](docs/adr/006-pwa-over-native.md)); **single user, domain set after install** ([ADR-009](docs/adr/009-single-user-post-install-domain.md)).
+- **AGPL-3.0-only** — anyone may run, modify and host it; anyone offering it over a network must share their changes.
+- **Clean room** — built from a functional feature inventory written in our own words. No commercial product's code, UI assets, text, screenshots, logos or name. Vendor data is keyed in or imported from files the owner is licensed to use, never scraped. Fixtures are SYNTHETIC.
 
-- [001](docs/adr/001-modular-monolith.md) modular monolith;
-- [004](docs/adr/004-integer-units.md) ticks and CAD cents;
-- [005](docs/adr/005-queue-in-postgres.md) jobs in Postgres;
-- [006](docs/adr/006-pwa-over-native.md) PWA;
-- [009](docs/adr/009-single-user-post-install-domain.md) single user and post-install domain;
-- [010](docs/adr/010-object-storage.md) filesystem storage;
-- [011](docs/adr/011-fastify-over-nest.md) Fastify;
-- [012](docs/adr/012-single-container.md) one container.
+ADR numbers 002, 003, 007 and 008 were folded into this list, so the numbering has gaps.
 
-Numbers 002, 003, 007 and 008 were folded into this section, so the numbers have gaps.
-
-- **TypeScript everywhere** (was ADR-002).
-  - One language for the api, the web app and every package, so the design engine runs the same in the browser and on the server.
-  - Strict mode (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), ESM, typescript-eslint `strictTypeChecked`, no `any`.
-  - Zod schemas in `packages/contracts` are the single source of truth for DTOs.
-- **PostgreSQL 16 is the only system of record** (was ADR-003). Data, background jobs (pg-boss) and sessions all live in it, through Prisma. Uploaded files live on the filesystem behind the `ObjectStorage` port (ADR-010). One database to back up and restore.
-- **AGPL-3.0-only** (was ADR-007). Anyone may run, modify and host it, and anyone offering it over a network must share their changes. The full text is in [`LICENSE`](LICENSE).
-- **Clean room** (was ADR-008).
-  - Built from a functional feature inventory written in our own words. Never copy a commercial product's code, UI assets, text, screenshots, logos or name.
-  - Research material (site crawls, reviews) is kept outside this repo.
-  - Vendor hardware data is keyed in or imported from files the owner is licensed to use, never scraped.
-  - Fixtures are SYNTHETIC or the owner's own data.
+</details>
 
 ## Licence
 
