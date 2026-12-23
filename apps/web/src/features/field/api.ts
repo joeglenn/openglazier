@@ -13,10 +13,20 @@ import {
   type VisitDone,
   type VisitTaskOutcome,
 } from '@openglazier/contracts';
-import { queryOptions } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { queryOptions, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { NetworkError, apiFetch } from '../../api/client.js';
-import { drain, enqueue, items, loadSnapshot, saveSnapshot, type OutboxItem } from './outbox.js';
+import {
+  drain,
+  enqueue,
+  items,
+  loadSnapshot,
+  retry,
+  saveSnapshot,
+  setCsrf,
+  type DrainResult,
+  type OutboxItem,
+} from './outbox.js';
 import { uuid } from './uuid.js';
 
 /** docs/contracts/field.md v1, as the SPA uses it. Field writes go through the outbox only. */
@@ -60,8 +70,29 @@ export const fieldVisitQuery = (id: string) =>
 type Item = Parameters<typeof enqueue>[0];
 /** Tells `useOutbox` to re-read at once. */
 const changed = () => window.dispatchEvent(new Event('og-outbox'));
-/** Sync now: one drain, then a re-read. */
-export const syncNow = () => drain().finally(changed);
+let lastStop: DrainResult['stopped'] = 'done';
+let running: Promise<unknown> = Promise.resolve();
+/**
+ * Sync now: one drain (forced: backoff skipped), then a re-read; a 401 stop is kept for the sync
+ * bar. The service worker can't read cookies, so each page drain refreshes the CSRF value first.
+ * Page drains queue behind each other, so a forced one never races a drain already backing off.
+ */
+export function syncNow(force = false): Promise<DrainResult> {
+  const next = running.then(async () => {
+    const csrf = /(?:^|; )og_csrf=([^;]*)/.exec(document.cookie)?.[1];
+    if (csrf !== undefined) await setCsrf(decodeURIComponent(csrf));
+    if (force) for (const i of await items()) if (i.status === 'pending') await retry(i.id);
+    try {
+      const r = await drain();
+      lastStop = r.stopped;
+      return r;
+    } finally {
+      changed();
+    }
+  });
+  running = next.catch(() => undefined);
+  return next;
+}
 const queue = async (i: Omit<Item, 'id'>) => {
   await enqueue({ ...i, id: uuid() });
   changed();
@@ -123,14 +154,20 @@ export const fieldWrite = {
 };
 
 /** The outbox, re-read every second while anything waits and on `online`/`visibilitychange`. */
-export function useOutbox(): readonly OutboxItem[] {
+export function useOutbox(): { items: readonly OutboxItem[]; stopped: DrainResult['stopped'] } {
+  const queryClient = useQueryClient();
   const [list, setList] = useState<OutboxItem[]>([]);
+  const count = useRef(0);
   const waiting = list.some((i) => i.status === 'pending' || i.status === 'sending');
   useEffect(() => {
     let live = true;
     const read = () => {
       void items().then((xs) => {
-        if (live) setList(xs);
+        if (!live) return;
+        // Something was sent: the server's copy now has it.
+        if (xs.length < count.current) void queryClient.invalidateQueries({ queryKey: ['field'] });
+        count.current = xs.length;
+        setList(xs);
       });
     };
     read();
@@ -145,8 +182,8 @@ export function useOutbox(): readonly OutboxItem[] {
       document.removeEventListener('visibilitychange', read);
       window.removeEventListener('og-outbox', read);
     };
-  }, [waiting]);
-  return list;
+  }, [waiting, queryClient]);
+  return { items: list, stopped: lastStop };
 }
 
 // Owner side (lane D's settings, visit dialog and costing).

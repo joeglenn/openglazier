@@ -124,7 +124,7 @@ module.exports = {
       comment:
         'the field app shows SVG drawings only: no three.js or designer code on a crew phone',
       severity: 'error',
-      from: { path: '^apps/web/src/features/field/' },
+      from: { path: '^apps/web/src/features/field/', pathNot: '[.]test[.]tsx?$' },
       to: {
         path: [
           '^apps/web/src/features/design/',

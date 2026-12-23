@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { errorMessage } from '../../api/client.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
 import { fieldMeQuery, fieldVisitQuery, fieldVisitsQuery, useOutbox } from './api.js';
-import { TOUCH, clock } from './FieldRoot.js';
+import { TOUCH, clock } from './ui.js';
 
 const KIND: Readonly<Record<Visit['kind'], string>> = {
   measure: 'Measure',
@@ -32,7 +32,7 @@ export function TodayPage() {
   const visits = data?.data ?? [];
   // Opening the day saves every bundle, so each visit works in a basement later.
   const bundles = useQueries({ queries: visits.map((v) => fieldVisitQuery(v.id)) });
-  const outbox = useOutbox();
+  const outbox = useOutbox().items;
   // A date-only value: format it in UTC so no zone can shift it a day.
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', dateStyle: 'full' }).format(
     new Date(`${date}T12:00:00Z`),

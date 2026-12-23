@@ -1,27 +1,45 @@
 import { Alert, Anchor, Button, Container, Group, Stack, Text, Title } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet } from '@tanstack/react-router';
-import { useEffect } from 'react';
 import { ApiError, errorMessage } from '../../api/client.js';
-import { fieldMeQuery } from './api.js';
-import { setCsrf } from './outbox.js';
+import { api } from '../../api/endpoints.js';
+import { fieldMeQuery, useOutbox } from './api.js';
+import { SyncBar } from './SyncBar.js';
+import { TOUCH } from './ui.js';
 
-/** Buttons and links on the field pages are at least 44 px tall (touch targets). */
-export const TOUCH = { size: 'lg' } as const;
-
-export const clock = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone, hour: 'numeric', minute: '2-digit' }).format(
-    new Date(iso),
+/** The owner's sign-out; queued items stay on the phone, so it warns first. */
+function SignOut() {
+  const queryClient = useQueryClient();
+  const waiting = useOutbox().items.filter((i) => i.status !== 'dropped').length;
+  const logout = useMutation({
+    mutationFn: api.logout,
+    onSuccess: () => {
+      queryClient.clear();
+      location.assign('/login?next=/field');
+    },
+  });
+  return (
+    <Button
+      variant="subtle"
+      {...TOUCH}
+      loading={logout.isPending}
+      onClick={() => {
+        const ok =
+          waiting === 0 ||
+          window.confirm(
+            `${String(waiting)} item(s) are still waiting to sync. They stay on this phone and send after you sign in again. Sign out?`,
+          );
+        if (ok) logout.mutate();
+      }}
+    >
+      Sign out
+    </Button>
   );
+}
 
 /** The field app's frame (outside the office shell): who is signed in, sync state, the HTTPS hint. */
 export function FieldRoot() {
   const { data, error } = useQuery(fieldMeQuery);
-  useEffect(() => {
-    // The service worker can't read cookies, so the drain takes the CSRF value from IndexedDB.
-    const csrf = /(?:^|; )og_csrf=([^;]*)/.exec(document.cookie)?.[1];
-    if (csrf !== undefined) void setCsrf(decodeURIComponent(csrf));
-  }, [data]);
 
   if (error) {
     const unpaired = error instanceof ApiError && error.status === 401;
@@ -52,11 +70,15 @@ export function FieldRoot() {
             {me.name}
           </Title>
           {me.kind === 'owner' && (
-            <Anchor component={Link} to="/" py="sm">
-              Office
-            </Anchor>
+            <Group gap="xs" wrap="nowrap">
+              <Anchor component={Link} to="/" py="sm">
+                Office
+              </Anchor>
+              <SignOut />
+            </Group>
           )}
         </Group>
+        <SyncBar me={me} />
         {!window.isSecureContext && (
           <Alert color="yellow">
             Install and offline reload need HTTPS: set your domain in Settings

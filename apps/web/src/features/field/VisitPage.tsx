@@ -19,8 +19,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { errorMessage } from '../../api/client.js';
-import { fieldMeQuery, fieldVisitQuery } from './api.js';
-import { TOUCH, clock } from './FieldRoot.js';
+import { fieldMeQuery, fieldVisitQuery, useOutbox } from './api.js';
+import {
+  ClockPanel,
+  MeasuresForm,
+  NoteForm,
+  PendingPhotos,
+  PhotoCapture,
+  TaskList,
+  pendingOf,
+} from './Capture.js';
+import { FinishPanel } from './FinishPanel.js';
+import { TOUCH, clock } from './ui.js';
 import { StatusBadge } from './TodayPage.js';
 
 const SECTIONS = [
@@ -44,33 +54,6 @@ function Section({ id, title, children }: { id: string; title: string; children:
         {children}
       </Stack>
     </Paper>
-  );
-}
-
-const OUTCOME: Readonly<Record<FieldVisit['tasks'][number]['outcome'], ReactNode>> = {
-  pending: <Badge color="gray">To do</Badge>,
-  complete: <Badge color="teal">Complete</Badge>,
-  partial: <Badge color="orange">Partial</Badge>,
-  unsuccessful: <Badge color="red">Unsuccessful</Badge>,
-};
-
-export function TaskList({ tasks }: { tasks: FieldVisit['tasks'] }) {
-  return (
-    <Stack gap={6}>
-      {tasks.map((t) => (
-        <Group key={t.id} justify="space-between" wrap="nowrap">
-          <div>
-            <Text>{t.title}</Text>
-            {t.outcomeNote && (
-              <Text size="sm" c="dimmed">
-                {t.outcomeNote}
-              </Text>
-            )}
-          </div>
-          {OUTCOME[t.outcome]}
-        </Group>
-      ))}
-    </Stack>
   );
 }
 
@@ -205,6 +188,7 @@ export function VisitPage() {
   const { id = '' } = useParams({ strict: false });
   const me = useQuery(fieldMeQuery).data?.data;
   const { data, error } = useQuery(fieldVisitQuery(id));
+  const pending = pendingOf(useOutbox().items, id);
   if (error) return <Alert color="red">{errorMessage(error)}</Alert>;
   if (!data || !me) return null;
   const b = data.data;
@@ -255,7 +239,7 @@ export function VisitPage() {
         ))}
       </Group>
       <Section id="tasks" title="Tasks">
-        <TaskList tasks={b.tasks} />
+        <TaskList visit={v} tasks={b.tasks} pending={pending} />
       </Section>
       <Section id="glass" title="Glass">
         <GlassList rows={b.glass} units={me.units} />
@@ -265,6 +249,41 @@ export function VisitPage() {
       </Section>
       <Section id="drawings" title="Drawings">
         <Drawings drawings={b.drawings} />
+      </Section>
+      <Section id="measures" title="Measures">
+        <MeasuresForm b={b} me={me} />
+      </Section>
+      <Section id="photos" title="Photos & notes">
+        <NoteForm visitId={v.id} />
+        <PhotoCapture visitId={v.id} />
+        {pending.notes.map((n) => (
+          <Group key={n.id} gap="xs">
+            <Text style={{ whiteSpace: 'pre-wrap' }}>{n.body}</Text>
+            <Badge color="yellow" variant="light">
+              Waiting to sync
+            </Badge>
+          </Group>
+        ))}
+        <PendingPhotos photos={pending.photos} />
+        {b.entries.map((e) => (
+          <Stack key={e.id} gap={4}>
+            <Text size="xs" c="dimmed">
+              {clock(e.createdAt, tz)}
+            </Text>
+            {e.body && <Text style={{ whiteSpace: 'pre-wrap' }}>{e.body}</Text>}
+            {e.attachments
+              .filter((a) => a.mime.startsWith('image/'))
+              .map((a) => (
+                <Image key={a.id} src={a.url} alt={e.body || 'Site photo'} maw={240} radius="sm" />
+              ))}
+          </Stack>
+        ))}
+      </Section>
+      <Section id="time" title="Time">
+        <ClockPanel b={b} me={me} pending={pending} />
+      </Section>
+      <Section id="finish" title="Finish">
+        <FinishPanel b={b} me={me} pending={pending} />
       </Section>
     </Stack>
   );

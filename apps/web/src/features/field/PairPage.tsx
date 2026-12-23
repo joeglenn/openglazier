@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ApiError, errorMessage } from '../../api/client.js';
 import { pairApi } from './api.js';
-import { TOUCH } from './FieldRoot.js';
+import { TOUCH } from './ui.js';
 
 /** `/pair#<token>`: the token rides in the fragment, so no server log or Referer ever sees it. */
 export function PairPage() {
