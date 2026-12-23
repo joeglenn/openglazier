@@ -1,28 +1,92 @@
 # OpenGlazier
 
-Free, self-hosted business software for a glass installer: glass design with 3D, pricing and quoting,
-online acceptance and payment, ordering, scheduling, a field app, job diary, invoicing and reporting.
-Single owner, single company. Licensed under AGPL-3.0.
+Free, self-hosted business software for a glass installer. It covers:
 
-> Status: early development. Nothing here is usable yet.
+- glass designers with interactive 3D (shower, flat-glass, entrance & partition, railing);
+- pricing from supplier price sheets, quoting, online acceptance and payment;
+- ordering, scheduling, a field PWA and a job diary;
+- invoicing, QuickBooks Online sync and reporting.
 
-## Development
+It is built for **one owner, one company**, and licensed under AGPL-3.0-only.
 
-Requires Node 22 and pnpm (version pinned in `package.json`).
+> **Status:** early development, not usable yet.
+>
+> - Built so far: Phase 0 (the scaffold, plus exact units, money, tax, errors and the state machine).
+> - Next: Phase 1 (platform). See the [roadmap](docs/roadmap.md).
+> - **CI on GitHub Actions is disabled for now** (account billing). The local gate on the dev box is the gate.
+
+## Documents
+
+- [`docs/spec.md`](docs/spec.md): the product spec. Feature inventory, architecture, data model, threading, errors, security, testing, operations.
+- [`docs/roadmap.md`](docs/roadmap.md): phases, scope, exit criteria and estimates.
+- [`docs/plans/`](docs/plans/): one implementation plan per phase, written just in time (Phases 1–4 exist).
+- [`docs/contracts/`](docs/contracts/): API contracts shared by the api and web branches.
+- [`docs/adr/`](docs/adr/): decisions that are expensive to reverse.
+- The original single plan (`docs/plans/2026-12-22-openglazier-plan.md`) was split into the spec and the roadmap and then deleted. It is still in git history.
+
+## Quick start (dev box)
+
+Requirements: Node 22, pnpm (version pinned in `package.json`) and Docker with Compose v2 (for the dev Postgres and Testcontainers). No root needed.
 
 ```sh
 pnpm install
-pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck
+pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck   # the gate
+pnpm -w build
+```
+
+Run the dev stack (from Phase 1 on):
+
+```sh
+cp infra/compose/.env.example infra/compose/.env   # fill in the values; passwords hex only: openssl rand -hex 32
+docker compose -p og-dev -f infra/compose/docker-compose.yml --env-file infra/compose/.env up -d postgres
+pnpm --filter @openglazier/api dev       # API, pg-boss workers and CpuPool on 127.0.0.1:3000
+pnpm --filter @openglazier/web dev       # SPA on :8640, proxies /api to the app
+```
+
+Open the SPA from the LAN or tailnet. Plain HTTP is accepted only from private and tailnet addresses. Follow the setup wizard, using the setup token from the app log.
+
+Production is one container (ADR-012), built in Phase 13:
+
+```sh
+docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.io/joeglenn/openglazier:latest
 ```
 
 ## Layout
 
-- `apps/api`, `apps/worker`, `apps/web`: deployable applications.
-- `packages/*`: pure libraries (`units`, `geometry`, `design-engine`, `design-modules`, `pricing`,
-  `contracts`) plus shared `tsconfig` and `eslint-config`. Layering rules live in
-  `.dependency-cruiser.cjs`.
-- `infra/`: Docker Compose stack and Caddy config.
-- `docs/adr/`: architecture decisions. `docs/plans/`: implementation plan.
+- `apps/api`: Fastify HTTP, pg-boss workers and the Piscina `CpuPool` in one process. `apps/web`: React SPA + PWA.
+- `packages/core`: pure, with the folders `units`, `geometry`, `design-engine` and `design-modules`, imported as `@openglazier/core/<folder>`.
+- `packages/pricing`, `packages/render`, `packages/documents`, `packages/contracts`: the other pure libraries.
+- `packages/tsconfig`, `packages/eslint-config`: shared config.
+- `.dependency-cruiser.cjs` holds the layering rules.
+- `infra/compose`: dev-only Postgres. `infra/caddy`: the Caddy config for the all-in-one image.
+- `fixtures/price-sheets`: SYNTHETIC supplier sheets for the import tests.
+
+## Decisions
+
+ADRs cover the choices that are expensive to reverse:
+
+- [001](docs/adr/001-modular-monolith.md) modular monolith;
+- [004](docs/adr/004-integer-units.md) ticks and CAD cents;
+- [005](docs/adr/005-queue-in-postgres.md) jobs in Postgres;
+- [006](docs/adr/006-pwa-over-native.md) PWA;
+- [009](docs/adr/009-single-user-post-install-domain.md) single user and post-install domain;
+- [010](docs/adr/010-object-storage.md) filesystem storage;
+- [011](docs/adr/011-fastify-over-nest.md) Fastify;
+- [012](docs/adr/012-single-container.md) one container.
+
+Numbers 002, 003, 007 and 008 were folded into this section, so the numbers have gaps.
+
+- **TypeScript everywhere** (was ADR-002).
+  - One language for the api, the web app and every package, so the design engine runs the same in the browser and on the server.
+  - Strict mode (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), ESM, typescript-eslint `strictTypeChecked`, no `any`.
+  - Zod schemas in `packages/contracts` are the single source of truth for DTOs.
+- **PostgreSQL 16 is the only system of record** (was ADR-003). Data, background jobs (pg-boss) and sessions all live in it, through Prisma. Uploaded files live on the filesystem behind the `ObjectStorage` port (ADR-010). One database to back up and restore.
+- **AGPL-3.0-only** (was ADR-007). Anyone may run, modify and host it, and anyone offering it over a network must share their changes. The full text is in [`LICENSE`](LICENSE).
+- **Clean room** (was ADR-008).
+  - Built from a functional feature inventory written in our own words. Never copy a commercial product's code, UI assets, text, screenshots, logos or name.
+  - Research material (site crawls, reviews) is kept outside this repo.
+  - Vendor hardware data is keyed in or imported from files the owner is licensed to use, never scraped.
+  - Fixtures are SYNTHETIC or the owner's own data.
 
 ## Licence
 

@@ -1,0 +1,191 @@
+# OpenGlazier roadmap
+
+**Spec:** [`spec.md`](spec.md). Row ids (D1, Q6b …) are the feature-inventory rows in spec §1.
+
+**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–4. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
+
+**Estimates** are agent-hours of build, test and debug time, reviews included. They are not human developer-weeks.
+
+| Order | Phase                                                          | Agent-h | Plan                                                                           |
+| ----- | -------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ |
+| 0     | Foundations (done)                                             | 3       | — (built: scaffold, units, money, tax, errors, state machine, dev compose)     |
+| 1     | Platform                                                       | 6       | [`plans/phase-01-platform.md`](plans/phase-01-platform.md)                     |
+| 2     | Catalogue, pricing and price-sheet import                      | 6       | [`plans/phase-02-pricing-and-import.md`](plans/phase-02-pricing-and-import.md) |
+| 3     | Geometry core, designer shell, drawings, DXF, 3D               | 8       | [`plans/phase-03-geometry-core.md`](plans/phase-03-geometry-core.md)           |
+| 4     | Shower designer                                                | 10      | [`plans/phase-04-shower.md`](plans/phase-04-shower.md)                         |
+| 5     | CRM, jobs, quotes, portal, diary, flat-glass, DXF importer     | 12      | just in time                                                                   |
+| 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9       | just in time                                                                   |
+| 7     | Scheduling and railing designer                                | 8       | just in time                                                                   |
+| 8     | Field PWA                                                      | 7       | just in time                                                                   |
+| 9     | Invoicing, payments, messages, reminders                       | 8       | just in time                                                                   |
+| 10    | Reporting                                                      | 3       | just in time                                                                   |
+| 11    | QuickBooks Online and stock                                    | 5       | just in time                                                                   |
+| 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                   |
+|       | **Subtotal to go-live**                                        | **91**  |                                                                                |
+| 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                   |
+|       | **Total**                                                      | **95**  |                                                                                |
+| 12    | Deferred, only on request                                      | —       | not estimated                                                                  |
+
+Phase 12 keeps its number so older references stay valid. It is a bucket, not a step in the order. All four designers (shower, flat-glass, entrance, railing) and the DXF importer ship before go-live, each designer with interactive 3D (spec §0.4).
+
+---
+
+## Phase 0: Foundations (done)
+
+- **Goal:** a repo where every later phase can run the gate.
+- **Scope:** monorepo scaffold, TS strict, ESLint + Prettier, dependency-cruiser, Vitest with coverage, CI, compose and Caddy, `Length`/`Money`/`parseLength`, `computeTax`, error taxonomy, state machine, quote status flow, D18 (exact units). The code-fixes branch then moves this to ticks, half-up, CAD-only and `packages/core`.
+- **Exit:** gate green on `main` (183 tests at `de75f12`).
+
+## Phase 1: Platform
+
+- **Goal:** the owner can set up and sign in to the app running on the dev box, with jobs, sessions, file storage and CPU work in place for every later phase.
+- **Scope:** A1, A11 (app side), G4 (audit helper), spec §2.2 (one app process with the ROLE switch; dev-only compose Postgres), §2.7 (setup wizard, domain, TLS ask, plain-HTTP rule), §3 account tables, §4 (pg-boss with transactional send, `CpuPool`, graceful shutdown), §5, §6 items 1–5, 7–8, ADR-010 `fs` storage, web shell.
+- **Exit criteria:**
+  - On the dev box, the dev stack (`docker compose -p og-phase1 up postgres`, then the app and Vite) serves the SPA on the LAN/tailnet, and `/readyz` returns `200 { db, storage }`. Phase 5 adds `pdf`.
+  - Playwright: setup wizard → login over the tailnet URL → dashboard placeholder → `GET /api/auth/me` 200.
+  - The pg-boss spike result is recorded in ADR-005 (`send({ db })` works with a Prisma transaction, or the `job_outbox` fallback is in use).
+  - The route-table test fails when a route is made public by accident.
+  - Gate green.
+
+## Phase 2: Catalogue, pricing and price-sheet import
+
+- **Goal:** the owner can load suppliers' price sheets through per-supplier profiles and price a glass-and-hardware bill of materials.
+- **Scope:** Q1, Q2, Q3, Q4 (engine), Q5, Q6, Q6b, I11 (tax-code settings).
+- **Exit criteria:**
+  - All four SYNTHETIC sheets in `fixtures/price-sheets/` import through their profiles with the README spot-check values.
+  - Importing the same sheet twice shows an all-unchanged diff.
+  - Pricing golden tests pass on a hand-calculated synthetic book; `MARGIN_BELOW_MIN` fires below the threshold.
+  - The SAMPLE seed catalogue is idempotent.
+  - Gate green.
+- **Follow-up (IN-1):** one real profile per supplier when the owner sends sheets, each with its real sheet as a fixture.
+
+## Phase 3: Geometry core, designer shell, drawings, DXF, 3D
+
+- **Goal:** a designer shell that solves a minimal test module live in the browser and on the server, and produces drawings, DXF, 3D and a live price.
+- **Scope:** D2, D4, D5, D11, D12 (engine), D13 (SPI), D14, D16, D17 (viewer), O9, Q4 (designer panel).
+- **Exit criteria:**
+  - The same input gives the same `resultHash` in the browser worker and in the server `CpuPool`.
+  - A solve timeout becomes `422 DESIGN_TIMEOUT` problem+json.
+  - The DXF output parses back to the same polygon within 1 tick.
+  - `area(rect(w, h))` is exact for w, h ≤ 120".
+  - Cut-size labels round down.
+  - Gate green.
+
+## Phase 4: Shower designer
+
+- **Goal:** the owner designs real showers (inline, 90°, neo-angle, sliders, knee walls) and gets glass sizes, hardware, drawings, DXF, 3D and a price.
+- **Scope:** D6, D12 (styles), D13 (templates), D15, D17 (shower).
+- **Exit criteria:**
+  - The 60" door + panel template gives the hand-calculated SYNTHETIC sizes, plus drawing, DXF, 3D and price, end to end.
+  - The Review Focus cases (out-of-order measures, 0" return, door wider than the opening, metric input on an imperial install, unknown hinge rating) give diagnostics, never exceptions.
+  - Gate green.
+- **Follow-up (IN-2):** real fixtures from the owner's past jobs, within ±1/32".
+
+## Phase 5: CRM, jobs, quotes, portal, diary, flat-glass, DXF importer
+
+- **Goal:** design → quote → send → the customer views and accepts online, with everything logged in the diary.
+- **Scope:** J1, J4 (quote), J8, Q7, Q8, Q9, Q10, Q11, Q12, G1, G2, G3, G4 (quote events), G5, D1, D3, D8, D17 (flat-glass 3D), D20, O11, A9. The DXF importer is built right after the flat-glass module.
+- **Exit criteria:**
+  - Portal e2e: opening the link sets VIEWED; accepting sets ACCEPTED, adds a diary entry and queues an email job in the same transaction.
+  - Sending freezes the revision snapshot and the price-book versions it used.
+  - The quote PDF renders through the headless-Chromium `PdfRenderer` page pool (ADR-012), and its text contains the customer name and total. `/readyz` gains `pdf`.
+  - A 96" glass wall with 3 panels and 2 outlets sums to 96" minus clearances.
+  - DXF importer: SYNTHETIC files using LWPOLYLINE with bulges, POLYLINE, LINE, ARC and CIRCLE, in inches and in mm (`$INSUNITS`), with outline/holes/cutouts layers, import as flat-glass designs; exporting them again gives the same shapes within 1 tick. Real Flexijet exports become fixtures when the owner sends them (spec §10, IN-3).
+  - Photos keep no GPS tags.
+  - Gate green.
+
+## Phase 6: Job statuses, tasks, dashboard, procurement, entrance designer
+
+- **Goal:** from an accepted quote to glass on order and received, with the job's status derived automatically.
+- **Scope:** J2, J3, J4 (WO/PO), J5, J6, J7, P8 (cards), O1, O2, O3, O4, O5, O6, O7, D7, D17 (entrance 3D).
+- **Exit criteria:**
+  - Every automatic status has a fixture.
+  - A PO can't be sent until the self-check is ticked, or while any line comes from an approximate measure.
+  - Receiving all lines flips "materials ready".
+  - One real order's DXF has been sent to the owner's fabricator and opened in their software.
+  - Entrance: door + 2 sidelights + transom gives hand-calculated sizes, with 3D.
+  - Gate green.
+
+## Phase 7: Scheduling and railing designer
+
+- **Goal:** the owner books measures and installs on a calendar with travel times.
+- **Scope:** S1, S2, S3, S4, S5, S6, S8, S9 (ICS), F10, D9, D17 (railing 3D).
+- **Exit criteria:**
+  - Dragging a visit to tomorrow persists it.
+  - Two seeded test addresses about 35 km apart by highway give a 20–35 min travel time through OpenRouteService; with the key unset, the straight-line fallback answers.
+  - The ICS feed validates with `ical.js`.
+  - Railing: an L-shaped run with 2 corners gives 45° mitres, the cut-list labels match the plan, with 3D.
+  - Gate green.
+
+## Phase 8: Field PWA
+
+- **Goal:** the owner runs the day from a phone, including in basements with no signal.
+- **Scope:** F1, F2, F3, F4 (stamp), F5, F6, F7, F9, F11, D19, Q15.
+- **Exit criteria:**
+  - Installable PWA (Lighthouse).
+  - Airplane-mode e2e: note + photo + clock-out sync exactly once on reconnect.
+  - An unsuccessful outcome without a note is rejected.
+  - Gate green.
+
+## Phase 9: Invoicing, payments, messages, reminders
+
+- **Goal:** invoice, get paid online, and message customers, with reminders that survive a restore.
+- **Scope:** I1, I2, I3, I4, I5, I6, I7, Q13, S7, F8, G6, G7, A3 (fixed reminders), A4, A5 (send), A6.
+- **Exit criteria:**
+  - A replayed Stripe webhook gives one payment; a bad signature gives 400.
+  - Surcharge tests: debit 0, prepaid 0, credit at 3% configured → 2.4%, Quebec 0, disabled 0. A spike first pins Stripe's current Canadian surcharge flow.
+  - A reminder sweep sends each due reminder exactly once, including after a DB restore.
+  - Gate green.
+
+## Phase 10: Reporting
+
+- **Goal:** the owner sees margins, pipeline, cash flow and vendor performance, and can export any list.
+- **Scope:** Q16, S10, O8, P1, P2, P4, P5, P6, P7 (CSV export), P8 (report filters).
+- **Exit criteria:**
+  - A seeded dataset gives the known numbers in every view.
+  - Every report and list exports to CSV.
+  - Gate green.
+
+## Phase 11: QuickBooks Online and stock
+
+- **Goal:** the books stay in sync without re-keying, and hardware stock warns before it runs out.
+- **Scope:** I8, A8.
+- **Exit criteria:**
+  - Sandbox: an invoice is pushed exactly once even after a retry, with one tax amount per code.
+  - Receiving a PO adds stock, "used on job" subtracts it, and the below-reorder card lists the item.
+  - Gate green.
+
+## Phase 12: Deferred (only on request)
+
+D10, G8, I9, I12, F4 (geofence), S9 (Google two-way), A3 (generic automation engine), A5 (inbound email), A10.
+
+## Phase 13: Package as a single image + go-live on DO
+
+- **Goal:** one `docker run` gives a working install on a clean host, with safe upgrades, rollbacks, backups and monitoring. Then go live on the DigitalOcean droplet.
+- **Scope:** ADR-012, spec §2.2 and §8, A11 (VPS side), A12. In detail:
+  - the amd64 Dockerfile for `ghcr.io/joeglenn/openglazier`;
+  - the s6-overlay services (postgres, app, caddy);
+  - first-boot init (initdb on `/data/pgdata`, generated secrets in `/data/config`);
+  - the upgrade entrypoint (pre-migrate `pg_dump` to `/data/backups`, then `migrate deploy`);
+  - rollback (previous tag, plus a restore of the pre-upgrade dump if the migration was a contract migration);
+  - the restic pg-boss cron and its Settings;
+  - the `/readyz` healthcheck;
+  - an image-size budget;
+  - VPS bootstrap and the GHCR publish in CI.
+- **Exit criteria:**
+  - On a clean host, `docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.io/joeglenn/openglazier:latest` → the setup wizard → `/readyz` 200.
+  - Recreating the container on the same volume keeps the data and the login.
+  - The upgrade and rollback tests (expand and contract, spec §8.3) pass.
+  - The image is ≤ 900 MB uncompressed, with the size recorded in the release notes.
+  - On the VPS: the setup wizard runs, the domain is set, `/readyz` returns 200 over HTTPS on the domain, and `curl -I http://<domain>` from a public host returns 308 over **both IPv4 and IPv6** (the container runs with `--network host`; spec §6 item 3).
+  - The offsite restic backup succeeds and a restore drill passes.
+  - Uptime Kuma on its off-box machine alerts when the droplet is stopped.
+  - Trivy and `pnpm audit` show no high or critical issues; nightly ZAP runs against the dev box.
+  - The owner's existing customers and price lists import through a dry-run report first, then commit.
+  - E2E flow 1 passes on the VPS with Stripe in test mode.
+  - Design save p95 is under 300 ms.
+
+## Phase 14: Web configurator and custom report builder (after go-live)
+
+- **Scope:** A7 (a route of `apps/web` reusing the module schemas, price-range or enquiry mode), P7 (whitelisted builder), each only if still wanted then.
+- **Exit criteria:** an embed on a test page creates a lead with its design. A filter-value injection attempt is parameterised. Gate green.
