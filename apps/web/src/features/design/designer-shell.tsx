@@ -174,6 +174,7 @@ export function useDesignDraft<I>(
     edit,
     resetTexts,
     saved,
+    rules,
     dirty,
     mismatch,
     result,

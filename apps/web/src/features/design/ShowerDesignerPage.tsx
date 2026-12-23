@@ -135,8 +135,19 @@ function Designer({
                         <Select
                           label="Style"
                           description="Hinges, clamps and pull in one finish."
-                          data={[{ value: GENERIC_STYLE.id, label: GENERIC_STYLE.name }]}
-                          value={input.hardwareStyleId ?? GENERIC_STYLE.id}
+                          data={[
+                            ...new Map(
+                              [GENERIC_STYLE, ...(d.rules.hardware?.styles ?? [])].map((s) => [
+                                s.id,
+                                { value: s.id, label: s.name },
+                              ]),
+                            ).values(),
+                          ]}
+                          value={
+                            input.hardwareStyleId ??
+                            d.rules.hardware?.defaultStyleId ??
+                            GENERIC_STYLE.id
+                          }
                           allowDeselect={false}
                           onChange={(v) => {
                             if (v !== null) setInput((i) => ({ ...i, hardwareStyleId: v }));
