@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CpuTimeoutError, type CpuPool } from '../../shared/cpu/cpu-pool.js';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import { buildDbTestApp, completeSetup, type Auth, type DbTestApp } from '../../test-app.js';
+import { seedSampleCatalog } from '../catalog/sample-catalog.js';
 import { createDesignRepo, createDesignService } from './index.js';
 
 const IN = 8128;
@@ -270,6 +271,21 @@ describe('design context', () => {
       `attachment; filename="design-${id}.dxf"`,
     ]);
     expect(dxf.body).toContain('LWPOLYLINE');
+  });
+
+  // Seeds the SAMPLE catalogue (an active Prairie book) into the shared database; no later test prices.
+  it('a design created once a price book is active is priced from it: no CATALOG_SAMPLE', async () => {
+    await seedSampleCatalog(db.prisma);
+    const res = await send('POST', '/api/designs', {
+      moduleId: 'test-panel',
+      input: TEMPLATE_20x30,
+    });
+    const { price } = res.json<{
+      price: { diagnostics: unknown[]; warnings: { key?: string }[] };
+    }>();
+    expect(price.diagnostics).toEqual([]);
+    // Prairie prices every line the 20" × 30" test panel needs.
+    expect(price.warnings).toEqual([]);
   });
 
   it('an invalid input is stored with INPUT_INVALID diagnostics, not refused', async () => {

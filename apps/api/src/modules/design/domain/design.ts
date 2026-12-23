@@ -1,16 +1,7 @@
 import type { DesignModuleId } from '@openglazier/contracts';
 import type { DesignResult, RuleSet } from '@openglazier/core/design-engine';
-import type { PriceBook } from '@openglazier/pricing';
+import type { CatalogueSnapshot } from '@openglazier/pricing';
 import { ConflictError, DomainError } from '../../../shared/errors.js';
-
-/**
- * The price books a design is priced from, snapshotted at creation like the rules. `sample`: the
- * owner had no active book, so the SAMPLE book stands in.
- */
-export interface CatalogueSnapshot {
-  readonly source: 'price-books' | 'sample';
-  readonly books: readonly PriceBook[];
-}
 
 /** The aggregate: the latest input and its authoritative (server) result. */
 export interface Design {

@@ -1,16 +1,10 @@
 import type { DesignModuleId } from '@openglazier/contracts';
 import type { DesignResult, RuleSet } from '@openglazier/core/design-engine';
 import { Money } from '@openglazier/core/units';
-import type { PriceBook, PriceBookLine } from '@openglazier/pricing';
+import type { CatalogueSnapshot, PriceBook, PriceBookLine } from '@openglazier/pricing';
 import type { Design as Row, Prisma, PrismaClient } from '@prisma/client';
 import { NotFoundError } from '../../../shared/errors.js';
-import {
-  staleDesign,
-  type CatalogueSnapshot,
-  type Design,
-  type DesignRepo,
-  type DesignWrite,
-} from '../domain/design.js';
+import { staleDesign, type Design, type DesignRepo, type DesignWrite } from '../domain/design.js';
 
 interface Stored {
   source: CatalogueSnapshot['source'];

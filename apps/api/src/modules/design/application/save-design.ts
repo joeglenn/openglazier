@@ -7,7 +7,7 @@ import type {
 import type { CatalogSnapshot, RuleSet } from '@openglazier/core/design-engine';
 import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
 import type { MoneyJSON, UnitSystem } from '@openglazier/core/units';
-import type { PriceBook, PriceOptions } from '@openglazier/pricing';
+import { priceSummary, snapshotOf, type PriceBook, type PriceOptions } from '@openglazier/pricing';
 import type { Logger } from 'pino';
 import { CpuTimeoutError, type CpuPool } from '../../../shared/cpu/cpu-pool.js';
 import { NotFoundError } from '../../../shared/errors.js';
@@ -19,7 +19,6 @@ import {
   type DesignRepo,
   type DesignWrite,
 } from '../domain/design.js';
-import { priceSummary, snapshotOf } from './price.js';
 
 export interface DesignDeps {
   readonly repo: DesignRepo;

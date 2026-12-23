@@ -5,9 +5,8 @@ import {
   solveById,
 } from '@openglazier/core/design-modules';
 import { Money } from '@openglazier/core/units';
-import { SAMPLE_BOOK, type PriceOptions } from '@openglazier/pricing';
+import { priceSummary, SAMPLE_BOOK, snapshotOf, type PriceOptions } from '@openglazier/pricing';
 import { describe, expect, it } from 'vitest';
-import { priceSummary, snapshotOf } from './application/price.js';
 
 const OPTS: PriceOptions = {
   strategy: { kind: 'cost-plus', markupBp: 5_000n },

@@ -21,6 +21,7 @@ export {
 } from './price-design.js';
 export { mergeBooks, toPricingInput } from './from-design.js';
 export { SAMPLE_BOOK } from './sample-book.js';
+export { priceSummary, snapshotOf, type CatalogueSnapshot } from './summary.js';
 export { applyStrategy, marginBp } from './strategies.js';
 export type {
   MinBillableArea,

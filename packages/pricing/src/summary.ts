@@ -1,13 +1,18 @@
 import type { PriceSummary } from '@openglazier/contracts';
 import type { DesignResult } from '@openglazier/core/design-engine';
-import {
-  mergeBooks,
-  priceDesign,
-  SAMPLE_BOOK,
-  toPricingInput,
-  type PriceOptions,
-} from '@openglazier/pricing';
-import type { CatalogueSnapshot } from '../domain/design.js';
+import { mergeBooks, toPricingInput } from './from-design.js';
+import { priceDesign, type PriceOptions } from './price-design.js';
+import { SAMPLE_BOOK } from './sample-book.js';
+import type { PriceBook } from './types.js';
+
+/**
+ * The price books a design is priced from, snapshotted when it is created. `sample`: there was no
+ * active book, so the SAMPLE book stands in.
+ */
+export interface CatalogueSnapshot {
+  readonly source: 'price-books' | 'sample';
+  readonly books: readonly PriceBook[];
+}
 
 /** What a new design pins: the owner's active books, or the SAMPLE book when there are none. */
 export const snapshotOf = (books: CatalogueSnapshot['books']): CatalogueSnapshot =>
@@ -15,7 +20,7 @@ export const snapshotOf = (books: CatalogueSnapshot['books']): CatalogueSnapshot
 
 const SAMPLE: CatalogueSnapshot = snapshotOf([]);
 
-/** The price of a solved design from its pinned catalogue, in contract (JSON) form. */
+/** The price of a solved design from its pinned catalogue (null: the SAMPLE book), as JSON. */
 export function priceSummary(
   result: DesignResult,
   catalog: CatalogueSnapshot | null,
