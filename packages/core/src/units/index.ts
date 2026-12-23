@@ -3,6 +3,7 @@ export {
   Length,
   TICKS_PER_INCH,
   TICKS_PER_MM,
+  toTicks,
   type FractionRounding,
   type InchDenominator,
 } from './length.js';

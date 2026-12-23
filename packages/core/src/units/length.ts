@@ -16,6 +16,20 @@ function roundHalfAway(v: number): number {
 }
 
 /**
+ * The one way a computed length (a quotient, a square root) becomes ticks before it enters a design
+ * result, so results hold integers only and hash the same in every JS engine. Pass the direction that
+ * keeps glass from running oversize: `down` for a glass size, `up` for a deduction or a clearance;
+ * `nearest` rounds ties away from zero. Use only correctly rounded inputs (+ − × ÷ and Math.sqrt);
+ * Math.sin, Math.atan or Math.hypot may differ in the last bit between engines.
+ */
+export function toTicks(v: number, rounding: 'nearest' | 'down' | 'up'): number {
+  const r =
+    rounding === 'down' ? Math.floor(v) : rounding === 'up' ? Math.ceil(v) : roundHalfAway(v);
+  if (!Number.isSafeInteger(r)) throw new RangeError(`Not a length in ticks: ${String(v)}`);
+  return r || 0;
+}
+
+/**
  * An exact length in integer ticks (plan §2.4, ADR 004).
  *
  * Areas: width × height in ticks² stays an exact safe integer while it is ≤ 2^53 − 1 (about

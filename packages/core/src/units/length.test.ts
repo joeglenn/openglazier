@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { Length, TICKS_PER_INCH, TICKS_PER_MM } from './length.js';
+import { Length, TICKS_PER_INCH, TICKS_PER_MM, toTicks } from './length.js';
 
 function reduced(num: number, den: number): string {
   while (num !== 0 && num % 2 === 0) {
@@ -215,5 +215,19 @@ describe('Length JSON', () => {
     expect(() => Length.fromJSON('12')).toThrow(RangeError);
     expect(() => Length.fromJSON(1.5)).toThrow(RangeError);
     expect(() => Length.fromJSON(null)).toThrow(RangeError);
+  });
+});
+
+describe('toTicks', () => {
+  it('rounds down, up or to nearest (ties away from zero), never -0', () => {
+    expect([1.5, -1.5, 2.4, -0.2].map((v) => toTicks(v, 'nearest'))).toEqual([2, -2, 2, 0]);
+    expect([1.9, -1.1].map((v) => toTicks(v, 'down'))).toEqual([1, -2]);
+    expect([1.1, -1.9, -0.5].map((v) => toTicks(v, 'up'))).toEqual([2, -1, 0]);
+    expect(Object.is(toTicks(-0.2, 'nearest'), 0)).toBe(true);
+  });
+
+  it('throws on NaN or past the safe-integer range (a solver bug, never user input)', () => {
+    expect(() => toTicks(Number.NaN, 'down')).toThrow(RangeError);
+    expect(() => toTicks(2 ** 54, 'down')).toThrow(RangeError);
   });
 });
