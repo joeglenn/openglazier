@@ -1,6 +1,6 @@
 /** The sales context's public face: app.ts wires the services; crm converts leads with `createJob`. */
 export { createJob, createJobService, type JobService } from './application/jobs.js';
-export { createQuoteService, type QuoteService } from './application/quotes.js';
+export { createQuoteService, expireQuotes, type QuoteService } from './application/quotes.js';
 export { toPriceOptions } from './domain/quote.js';
 export { readSettings as readQuotingSettings } from './infrastructure/quote.repo.js';
 export { salesRoutes } from './interface/routes.js';

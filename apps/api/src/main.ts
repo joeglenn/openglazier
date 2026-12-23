@@ -6,6 +6,7 @@ import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
 import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { expireQuotes } from './modules/sales/index.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
@@ -82,6 +83,7 @@ if (parts.http) {
 if (parts.workers) {
   const sessions = createSessionStore(prisma);
   await boss.schedule('account.sweep-sessions', '0 * * * *');
+  await boss.schedule('sales.expire-quotes', '0 * * * *');
   await startWorkers(boss, {
     'account.sweep-sessions': {
       concurrency: 1,
@@ -91,6 +93,15 @@ if (parts.workers) {
         await prisma.idempotencyKey.deleteMany({ where: { expiresAt: { lte: now } } });
         const lockoutOver = new Date(now.getTime() - LOGIN_WINDOW_MS);
         await prisma.loginAttempt.deleteMany({ where: { windowStart: { lte: lockoutOver } } });
+      },
+    },
+    'sales.expire-quotes': { concurrency: 1, handler: () => expireQuotes(prisma, clock()) },
+    // shortcut: log-only email handler, MailTransport arrives in Phase 9 (A5).
+    'email.send': {
+      concurrency: 2,
+      handler: (data) => {
+        log.info({ template: data.template, quoteId: data.quoteId }, 'email.send (not sent yet)');
+        return Promise.resolve();
       },
     },
   });

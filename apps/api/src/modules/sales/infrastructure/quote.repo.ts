@@ -22,7 +22,16 @@ const LINE_INCLUDE = {
 } as const;
 
 export const QUOTE_INCLUDE = {
-  job: { select: { number: true, title: true, customer: { select: { name: true } } } },
+  job: {
+    select: {
+      number: true,
+      title: true,
+      customer: {
+        select: { name: true, email: true, phoneE164: true, billingAddress: true },
+      },
+      site: { select: { address: true } },
+    },
+  },
   revisions: {
     orderBy: { revNo: 'asc' },
     include: {

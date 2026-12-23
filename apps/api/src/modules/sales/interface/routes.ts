@@ -6,20 +6,27 @@ import {
   OptionWriteSchema,
   QuoteFlagSchema,
   QuoteHeaderUpdateSchema,
+  QuoteLoseSchema,
   QuoteStatusSchema,
   QuotingSettingsSchema,
   updateOf,
+  VersionSchema,
 } from '@openglazier/contracts';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Config } from '../../../config.js';
-import { actorOf, requireSession } from '../../../shared/http/auth-hook.js';
+import { actorOf, clientOf, requireSession } from '../../../shared/http/auth-hook.js';
 import type { JobService } from '../application/jobs.js';
 import type { QuoteService } from '../application/quotes.js';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
+const revParams = z.object({ id: z.uuid(), revNo: z.coerce.number().int().positive() });
+
+/** The owner's own origin, for portal links before a public domain is set. */
+const originOf = (req: FastifyRequest, config: Config) =>
+  `${clientOf(req, config).https ? 'https' : 'http'}://${req.headers.host ?? 'localhost'}`;
 
 /** docs/contracts/sales.md v1: the owner's routes. */
 export function salesRoutes(
@@ -107,4 +114,57 @@ export function salesRoutes(
   r.put('/api/settings/quoting', { schema: { body: QuotingSettingsSchema } }, (req) =>
     quotes.updateSettings(req.body, actorOf(req, config)),
   );
+
+  // Send and after
+  r.post('/api/quotes/:id/send', { schema: { params, body: VersionSchema } }, (req) =>
+    quotes.send(req.params.id, req.body.version, actorOf(req, config), originOf(req, config)),
+  );
+  r.post('/api/quotes/:id/revise', { schema: { params, body: VersionSchema } }, (req) =>
+    quotes.revise(req.params.id, req.body.version, actorOf(req, config)),
+  );
+  r.post('/api/quotes/:id/duplicate', { schema: { params } }, async (req, reply) =>
+    reply.code(201).send(await quotes.duplicate(req.params.id, requireSession(req).userId)),
+  );
+  r.post('/api/quotes/:id/lose', { schema: { params, body: QuoteLoseSchema } }, (req) =>
+    quotes.lose(req.params.id, req.body, actorOf(req, config)),
+  );
+  r.post('/api/quotes/:id/cancel', { schema: { params, body: VersionSchema } }, (req) =>
+    quotes.cancel(req.params.id, req.body.version, actorOf(req, config)),
+  );
+  r.post('/api/quotes/:id/links', { schema: { params } }, async (req, reply) =>
+    reply.code(201).send(await quotes.link(req.params.id, originOf(req, config))),
+  );
+  r.post('/api/quotes/:id/links/revoke', { schema: { params } }, async (req, reply) => {
+    await quotes.revokeLinks(req.params.id);
+    return reply.code(204).send();
+  });
+  r.get('/api/quotes/:id/revisions/:revNo', { schema: { params: revParams } }, (req) =>
+    quotes.revision(req.params.id, req.params.revNo),
+  );
+  r.get(
+    '/api/quotes/:id/pdf',
+    {
+      schema: {
+        params,
+        querystring: z.object({ rev: z.coerce.number().int().positive().optional() }),
+      },
+    },
+    async (req, reply) => {
+      const { bytes, filename } = await quotes.pdf(
+        req.params.id,
+        req.query.rev,
+        originOf(req, config),
+      );
+      return sendPdf(reply, bytes, filename);
+    },
+  );
 }
+
+/** A quote PDF for the browser's viewer: never cached, since each one carries a fresh link. */
+export const sendPdf = (reply: FastifyReply, bytes: Uint8Array, filename: string) =>
+  reply
+    .type('application/pdf')
+    .header('content-disposition', `inline; filename="${filename}"`)
+    .header('cache-control', 'private, no-store')
+    .header('x-content-type-options', 'nosniff')
+    .send(Buffer.from(bytes));

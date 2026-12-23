@@ -113,6 +113,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     prisma,
     designs,
     activeBooks: () => catalog.activeBooks(),
+    storage,
+    pdf: deps.pdf,
     clock,
   });
   void app.register(salesRoutes, {

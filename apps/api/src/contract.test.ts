@@ -56,6 +56,11 @@ import {
   QuoteSchema,
   QuoteSummarySchema,
   QuotingSettingsSchema,
+  PortalLinkSchema,
+  QuoteLoseSchema,
+  QuoteSnapshotSchema,
+  SendResultSchema,
+  VersionSchema,
 } from '@openglazier/contracts';
 import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -910,6 +915,76 @@ describe('auth-setup contract v1.3', () => {
       200,
       QuoteSchema,
     );
+  });
+
+  it('sales v1: send, revise, duplicate, lose, cancel, links, revisions, PDF', async () => {
+    const customer = await db.prisma.customer.create({
+      data: { name: 'Send Customer', type: 'residential' },
+    });
+    const job = await db.prisma.job.create({
+      data: { number: 'J-CONTRACT-2', customerId: customer.id, title: 'Shower' },
+    });
+    const draft = await ok(
+      { method: 'POST', url: `/api/jobs/${job.id}/quotes`, route: '/api/jobs/:id/quotes', auth },
+      201,
+      QuoteSchema,
+    );
+    const at = `/api/quotes/${draft.id}`;
+    const post = (action: string, payload?: unknown) => ({
+      method: 'POST' as const,
+      url: `${at}/${action}`,
+      route: `/api/quotes/:id/${action}`,
+      payload,
+      auth,
+    });
+    await problem(
+      post('send', VersionSchema.parse({ version: draft.version })),
+      422,
+      'QUOTE_EMPTY',
+    );
+    await problem(post('links'), 409, 'ILLEGAL_TRANSITION');
+    const pdf = (url: string) => call({ url, route: '/api/quotes/:id/pdf', auth });
+    expect((await pdf(`${at}/pdf`)).headers['content-type']).toBe('application/pdf');
+    const withLine = await ok(
+      {
+        method: 'POST',
+        url: `/api/quote-options/${draft.revision.options[0]?.id ?? ''}/lines`,
+        route: '/api/quote-options/:id/lines',
+        payload: LineCreateSchema.parse({
+          version: draft.version,
+          line: { kind: 'manual', description: 'Door', qty: 1, unitPrice: { cents: '50000' } },
+        }),
+        auth,
+      },
+      201,
+      QuoteSchema,
+    );
+    const sent = await ok(post('send', { version: withLine.version }), 200, SendResultSchema);
+    await problem(post('send', { version: sent.quote.version }), 409, 'ILLEGAL_TRANSITION');
+    await ok(
+      { url: `${at}/revisions/1`, route: '/api/quotes/:id/revisions/:revNo', auth },
+      200,
+      QuoteSnapshotSchema,
+    );
+    await problem(
+      { url: `${at}/revisions/2`, route: '/api/quotes/:id/revisions/:revNo', auth },
+      404,
+      'NOT_FOUND',
+    );
+    expect((await pdf(`${at}/pdf?rev=1`)).statusCode).toBe(200);
+    await ok(post('links'), 201, PortalLinkSchema);
+    await noContent(post('links/revoke'));
+    const revised = await ok(post('revise', { version: sent.quote.version }), 200, QuoteSchema);
+    expect(revised.revision.revNo).toBe(2);
+    await ok(post('duplicate'), 201, QuoteSchema);
+    const lost = await ok(
+      post('lose', QuoteLoseSchema.parse({ version: revised.version, reason: 'Price' })),
+      409,
+      ProblemSchema,
+    );
+    expect(lost.code).toBe('ILLEGAL_TRANSITION'); // a draft is cancelled, not lost
+    const cancelled = await ok(post('cancel', { version: revised.version }), 200, QuoteSchema);
+    expect(cancelled.status).toBe('CANCELLED');
   });
 
   it('covers every route the api registers', () => {
