@@ -2,18 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { DEFAULT_PLAIN_HTTP_CLIENTS } from './shared/http/client-ip.js';
 
 export type Role = 'all' | 'web' | 'worker';
-
-/** RFC 1918, RFC 6598 (tailnets) and loopback: the only clients allowed on plain HTTP. */
-export const DEFAULT_PLAIN_HTTP_CLIENTS: readonly string[] = [
-  '10.0.0.0/8',
-  '172.16.0.0/12',
-  '192.168.0.0/16',
-  '100.64.0.0/10',
-  '127.0.0.0/8',
-  '::1/128',
-];
 
 export interface Config {
   readonly role: Role;

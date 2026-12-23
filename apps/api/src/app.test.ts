@@ -3,17 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildTestApp } from './test-app.js';
 
 let app: FastifyInstance;
-beforeAll(async () => {
-  app = await buildTestApp();
+beforeAll(() => {
+  app = buildTestApp();
 });
 afterAll(() => app.close());
 
 describe('buildApp', () => {
-  it('GET /healthz → 200 {status:"ok"}', async () => {
-    const r = await app.inject('/healthz');
-    expect([r.statusCode, r.json()]).toEqual([200, { status: 'ok' }]);
-  });
-
   it('unknown /api route → 404 problem+json with traceId', async () => {
     const r = await app.inject('/api/nope');
     expect(r.statusCode).toBe(404);

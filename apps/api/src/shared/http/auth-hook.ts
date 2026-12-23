@@ -1,0 +1,115 @@
+import { timingSafeEqual } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Config } from '../../config.js';
+import { csrfFor, type Session, type SessionStore } from '../../modules/account/sessions.js';
+import { ConflictError, ForbiddenError, UnauthorizedError } from '../errors.js';
+import { clientIp, isPrivateClient, requestIsHttps } from './client-ip.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set by the auth hook on every non-public route. */
+    session: Session | null;
+  }
+}
+
+export const SESSION_COOKIE = 'og_session';
+export const CSRF_COOKIE = 'og_csrf';
+
+/** Pre-session routes: no CSRF token exists yet, so they check Origin and the HTTPS rule instead. */
+const PRE_SESSION: ReadonlySet<string> = new Set<string>([]);
+
+export const PUBLIC_ROUTES: ReadonlySet<string> = new Set(['GET /healthz', ...PRE_SESSION]);
+
+export interface AuthDeps {
+  readonly config: Pick<Config, 'trustedProxies' | 'plainHttpClients'>;
+  readonly sessions: SessionStore;
+  readonly isConfigured: () => Promise<boolean>;
+  readonly clock: () => Date;
+}
+
+export function readCookie(req: FastifyRequest, name: string): string | undefined {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+  }
+  return undefined;
+}
+
+/** The client as Caddy (or Vite) saw it, and whether it came in over HTTPS. */
+export function clientOf(
+  req: FastifyRequest,
+  config: AuthDeps['config'],
+): { ip: string; https: boolean; userAgent: string } {
+  const header = (h: string | string[] | undefined) => (Array.isArray(h) ? h.join(',') : h);
+  return {
+    ip: clientIp(req.ip, header(req.headers['x-forwarded-for']), config.trustedProxies),
+    https: requestIsHttps(req.ip, header(req.headers['x-forwarded-proto']), config.trustedProxies),
+    userAgent: req.headers['user-agent'] ?? '',
+  };
+}
+
+// The server row decides expiry; the cookie only has to outlive it (400 days is the browser cap).
+const COOKIE_MAX_AGE = 400 * 86_400;
+
+export function setSessionCookies(
+  reply: FastifyReply,
+  { token, csrf }: { token: string; csrf: string },
+  secure: boolean,
+): void {
+  const flags = `Path=/; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}${secure ? '; Secure' : ''}`;
+  reply.header('set-cookie', [
+    `${SESSION_COOKIE}=${token}; HttpOnly; ${flags}`,
+    `${CSRF_COOKIE}=${csrf}; ${flags}`,
+  ]);
+}
+
+export function clearSessionCookies(reply: FastifyReply): void {
+  reply.header('set-cookie', [
+    `${SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
+    `${CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`,
+  ]);
+}
+
+function sameString(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+function checkPreSession(req: FastifyRequest, config: AuthDeps['config']): void {
+  const client = clientOf(req, config);
+  if (!client.https && !isPrivateClient(client.ip, config.plainHttpClients)) {
+    throw new ForbiddenError(
+      'HTTPS_REQUIRED',
+      'Sign-in over plain HTTP is only allowed on your own network. Use https://.',
+    );
+  }
+  const origin = req.headers.origin;
+  if (origin !== undefined && URL.parse(origin)?.host !== req.headers.host) {
+    throw new ForbiddenError('ORIGIN_MISMATCH', 'Cross-origin request refused.');
+  }
+}
+
+/** Default-deny: every route not in PUBLIC_ROUTES needs a finished setup, a session and CSRF. */
+export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
+  app.decorateRequest('session', null);
+  app.addHook('onRequest', async (req) => {
+    const url = req.routeOptions.url;
+    if (url === undefined) return; // no such route: the 404 handler answers
+    const route = `${req.method} ${url}`;
+    if (PRE_SESSION.has(route)) checkPreSession(req, deps.config);
+    if (PUBLIC_ROUTES.has(route)) return;
+    if (!(await deps.isConfigured())) {
+      throw new ConflictError('Finish setup first.', undefined, 'SETUP_REQUIRED');
+    }
+    const token = readCookie(req, SESSION_COOKIE);
+    const session = token === undefined ? null : await deps.sessions.read(token, deps.clock());
+    if (token === undefined || session === null) throw new UnauthorizedError();
+    const sent = req.headers['x-csrf-token'];
+    const safe = req.method === 'GET' || req.method === 'HEAD';
+    if (!safe && (typeof sent !== 'string' || !sameString(sent, csrfFor(token)))) {
+      throw new ForbiddenError('CSRF_FAILED', 'Missing or invalid CSRF token.');
+    }
+    req.session = session;
+  });
+}

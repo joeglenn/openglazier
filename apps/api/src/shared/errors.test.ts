@@ -208,7 +208,7 @@ describe('toProblemDetails', () => {
 
 describe('the real error handler', () => {
   it('an oversized body (FST_ERR_CTP_BODY_TOO_LARGE) → 413 through the real handler', async () => {
-    const app = await buildTestApp();
+    const app = buildTestApp();
     const r = await app.inject({
       method: 'POST',
       url: '/api/_echo',
@@ -217,6 +217,11 @@ describe('the real error handler', () => {
     });
     await app.close();
     expect(r.statusCode).toBe(413);
+  });
+
+  it('ConflictError can carry a setup-state code', () => {
+    const p = toProblemDetails(new ConflictError('x', undefined, 'SETUP_REQUIRED'), 't');
+    expect([p.status, p.code]).toEqual([409, 'SETUP_REQUIRED']);
   });
 
   it('ForbiddenError → 403 with its code', () => {

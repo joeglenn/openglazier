@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ConfigError, DEFAULT_PLAIN_HTTP_CLIENTS, loadConfig } from './config.js';
+import { ConfigError, loadConfig } from './config.js';
+import { DEFAULT_PLAIN_HTTP_CLIENTS } from './shared/http/client-ip.js';
 
 const KEY = 'ab'.repeat(32);
 const validEnv = {

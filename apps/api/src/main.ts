@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 import { pino } from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+import { createSessionStore } from './modules/account/sessions.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { createPrisma } from './shared/db/prisma.js';
@@ -11,7 +12,24 @@ import { shutdown } from './shutdown.js';
 
 /** Composition root: every dependency is built here, by hand, and nowhere else. */
 const config = loadConfig(process.env);
-const log = pino({ level: config.logLevel });
+const log = pino({
+  level: config.logLevel,
+  redact: {
+    paths: [
+      'req.headers.cookie',
+      'req.headers["x-csrf-token"]',
+      'res.headers["set-cookie"]',
+      '*.password',
+      '*.currentPassword',
+      '*.newPassword',
+      '*.setupToken',
+      '*.totp',
+      '*.secret',
+    ],
+    censor: '[redacted]',
+  },
+});
+const clock = () => new Date();
 const prisma = createPrisma(config.databaseUrl);
 const boss = new PgBoss({ connectionString: config.databaseUrl, max: 4 });
 boss.on('error', (err) => {
@@ -23,8 +41,21 @@ await createQueues(boss);
 const cpu = createCpuPool({ maxThreads: config.cpuPoolThreads });
 
 const parts = partsForRole(config.role);
-const app = parts.http ? await buildApp({ config, log }) : undefined;
-if (parts.workers) await startWorkers(boss, {});
+const app = parts.http ? buildApp({ config, log, prisma, clock }) : undefined;
+if (parts.workers) {
+  const sessions = createSessionStore(prisma);
+  await boss.schedule('account.sweep-sessions', '0 * * * *');
+  await startWorkers(boss, {
+    'account.sweep-sessions': {
+      concurrency: 1,
+      handler: async () => {
+        const now = clock();
+        await sessions.sweep(now);
+        await prisma.idempotencyKey.deleteMany({ where: { expiresAt: { lte: now } } });
+      },
+    },
+  });
+}
 
 let stopping = false;
 function stop(signal: NodeJS.Signals): void {

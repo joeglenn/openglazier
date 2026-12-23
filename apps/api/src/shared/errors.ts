@@ -50,20 +50,36 @@ export class ValidationError extends AppError {
   }
 }
 
-/** Optimistic-lock version mismatch or a uniqueness clash. */
+/** Optimistic-lock version mismatch, a uniqueness clash, or the instance is in the wrong setup state. */
 export class ConflictError extends AppError {
   readonly status = 409;
 
-  constructor(message: string, details?: ErrorDetails) {
-    super('CONFLICT', message, details);
+  constructor(
+    message: string,
+    details?: ErrorDetails,
+    code: 'CONFLICT' | 'ALREADY_CONFIGURED' | 'SETUP_REQUIRED' = 'CONFLICT',
+  ) {
+    super(code, message, details);
   }
 }
 
 export class UnauthorizedError extends AppError {
   readonly status = 401;
 
-  constructor(message = 'Authentication required') {
-    super('UNAUTHENTICATED', message);
+  constructor(
+    message = 'Authentication required',
+    code: 'UNAUTHENTICATED' | 'INVALID_CREDENTIALS' | 'TOTP_REQUIRED' = 'UNAUTHENTICATED',
+  ) {
+    super(code, message);
+  }
+}
+
+/** Login lockout; the error handler turns `retryAfterSeconds` into a Retry-After header. */
+export class TooManyAttemptsError extends AppError {
+  readonly status = 429;
+
+  constructor(readonly retryAfterSeconds: number) {
+    super('TOO_MANY_ATTEMPTS', 'Too many attempts. Try again later.');
   }
 }
 
@@ -71,7 +87,10 @@ export class ForbiddenError extends AppError {
   readonly status = 403;
 
   // eslint-disable-next-line @typescript-eslint/no-useless-constructor -- narrows the allowed codes
-  constructor(code: 'INVALID_SETUP_TOKEN' | 'HTTPS_REQUIRED', message: string) {
+  constructor(
+    code: 'INVALID_SETUP_TOKEN' | 'HTTPS_REQUIRED' | 'CSRF_FAILED' | 'ORIGIN_MISMATCH',
+    message: string,
+  ) {
     super(code, message);
   }
 }

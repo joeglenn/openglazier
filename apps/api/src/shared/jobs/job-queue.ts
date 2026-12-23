@@ -15,6 +15,7 @@ export interface JobQueue {
 /** The Record type makes a queue without an entry a compile error. */
 const QUEUE_OPTIONS: Readonly<Record<QueueName, Omit<Queue, 'name'>>> = {
   noop: {},
+  'account.sweep-sessions': {},
 };
 
 /** pg-boss refuses sends to a queue that does not exist; run once after `boss.start()`. */
