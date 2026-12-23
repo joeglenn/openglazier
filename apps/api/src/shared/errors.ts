@@ -1,0 +1,154 @@
+import type { ZodError } from 'zod';
+
+/** Plan §2.7. HTTP mapping lives here so the Nest filter stays a thin adapter. */
+
+type ZodIssue = ZodError['issues'][number];
+export type ErrorDetails = Readonly<Record<string, unknown>>;
+
+export abstract class AppError extends Error {
+  abstract readonly status: number;
+
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly details?: ErrorDetails,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = new.target.name;
+  }
+
+  /** Text safe to show to the client. */
+  get publicDetail(): string {
+    return this.message;
+  }
+}
+
+/** A business rule was violated. */
+export class DomainError extends AppError {
+  readonly status: number = 422;
+}
+
+export class NotFoundError extends AppError {
+  readonly status = 404;
+
+  constructor(
+    readonly entity: string,
+    readonly id: string,
+  ) {
+    super('NOT_FOUND', `${entity} ${id} not found`, { entity, id });
+  }
+}
+
+export class ValidationError extends AppError {
+  readonly status = 400;
+  readonly issues: readonly ZodIssue[];
+
+  constructor(source: ZodError | readonly ZodIssue[], message = 'Request validation failed') {
+    super('VALIDATION_FAILED', message);
+    this.issues = 'issues' in source ? source.issues : source;
+  }
+}
+
+/** Optimistic-lock version mismatch or a uniqueness clash. */
+export class ConflictError extends AppError {
+  readonly status = 409;
+
+  constructor(message: string, details?: ErrorDetails) {
+    super('CONFLICT', message, details);
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  readonly status = 401;
+
+  constructor(message = 'Authentication required') {
+    super('UNAUTHENTICATED', message);
+  }
+}
+
+export class ExternalServiceError extends AppError {
+  readonly status: 502 | 503;
+
+  constructor(
+    readonly provider: string,
+    readonly retriable: boolean,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super('EXTERNAL_SERVICE_ERROR', message, undefined, options);
+    this.status = retriable ? 503 : 502;
+  }
+
+  override get publicDetail(): string {
+    return this.retriable
+      ? `${this.provider} is temporarily unavailable`
+      : `${this.provider} request failed`;
+  }
+}
+
+export interface ProblemFieldError {
+  readonly path: string;
+  readonly message: string;
+  readonly code: string;
+}
+
+/** RFC 9457 problem details (`application/problem+json`). */
+export interface ProblemDetails {
+  readonly type: string;
+  readonly title: string;
+  readonly status: number;
+  readonly detail: string;
+  readonly code: string;
+  readonly traceId: string;
+  readonly errors: readonly ProblemFieldError[];
+  readonly details?: ErrorDetails;
+}
+
+const TITLES: Readonly<Record<number, string>> = {
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  404: 'Not Found',
+  409: 'Conflict',
+  422: 'Unprocessable Content',
+  500: 'Internal Server Error',
+  502: 'Bad Gateway',
+  503: 'Service Unavailable',
+};
+
+function problemType(code: string): string {
+  return `urn:openglazier:problem:${code.toLowerCase().replaceAll('_', '-')}`;
+}
+
+function fieldErrors(issues: readonly ZodIssue[]): ProblemFieldError[] {
+  return issues.map((issue) => ({
+    path: issue.path.map(String).join('.'),
+    message: issue.message,
+    code: issue.code,
+  }));
+}
+
+/** Anything that is not an AppError is a bug: reveal nothing about it. */
+export function toProblemDetails(err: unknown, traceId: string): ProblemDetails {
+  if (!(err instanceof AppError)) {
+    return {
+      type: 'about:blank',
+      title: TITLES[500] ?? 'Internal Server Error',
+      status: 500,
+      detail: 'An unexpected error occurred.',
+      code: 'INTERNAL_ERROR',
+      traceId,
+      errors: [],
+    };
+  }
+  const problem: ProblemDetails = {
+    type: problemType(err.code),
+    title: TITLES[err.status] ?? 'Error',
+    status: err.status,
+    detail: err.publicDetail,
+    code: err.code,
+    traceId,
+    errors: err instanceof ValidationError ? fieldErrors(err.issues) : [],
+  };
+  return err.details === undefined ? problem : { ...problem, details: err.details };
+}
