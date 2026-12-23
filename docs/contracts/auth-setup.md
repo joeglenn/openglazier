@@ -1,4 +1,4 @@
-# Auth and setup API contract (v1.1)
+# Auth and setup API contract (v1.2)
 
 **Cookies:** `og_session` is httpOnly, SameSite=Lax, Path=/. It is marked `Secure` when the request arrived over HTTPS (`X-Forwarded-Proto: https`, trusted only from Caddy). Over plain HTTP the API accepts login only from private/tailnet client IPs (RFC 1918, 100.64.0.0/10, loopback), which is how the dev box dev works. Any other plain-HTTP login gets `403 HTTPS_REQUIRED`. Sessions live in Postgres. There is no Valkey.
 
@@ -31,7 +31,7 @@ Request body:
     "gstNumber": "string?"
   },
   "units": "imperial | metric (default imperial)",
-  "currency": "CAD | USD (default CAD)",
+  "currency": "CAD (only value accepted; CAD-only per ADR-004)",
   "timezone": "IANA string (default America/Edmonton)",
   "domain": "string? (bare hostname, no scheme)"
 }
@@ -72,4 +72,4 @@ Responses:
 ## Health
 
 - `GET /healthz`: liveness, returns `200 { status: "ok" }`.
-- `GET /readyz`: returns `200 { db, valkey, storage, gotenberg }` when everything is ok, or `503` with the same shape, each value being `ok` or `error`.
+- `GET /readyz`: returns `200 { db, storage, pdf }` when everything is ok, or `503` with the same shape, each value being `ok` or `error` (`pdf` = the in-app headless Chromium pool, ADR-012).
