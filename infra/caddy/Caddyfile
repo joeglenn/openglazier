@@ -1,0 +1,28 @@
+{
+	on_demand_tls {
+		ask http://api:3000/internal/tls-allowed
+	}
+}
+
+(app) {
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	handle {
+		reverse_proxy web:80
+	}
+}
+
+# Public domain, set after install in Settings → Domain; certificate issued on first request.
+https:// {
+	tls {
+		on_demand
+	}
+	import app
+}
+
+# LAN / tailnet / pre-domain access.
+:80 {
+	import app
+}
