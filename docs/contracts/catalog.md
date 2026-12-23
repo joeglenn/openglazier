@@ -1,4 +1,4 @@
-# Catalogue and price-sheet import API contract (v1)
+# Catalogue and price-sheet import API contract (v1.1)
 
 Owner: the catalog branch (Phase 2, Tasks 8–11). Zod schemas: `packages/contracts/src/catalog.ts`. Every route is under `/api` and is authenticated: the shared rules and errors of [`auth-setup.md`](auth-setup.md) v1.3 apply (`409 SETUP_REQUIRED`, `401 UNAUTHENTICATED`, `403 CSRF_FAILED`, `400 VALIDATION_FAILED` with `errors[].path`). Errors are `application/problem+json`.
 
@@ -31,6 +31,18 @@ Tax codes (I11) live under settings, with the same four routes (`DELETE` answers
 | `POST /settings/tax-codes`       | `TaxCodeInput`             | `201 TaxCodeDto` · `409 CONFLICT` (code taken)   |
 | `PUT /settings/tax-codes/:id`    | `TaxCodeInput & {version}` | `200 TaxCodeDto` · `404` · `409`                 |
 | `DELETE /settings/tax-codes/:id` |                            | `204` · `404` · `409`                            |
+
+## Item categories (v1.1)
+
+Job items that are not designs (D20): a category names the fields an item of it carries. Same four routes as above, under `/catalog/item-categories`; the name is unique and `DELETE` is `409 CONFLICT` while a job item uses the category.
+
+| Schema              | Fields                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `ItemField`         | `key` (a slug, unique within the category), `label`, `type`: `length` (ticks) · `text` · `number` |
+| `ItemCategoryInput` | `name`, `fields: ItemField[] = []`                                                                |
+| `ItemCategory`      | `ItemCategoryInput` + `id`, `version`, `imageUrl: string \| null`                                 |
+
+The migration seeds five SYNTHETIC categories (Framed shower, Window / door glass, Cabinet glass, Framed storefront, Security screen), each with `width` (length), `height` (length) and `notes` (text). They are editable.
 
 ## Price books (read-only)
 
@@ -88,3 +100,4 @@ Parsing is inline in the request (in the CPU pool, so the event loop stays free)
 ## Changelog
 
 - v1 (2026-12-23): first version.
+- v1.1 (2026-12-23): item categories.

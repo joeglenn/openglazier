@@ -1,18 +1,19 @@
 import { z } from 'zod';
 
-/** Zod mirror of docs/contracts/catalog.md v1. Routes are relative to `/api`. */
+/** Zod mirror of docs/contracts/catalog.md v1.1. Routes are relative to `/api`. */
 
 export const SHEET_MAX_BYTES = 10 * 1024 * 1024;
 
 const Id = z.uuid();
-const Name = z.string().trim().min(1, 'Required');
+export const Name = z.string().trim().min(1, 'Required');
 const Version = z.object({ version: z.number().int().nonnegative() });
 const Count = z.number().int().nonnegative();
 /** `{ cents: "1860" }`, as `Money.toJSON` writes it. */
 export const MoneySchema = z.object({ cents: z.string().regex(/^-?\d+$/) });
 /** Basis points as an integer string. */
-const Bp = z.string().regex(/^-?\d+$/, 'Whole basis points, e.g. 500 for 5%');
-const withRow = <S extends z.ZodRawShape>(input: z.ZodObject<S>) =>
+export const BpSchema = z.string().regex(/^-?\d+$/, 'Whole basis points, e.g. 500 for 5%');
+const Slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'A lower-case slug such as low-iron');
+export const withRow = <S extends z.ZodRawShape>(input: z.ZodObject<S>) =>
   input.extend({ id: Id, version: z.number().int() });
 
 export const SupplierKindSchema = z.enum(['glass', 'hardware', 'both']);
@@ -26,7 +27,7 @@ export const SupplierSchema = withRow(SupplierInputSchema);
 
 export const GlassProductInputSchema = z.object({
   supplierId: Id,
-  glassType: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'A lower-case slug such as low-iron'),
+  glassType: Slug,
   thicknessTicks: z.number().int().positive(),
   tempered: z.boolean().default(true),
   laminated: z.boolean().default(false),
@@ -65,10 +66,27 @@ export const HardwareStyleSchema = withRow(HardwareStyleInputSchema);
 export const TaxCodeInputSchema = z.object({
   code: Name,
   name: Name,
-  rateBp: Bp,
+  rateBp: BpSchema,
   active: z.boolean().default(true),
 });
 export const TaxCodeSchema = withRow(TaxCodeInputSchema);
+
+// Item categories (D20): job items that are not designs, with their own fields.
+export const ItemFieldSchema = z.object({
+  key: Slug,
+  label: Name,
+  type: z.enum(['length', 'text', 'number']),
+});
+export const ItemCategoryInputSchema = z.object({
+  name: Name,
+  fields: z
+    .array(ItemFieldSchema)
+    .default([])
+    .refine((fs) => new Set(fs.map((f) => f.key)).size === fs.length, 'Field keys must be unique'),
+});
+export const ItemCategorySchema = withRow(ItemCategoryInputSchema).extend({
+  imageUrl: z.string().nullable(),
+});
 
 /** The body of every PUT: the input plus the version that was read. */
 export const updateOf = <S extends z.ZodRawShape>(input: z.ZodObject<S>) =>
@@ -132,7 +150,7 @@ export const LineChangeSchema = z.object({
   key: z.string(),
   from: MoneySchema,
   to: MoneySchema,
-  pctBp: Bp,
+  pctBp: BpSchema,
   suspicious: z.boolean(),
 });
 export const PriceDiffSchema = z.object({
@@ -192,3 +210,6 @@ export type ImportRunSummary = z.infer<typeof ImportRunSummarySchema>;
 export type ImportRun = z.infer<typeof ImportRunSchema>;
 export type CommitResult = z.infer<typeof CommitResultSchema>;
 export type ImportCheck = z.infer<typeof ImportCheckSchema>;
+export type ItemField = z.infer<typeof ItemFieldSchema>;
+export type ItemCategoryInput = z.infer<typeof ItemCategoryInputSchema>;
+export type ItemCategory = z.infer<typeof ItemCategorySchema>;
