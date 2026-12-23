@@ -80,6 +80,7 @@ export function newJob(
     number: `J-${String(db.seq.job).padStart(6, '0')}`,
     createdAt: now(),
     closedAt: null,
+    customStatusId: null,
   };
   db.jobs.push(job);
   return job;

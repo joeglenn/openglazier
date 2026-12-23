@@ -6,6 +6,8 @@ import { catalogHandlers } from './catalog-handlers.js';
 import { crmHandlers } from './crm-handlers.js';
 import { diaryHandlers } from './diary-handlers.js';
 import { salesHandlers } from './sales-handlers.js';
+import { workflowHandlers } from './workflow-handlers.js';
+import { procurementHandlers } from './procurement-handlers.js';
 import { handlers } from './handlers.js';
 
 export async function startMockWorker(): Promise<void> {
@@ -16,6 +18,8 @@ export async function startMockWorker(): Promise<void> {
     ...catalogHandlers,
     ...crmHandlers,
     ...salesHandlers,
+    ...workflowHandlers,
+    ...procurementHandlers,
     ...diaryHandlers,
     ...handlers,
   ).start({

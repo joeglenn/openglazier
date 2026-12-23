@@ -138,3 +138,10 @@ export function loadCatalog(): CatalogDb {
 export function saveCatalog(db: CatalogDb): void {
   localStorage.setItem(MOCK_CATALOG_KEY, JSON.stringify(db));
 }
+
+/** The catalogue mock, saved so its seeded ids (GST, the SAMPLE book) stay put across reads. */
+export function savedCatalog(): CatalogDb {
+  const c = loadCatalog();
+  saveCatalog(c);
+  return c;
+}

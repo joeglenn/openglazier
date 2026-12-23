@@ -28,8 +28,8 @@ import type { Panel } from '@openglazier/core/design-engine';
 import { Money } from '@openglazier/core/units';
 import { quoteOptionTotals } from '@openglazier/pricing';
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import type { z } from 'zod';
-import { loadCatalog, saveCatalog } from './catalog-db.js';
+import { z } from 'zod';
+import { savedCatalog } from './catalog-db.js';
 import { problem } from './catalog-handlers.js';
 import {
   created,
@@ -46,7 +46,16 @@ import {
 } from './crm-handlers.js';
 import { loadDb } from './db.js';
 import { designById } from './design-handlers.js';
-import type { StoredLine, StoredQuote, StoredRevision, WorkDb } from './work-db.js';
+import { poSummary } from './procurement-handlers.js';
+import {
+  jobProgress,
+  jobStatusOf,
+  taskView,
+  type StoredLine,
+  type StoredQuote,
+  type StoredRevision,
+  type WorkDb,
+} from './work-db.js';
 
 /**
  * Stateful MSW mock of docs/contracts/sales.md v1 (jobs, quotes, portal) and the catalog v1.1 item
@@ -99,12 +108,7 @@ const current = (q: StoredQuote): StoredRevision => {
   return r;
 };
 const expired = (q: StoredQuote) => q.expiresAt !== null && Date.parse(q.expiresAt) <= Date.now();
-/** The catalogue mock, saved so its seeded ids (GST, the SAMPLE book) stay put across reads. */
-const catalog = () => {
-  const c = loadCatalog();
-  saveCatalog(c);
-  return c;
-};
+const catalog = savedCatalog;
 const taxCodes = (): TaxCodeDto[] => catalog().taxCodes;
 const money = (m: Money) => ({ cents: m.cents.toString() });
 const amountOf = (l: StoredLine) => money(Money.fromJSON(l.unitPrice).mulFrac(BigInt(l.qty), 1n));
@@ -163,6 +167,18 @@ function flagsOf(db: WorkDb, q: StoredQuote): QuoteFlag[] {
 }
 
 const jobOf = (db: WorkDb, jobId: string) => db.jobs.find((j) => j.id === jobId);
+/** A Job as the api answers it: names joined, status derived (sales.md v1.1). */
+const jobView = (db: WorkDb, j: WorkDb['jobs'][number]) => ({
+  ...j,
+  ...jobStatusOf(db, j),
+  customerName: db.customers.find((c) => c.id === j.customerId)?.name ?? '',
+  siteAddress: db.sites.find((s) => s.id === j.siteId)?.address ?? null,
+});
+// TODO(Task 5): JobInputSchema gains customStatusId; use it as is then.
+const JobWriteSchema = JobInputSchema.extend({
+  customStatusId: z.uuid().nullable().default(null),
+  ...VersionSchema.shape,
+});
 const customerOf = (db: WorkDb, jobId: string) =>
   db.customers.find((c) => c.id === jobOf(db, jobId)?.customerId);
 
@@ -190,7 +206,7 @@ function quoteView(db: WorkDb, q: StoredQuote): Quote {
   });
 }
 
-function quoteSummary(db: WorkDb, q: StoredQuote): QuoteSummary {
+export function quoteSummary(db: WorkDb, q: StoredQuote): QuoteSummary {
   const first = current(q).options[0];
   return {
     id: q.id,
@@ -496,13 +512,11 @@ export const salesHandlers: HttpHandler[] = [
       const p = new URL(request.url).searchParams;
       const q = (p.get('q') ?? '').toLowerCase();
       const customerId = p.get('customerId');
+      const status = p.get('status');
       const rows = db.jobs
-        .map((j) => ({
-          ...j,
-          customerName: db.customers.find((c) => c.id === j.customerId)?.name ?? '',
-          siteAddress: db.sites.find((s) => s.id === j.siteId)?.address ?? null,
-        }))
+        .map((j) => jobView(db, j))
         .filter((j) => customerId === null || j.customerId === customerId)
+        .filter((j) => status === null || j.status.auto === status)
         .filter((j) =>
           [j.number, j.title, j.customerName].some((v) => v.toLowerCase().includes(q)),
         );
@@ -519,8 +533,7 @@ export const salesHandlers: HttpHandler[] = [
       const site = db.sites.find((s) => s.id === b.data.siteId);
       if (b.data.siteId !== null && site?.customerId !== customer.id)
         return invalid('siteId', 'Not a site of this customer');
-      const job = newJob(db, b.data);
-      return created({ ...job, customerName: customer.name, siteAddress: site?.address ?? null });
+      return created(jobView(db, newJob(db, b.data)));
     }),
   ),
   http.get(
@@ -529,28 +542,32 @@ export const salesHandlers: HttpHandler[] = [
       const job = jobOf(db, id);
       if (!job) return notFound('Job');
       return HttpResponse.json({
-        ...job,
-        customerName: db.customers.find((c) => c.id === job.customerId)?.name ?? '',
-        siteAddress: db.sites.find((s) => s.id === job.siteId)?.address ?? null,
+        ...jobView(db, job),
         items: db.items.filter((i) => i.jobId === id).map(itemView),
         quotes: db.quotes.filter((q) => q.jobId === id).map((q) => quoteSummary(db, q)),
+        tasks: db.tasks.filter((t) => t.jobId === id).map((t) => taskView(db, t)),
+        workOrders: db.workOrders.filter((w) => w.jobId === id),
+        purchaseOrders: db.pos
+          .filter((p) => p.jobId === id)
+          .map((p) => poSummary(db, p))
+          .toReversed(),
+        progress: jobProgress(db, job),
       });
     }),
   ),
   http.put(
     '/api/jobs/:id',
     withWork(async ({ db, request, id }) => {
-      const b = await parseBody(request, JobInputSchema.extend(VersionSchema.shape));
+      const b = await parseBody(request, JobWriteSchema);
       if (!b.ok) return b.res;
       const job = jobOf(db, id);
       if (!job) return notFound('Job');
       if (job.version !== b.data.version) return stale('job');
+      const { customStatusId } = b.data;
+      if (customStatusId !== null && !db.customStatuses.some((s) => s.id === customStatusId))
+        return invalid('customStatusId', 'Unknown custom status');
       Object.assign(job, b.data, { version: job.version + 1 });
-      return HttpResponse.json({
-        ...job,
-        customerName: db.customers.find((c) => c.id === job.customerId)?.name ?? '',
-        siteAddress: db.sites.find((s) => s.id === job.siteId)?.address ?? null,
-      });
+      return HttpResponse.json(jobView(db, job));
     }),
   ),
   http.post(

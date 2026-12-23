@@ -5,6 +5,8 @@ import { catalogHandlers } from '../mocks/catalog-handlers.js';
 import { crmHandlers } from '../mocks/crm-handlers.js';
 import { diaryHandlers } from '../mocks/diary-handlers.js';
 import { salesHandlers } from '../mocks/sales-handlers.js';
+import { workflowHandlers } from '../mocks/workflow-handlers.js';
+import { procurementHandlers } from '../mocks/procurement-handlers.js';
 import { handlers } from '../mocks/handlers.js';
 
 export const server = setupServer(
@@ -13,6 +15,8 @@ export const server = setupServer(
   ...catalogHandlers,
   ...crmHandlers,
   ...salesHandlers,
+  ...workflowHandlers,
+  ...procurementHandlers,
   ...diaryHandlers,
   ...handlers,
 );

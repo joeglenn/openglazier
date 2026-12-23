@@ -41,7 +41,7 @@ const OPTS: PriceOptions = {
   minMarginBp: 2_500n,
   labourRatePerHour: Money.cents(8_500n),
 };
-const toBook = (
+export const toBook = (
   b: Omit<PriceBookDto, 'lineCount' | 'status' | 'effectiveFrom' | 'sourceImportRunId'>,
 ) => ({
   id: b.id,

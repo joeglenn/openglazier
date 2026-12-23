@@ -1,18 +1,28 @@
-import type {
-  Acceptance,
-  Contact,
-  Customer,
-  DiaryEntry,
-  ItemCategory,
-  Job,
-  JobItem,
-  Lead,
-  Line,
-  Presentation,
-  QuoteSnapshot,
-  QuoteStatus,
-  QuotingSettings,
-  Site,
+import {
+  jobStatus,
+  type Acceptance,
+  type Contact,
+  type CustomStatus,
+  type Customer,
+  type DashboardSettings,
+  type DiaryEntry,
+  type ItemCategory,
+  type Job,
+  type JobItem,
+  type JobProgress,
+  type JobStatusView,
+  type Lead,
+  type Line,
+  type PoLine,
+  type Presentation,
+  type PurchaseOrder,
+  type QuoteSnapshot,
+  type QuoteStatus,
+  type QuotingSettings,
+  type Rework,
+  type Site,
+  type Task,
+  type WorkOrder,
 } from '@openglazier/contracts';
 
 /**
@@ -46,19 +56,31 @@ export interface StoredQuote {
   createdAt: string;
   updatedAt: string;
 }
+/** `cut`: mock-only, the whole pinned Panel, so the DXF draws what was ordered. */
+export type StoredPoLine = Omit<PoLine, 'stale'> & { cut: unknown };
+export type StoredPo = Omit<
+  PurchaseOrder,
+  'jobNumber' | 'supplierName' | 'supplierEmail' | 'overdue' | 'lines' | 'total'
+> & { lines: StoredPoLine[] };
 export interface WorkDb {
-  seq: { job: number; quote: number };
+  seq: { job: number; quote: number; wo: number; po: number };
   customers: Customer[];
   contacts: Contact[];
   sites: Site[];
   leads: Lead[];
-  jobs: Omit<Job, 'customerName' | 'siteAddress'>[];
+  jobs: Omit<Job, 'customerName' | 'siteAddress' | 'status'>[];
   items: Omit<JobItem, 'designHash'>[];
   quotes: StoredQuote[];
   tokens: { token: string; quoteId: string; expiresAt: string; revoked: boolean }[];
   diary: Omit<DiaryEntry, 'jobNumber'>[];
   settings: QuotingSettings;
   categories: ItemCategory[];
+  customStatuses: CustomStatus[];
+  tasks: Omit<Task, 'blocked'>[];
+  workOrders: WorkOrder[];
+  pos: StoredPo[];
+  reworks: Rework[];
+  dashboard: DashboardSettings | null;
 }
 
 export const MOCK_WORK_KEY = 'og-mock-work';
@@ -76,7 +98,7 @@ export const SYNTHETIC_QUOTING: QuotingSettings = {
 
 function freshWork(): WorkDb {
   return {
-    seq: { job: 0, quote: 0 },
+    seq: { job: 0, quote: 0, wo: 0, po: 0 },
     customers: [],
     contacts: [],
     sites: [],
@@ -87,6 +109,12 @@ function freshWork(): WorkDb {
     tokens: [],
     diary: [],
     settings: SYNTHETIC_QUOTING,
+    customStatuses: [],
+    tasks: [],
+    workOrders: [],
+    pos: [],
+    reworks: [],
+    dashboard: null,
     categories: [
       {
         id: crypto.randomUUID(),
@@ -105,9 +133,72 @@ function freshWork(): WorkDb {
 
 export function loadWork(): WorkDb {
   const raw = localStorage.getItem(MOCK_WORK_KEY);
-  return raw === null ? freshWork() : { ...freshWork(), ...(JSON.parse(raw) as Partial<WorkDb>) };
+  const fresh = freshWork();
+  if (raw === null) return fresh;
+  const stored = JSON.parse(raw) as Partial<WorkDb>;
+  return { ...fresh, ...stored, seq: { ...fresh.seq, ...stored.seq } };
 }
 
 export function saveWork(db: WorkDb): void {
   localStorage.setItem(MOCK_WORK_KEY, JSON.stringify(db));
 }
+
+const latest = (ts: readonly (string | null)[]) =>
+  ts.reduce<string | null>((a, t) => (t !== null && (a === null || t > a) ? t : a), null);
+const earliest = (ts: readonly (string | null)[]) =>
+  ts.reduce<string | null>((a, t) => (t !== null && (a === null || t < a) ? t : a), null);
+
+/** `v_job_progress` (migration 0007) over the mock state: drafts and cancelled POs never count. */
+export function jobProgress(db: WorkDb, job: WorkDb['jobs'][number]): JobProgress {
+  const quotes = db.quotes.filter((q) => q.jobId === job.id);
+  const wos = (kind: WorkOrder['kind']) =>
+    db.workOrders
+      .filter((w) => w.jobId === job.id && w.kind === kind && w.status === 'COMPLETED')
+      .map((w) => w.completedAt);
+  const live = db.pos.filter(
+    (p) => p.jobId === job.id && p.status !== 'DRAFT' && p.status !== 'CANCELLED',
+  );
+  const every = (ok: (p: StoredPo) => boolean, at: (p: StoredPo) => string | null) =>
+    live.length > 0 && live.every(ok) ? latest(live.map(at)) : null;
+  return {
+    createdAt: job.createdAt,
+    closedAt: job.closedAt,
+    quoteSentAt: earliest(quotes.map((q) => q.sentAt)),
+    acceptedAt: latest(
+      quotes.filter((q) => q.status === 'ACCEPTED').map((q) => q.acceptance?.acceptedAt ?? null),
+    ),
+    measuredAt: latest(wos('measure')),
+    orderedAt: earliest(live.map((p) => p.sentAt)),
+    allAcknowledgedAt: every(
+      (p) => p.acknowledgedAt !== null,
+      (p) => p.acknowledgedAt,
+    ),
+    materialsReadyAt: every(
+      (p) => p.status === 'RECEIVED',
+      (p) => p.receivedAt,
+    ),
+    installedAt: latest(wos('install')),
+    invoicedAt: null,
+    paidAt: null,
+    invoiceOverdueSince: null,
+  };
+}
+
+/** The job's `status` and `customStatusId`, derived with the shared `jobStatus`. */
+export function jobStatusOf(
+  db: WorkDb,
+  job: WorkDb['jobs'][number],
+): { status: JobStatusView; customStatusId: string | null } {
+  const { status, since } = jobStatus(jobProgress(db, job));
+  const c = db.customStatuses.find((s) => s.id === job.customStatusId);
+  return {
+    status: { auto: status, since, custom: c ? { id: c.id, name: c.name, color: c.color } : null },
+    customStatusId: c?.id ?? null,
+  };
+}
+
+/** A task's `blocked`: some task it depends on is still open. */
+export const taskView = (db: WorkDb, t: WorkDb['tasks'][number]): Task => ({
+  ...t,
+  blocked: t.dependsOn.some((d) => db.tasks.find((x) => x.id === d)?.status === 'OPEN'),
+});
