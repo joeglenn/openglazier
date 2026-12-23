@@ -244,7 +244,13 @@ export function SchedulePage() {
         : monthTitle.format(new Date(`${monthOf(date)}T12:00:00Z`));
 
   return (
-    <Stack gap="sm">
+    // A drag that ends anywhere (dropped outside, Escape) forgets what was picked up.
+    <Stack
+      gap="sm"
+      onDragEnd={() => {
+        drag.current = null;
+      }}
+    >
       <Group justify="space-between">
         <Title order={2}>Schedule</Title>
         <Group gap="xs">
