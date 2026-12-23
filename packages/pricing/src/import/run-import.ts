@@ -54,12 +54,14 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
     };
     const stopAt = spec.stopAt === undefined ? undefined : new RegExp(spec.stopAt, 'i');
     let found = false;
+    // A PDF table runs on over page breaks that do not repeat the header, until stopAt.
+    let carried: readonly string[] | undefined;
 
     for (const [tableIndex, t] of tables.entries()) {
       const h = t.rows.findIndex(isHeader);
-      if (h < 0) continue;
+      if (h < 0 && carried === undefined) continue;
       found = true;
-      const header = (t.rows[h] ?? []).map(normaliseHeader);
+      const header = h < 0 ? (carried ?? []) : (t.rows[h] ?? []).map(normaliseHeader);
       const col = (name: string) => {
         const i = header.indexOf(normaliseHeader(name));
         if (i < 0) {
@@ -177,10 +179,14 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
         };
       }
 
+      carried = profile.source === 'pdf' ? header : undefined;
       for (let r = h + 1; r < t.rows.length; r++) {
         const row = t.rows[r] ?? [];
         const sourceRow = t.sourceRows[r] ?? r + 1;
-        if (stopAt?.test((row[0] ?? '').trim())) break;
+        if (stopAt?.test((row[0] ?? '').trim())) {
+          carried = undefined;
+          break;
+        }
         if (row.every((cell) => cell.trim() === '') || isHeader(row)) continue;
         if (skipRows.some((re) => re.test(row.join(' ')))) continue;
         emit(row, (code, message) => errors.push({ table: tableIndex, sourceRow, code, message }));

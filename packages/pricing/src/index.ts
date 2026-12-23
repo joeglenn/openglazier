@@ -39,3 +39,7 @@ export {
   type RowErrorCode,
 } from './import/profile.js';
 export { runImport } from './import/run-import.js';
+export { bowRiverProfile } from './import/profiles/synthetic/bow-river.js';
+export { chinookProfile } from './import/profiles/synthetic/chinook.js';
+export { northlineProfile } from './import/profiles/synthetic/northline.js';
+export { prairieProfile } from './import/profiles/synthetic/prairie.js';

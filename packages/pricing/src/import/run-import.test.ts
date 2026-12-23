@@ -162,6 +162,33 @@ describe('runImport row errors', () => {
     expect(stopped.lines.map((l) => l.targetKey)).toEqual(['NH-1']);
   });
 
+  it('a PDF page without a repeated header continues the previous page’s table', () => {
+    const pdf = { ...northlineProfile, source: 'pdf' as const };
+    const page2 = table([row('NH-2', '$2.00'), row('NH-3', 'oops')], { page: 2 });
+    const r = runImport(
+      [table([['Title'], HEADER, row('NH-1', '$1.00')], { page: 1 }), page2],
+      pdf,
+    );
+    expect(r.lines.map((l) => l.targetKey)).toEqual(['NH-1', 'NH-2']);
+    expect(r.errors).toEqual([
+      expect.objectContaining({ table: 1, sourceRow: 2, code: 'BAD_PRICE' }),
+    ]);
+    // stopAt ends the table, so nothing carries onto the next page.
+    const stopped = runImport([table([HEADER, row('NH-1', '$1.00'), ['END']]), page2], {
+      ...pdf,
+      tables: pdf.tables.map((t) => ({ ...t, stopAt: '^END$' })),
+    });
+    expect(stopped.lines.map((l) => l.targetKey)).toEqual(['NH-1']);
+  });
+
+  it('a CSV/XLSX table without the header is never read with another table’s header', () => {
+    const r = runImport(
+      [table([HEADER, row('NH-1', '$1.00')]), table([row('NH-2', '$2.00')], { sheet: 'B' })],
+      northlineProfile,
+    );
+    expect(r.lines.map((l) => l.targetKey)).toEqual(['NH-1']);
+  });
+
   it('a grid row with an unreadable thickness is BAD_THICKNESS', () => {
     const grid = prairieProfile.tables.slice(0, 1);
     const t = table([

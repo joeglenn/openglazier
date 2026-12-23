@@ -27,6 +27,8 @@ export const ImportProfile = z.object({
   supplierId: z.string(),
   version: z.number().int().positive(),
   source: z.enum(['csv', 'xlsx', 'pdf']),
+  /** PDF only: left edge (pt) of each column; text items left of the first fall in column 0. */
+  pdfColumnsX: z.array(z.number()).min(1).optional(),
   tables: z.array(
     z.discriminatedUnion('layout', [
       z.object({
