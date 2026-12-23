@@ -1,4 +1,6 @@
-# Auth and setup API contract (v1)
+# Auth and setup API contract (v1.1)
+
+**Cookies:** `og_session` is httpOnly, SameSite=Lax, Path=/. It is marked `Secure` when the request arrived over HTTPS (`X-Forwarded-Proto: https`, trusted only from Caddy). Over plain HTTP the API accepts login only from private/tailnet client IPs (RFC 1918, 100.64.0.0/10, loopback), which is how the dev box dev works. Any other plain-HTTP login gets `403 HTTPS_REQUIRED`. Sessions live in Postgres. There is no Valkey.
 
 Owner: integrator. The api-auth branch implements it and the web-shell branch consumes it. Every route is under `/api`. Errors are `application/problem+json` (RFC 9457). Every non-GET request must send the `x-csrf-token` header, set to the value of the `og_csrf` cookie, except `POST /api/setup` and `POST /api/auth/login`. Those two are pre-session, so they check the `Origin` header instead.
 
@@ -54,18 +56,18 @@ Responses:
 
 ## Settings
 
-| Route                             | Request                                          | Response                                                                                           |
-| --------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `GET /api/settings/company`       |                                                  | `200 { name?, phone?, email?, address?, gstNumber?, logoUrl?, units, currency, timezone }`         |
-| `PUT /api/settings/company`       | same shape without `logoUrl`                     | `200` (same shape)                                                                                 |
-| `PUT /api/settings/company/logo`  | multipart, field `file` (png/jpeg/svg, max 2 MB) | `200 { logoUrl }`                                                                                  |
-| `GET /api/settings/instance`      |                                                  | `200 { domain?, publicBaseUrl? }`                                                                  |
-| `POST /api/settings/domain/check` | `{ domain }`                                     | `200 { domain, addresses: string[], serverAddresses: string[], pointsHere: boolean }`              |
-| `PUT /api/settings/domain`        | `{ domain: string \| null }`                     | `200 { domain?, publicBaseUrl? }`. Saving is allowed even when `pointsHere` is false; the UI warns |
+| Route                             | Request                                                                                             | Response                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `GET /api/settings/company`       |                                                                                                     | `200 { name?, phone?, email?, address?, gstNumber?, logoUrl?, units, currency, timezone }`         |
+| `PUT /api/settings/company`       | same shape without `logoUrl`                                                                        | `200` (same shape)                                                                                 |
+| `PUT /api/settings/company/logo`  | multipart, field `file` (png/jpeg only, max 2 MB; no SVG, to avoid stored XSS on the public portal) | `200 { logoUrl }`                                                                                  |
+| `GET /api/settings/instance`      |                                                                                                     | `200 { domain?, publicBaseUrl? }`                                                                  |
+| `POST /api/settings/domain/check` | `{ domain }`                                                                                        | `200 { domain, addresses: string[], serverAddresses: string[], pointsHere: boolean }`              |
+| `PUT /api/settings/domain`        | `{ domain: string \| null }`                                                                        | `200 { domain?, publicBaseUrl? }`. Saving is allowed even when `pointsHere` is false; the UI warns |
 
 ## Internal (Docker network only, never routed by Caddy)
 
-`GET /internal/tls-allowed?domain=<host>` returns `200` if `<host>` equals the configured domain, otherwise `403`.
+`GET /internal/tls-allowed?domain=<host>` returns `200` if `<host>`, lower-cased with any trailing dot removed, equals the configured domain, otherwise `403`. `www.` is not added automatically. Saved domains are normalised the same way (lowercase, no trailing dot, no scheme or port).
 
 ## Health
 
