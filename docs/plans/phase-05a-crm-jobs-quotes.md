@@ -190,6 +190,16 @@ Run: the same command. Expected: PASS (4 tests), then the gate.
 git add docs/contracts packages/contracts && git commit -m "docs(contract): crm, sales (+portal), diary v1; catalog v1.1 item categories; zod mirrors"
 ```
 
+**Deviations (as built):**
+
+- crm.ts also exports `ContactSchema` and `SiteSchema` (`withRow(…)` + `customerId`), which `CustomerDetailSchema` needs.
+- Public text is capped at the trust boundary: lead `name` ≤ 200, `jobType` ≤ 100, `roughSize` ≤ 200, `message` ≤ 5000, `address` ≤ 500; diary tags 1–50 characters, at most 20; `QuoteHeaderUpdate.coverNote` ≤ 10 000 and `terms` ≤ 20 000.
+- The snapshot's money objects are strict too (`MoneySchema.strict()`), so `{ cents, cost }` also fails; the test checks a `cost` key at the line, option and top level.
+- The Chromium-down code is the existing `EXTERNAL_SERVICE_ERROR` (from `ExternalServiceError`), not `EXTERNAL_SERVICE`.
+- `PUT /settings/quoting` takes `QuotingSettings` without a `version`, like `PUT /settings/company`.
+- The Turnstile failure path is `turnstile` (Task 7), not `cf-turnstile-response`.
+- catalog.md v1.1 also lists Task 9's `PUT /catalog/item-categories/:id/image`.
+
 ---
 
 ### Task 2: Schema `0005_crm_sales` and foundation wiring
@@ -286,6 +296,16 @@ Run: the same command, then the gate. Expected: PASS; the contract and route-tab
 ```bash
 git add apps/api && git commit -m "feat(api): 0005_crm_sales schema with frozen revisions and append-only diary; JobQueue and PdfRenderer in AppDeps; sharp, sniffing, rate limit"
 ```
+
+**Deviations (as built):**
+
+- `unavailablePdf` throws `new ExternalServiceError('chromium', true, …)`: `retriable: true` is what makes it the contract's `503` (false would be `502`).
+- `customers.type` is an enum `customer_type`, like `supplier_kind`. `job_items.qty` gets `CHECK > 0` too. The diary trigger is one `BEFORE UPDATE OR DELETE` trigger.
+- Cross-context foreign keys are real Prisma relations, so `Design` gains `jobItems`/`lineItems` and `PriceBook` gains `lineItems` (one back-relation line each, outside the new blocks). Everything else is in three contiguous blocks: `// ── crm`, `// ── sales`, `// ── diary` (`ItemCategory` sits in the crm block, labelled catalog D20).
+- The migration's base SQL comes from `prisma migrate diff --from-schema-datamodel <main's schema> --to-schema-datamodel prisma/schema.prisma --script`; the generated `tsv`, GIN index, CHECKs, triggers and seeds are appended by hand.
+- `createRecordingJobQueue` (in `test-app.ts`) exposes `sent: { queue, data }[]`.
+- The schema test seeds a draft revision and sends it first, so it also proves a draft can still be written.
+- `registerRateLimit` keeps counters in process memory (one app process); marked as a shortcut.
 
 ---
 

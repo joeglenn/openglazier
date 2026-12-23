@@ -7,11 +7,19 @@ const config = { trustedProxies: ['127.0.0.1/32', '::1/128'], plainHttpClients: 
 const app = createServer(pino({ level: 'silent' }));
 
 beforeAll(async () => {
-  await registerRateLimit(app, config);
-  app.get('/api/_limited', { config: { rateLimit: { max: 1, timeWindow: '1 minute' } } }, () => ({
-    ok: true,
-  }));
-  app.get('/api/_open', () => ({ ok: true }));
+  // As buildApp does it: not awaited, with the routes in plugins registered after it.
+  void registerRateLimit(app, config);
+  void app.register((scope, _opts, done) => {
+    scope.get(
+      '/api/_limited',
+      { config: { rateLimit: { max: 1, timeWindow: '1 minute' } } },
+      () => ({
+        ok: true,
+      }),
+    );
+    scope.get('/api/_open', () => ({ ok: true }));
+    done();
+  });
   await app.ready();
 });
 afterAll(() => app.close());
