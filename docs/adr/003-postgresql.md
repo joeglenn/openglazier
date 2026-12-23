@@ -9,7 +9,7 @@ Quotes, jobs, invoices and payments are relational and need transactions, constr
 
 ## Decision
 
-Use PostgreSQL 16 via Prisma as the only system of record. Valkey holds sessions and queues only; MinIO holds binary objects only.
+Use PostgreSQL 16 via Prisma as the only system of record. Valkey holds sessions and queues only; uploaded binaries live in object storage behind the `ObjectStorage` port (local filesystem volume by default, S3-compatible optional; see ADR-010).
 
 ## Consequences
 
