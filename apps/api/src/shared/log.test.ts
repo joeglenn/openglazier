@@ -14,6 +14,8 @@ describe('createLogger', () => {
     expect(maskUrl('/api/portal/abc_DEF-123/pdf?x=1')).toBe('/api/portal/[token]/pdf?x=1');
     expect(maskUrl('/api/portal/abc?x=1')).toBe('/api/portal/[token]?x=1');
     expect(maskUrl('/api/quotes/1')).toBe('/api/quotes/1');
+    expect(maskUrl('/api/appointments/abc/confirm')).toBe('/api/appointments/[token]/confirm');
+    expect(maskUrl('/api/calendar/abc')).toBe('/api/calendar/[token]');
   });
 
   it('a portal request never logs the raw token', async () => {

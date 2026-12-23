@@ -13,7 +13,7 @@ import { createSetupService } from './modules/account/setup.service.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import type { TestDb } from './shared/db/test-db.js';
-import type { JobQueue } from './shared/jobs/job-queue.js';
+import type { JobQueue, SendOptions } from './shared/jobs/job-queue.js';
 import type { JobData, QueueName } from './shared/jobs/queues.js';
 import { createFakePdfRenderer } from './shared/pdf/pdf-renderer.js';
 import { createFsStorage } from './shared/storage/object-storage.js';
@@ -39,7 +39,7 @@ export function buildTestApp(): FastifyInstance {
 }
 
 export interface RecordingJobQueue extends JobQueue {
-  readonly sent: { queue: QueueName; data: JobData[QueueName] }[];
+  readonly sent: { queue: QueueName; data: JobData[QueueName]; opts: SendOptions }[];
 }
 
 /** shortcut: ignores `tx`, so a send inside a transaction that later rolls back is still recorded. */
@@ -47,8 +47,8 @@ export function createRecordingJobQueue(): RecordingJobQueue {
   const sent: RecordingJobQueue['sent'] = [];
   return {
     sent,
-    send(_tx, queue, data) {
-      sent.push({ queue, data });
+    send(_tx, queue, data, opts = {}) {
+      sent.push({ queue, data, opts });
       return Promise.resolve();
     },
   };

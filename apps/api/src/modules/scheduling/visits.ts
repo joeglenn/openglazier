@@ -40,6 +40,7 @@ export const VISIT_FLOW: Transitions<VisitStatus, VisitEvent> = {
 
 const SCHEDULABLE: readonly string[] = ['DRAFT', 'ISSUED'] satisfies WorkOrderStatus[];
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
 export const VISIT_INCLUDE = {
   workOrder: { include: { job: { include: { customer: true, site: true } } } },
@@ -104,6 +105,42 @@ function toVisit(r: VisitRow, conflicts: Conflict[]): Visit {
 /** Live: not cancelled and its work order still schedulable (scheduling.md). */
 export const isLive = (r: { status: string; workOrder: { status: string } }): boolean =>
   r.status !== 'CANCELLED' && SCHEDULABLE.includes(r.workOrder.status);
+
+/** Queue (or not) the reminder for this visit's current start; call inside the write's transaction. */
+export async function queueReminder(
+  tx: Tx,
+  jobs: JobQueue,
+  v: { id: string; startsAt: Date },
+  hoursBefore: number,
+  now: Date,
+): Promise<void> {
+  if (hoursBefore === 0 || v.startsAt <= now) return;
+  const startsAt = v.startsAt.toISOString();
+  // shortcut: email.send is a standard-policy queue, where pg-boss does not enforce singletonKey, so
+  // moving a visit away and back to the same start before its reminder fires sends it twice; switch
+  // to an upsert by key if that ever matters. The worker's re-check drops every other stale job.
+  await jobs.send(
+    tx,
+    'email.send',
+    { template: 'visit.reminder', visitId: v.id, startsAt },
+    {
+      startAfter: new Date(Math.max(now.getTime(), v.startsAt.getTime() - hoursBefore * HOUR_MS)),
+      singletonKey: `visit.reminder:${v.id}:${startsAt}`,
+    },
+  );
+}
+
+/** The worker's check: true only if the visit still starts at `startsAt` and is live. */
+export async function visitReminderDue(
+  db: PrismaClient,
+  data: { visitId: string; startsAt: string },
+): Promise<boolean> {
+  const v = await db.visit.findUnique({
+    where: { id: data.visitId },
+    include: { workOrder: true },
+  });
+  return v !== null && isLive(v) && v.startsAt.getTime() === Date.parse(data.startsAt);
+}
 
 export interface VisitService {
   list(q: VisitListQuery): Promise<Visit[]>;
@@ -218,6 +255,14 @@ export function createVisitService(deps: VisitDeps): VisitService {
     return v;
   }
 
+  const reminder = async (tx: Tx, v: { id: string; startsAt: Date }) =>
+    queueReminder(
+      tx,
+      deps.jobs,
+      v,
+      (await readSchedulingSettings(tx)).reminderHoursBefore,
+      deps.clock(),
+    );
   const diary = (tx: Tx, jobId: string, body: string) =>
     addEntry(tx, { jobId, kind: 'system', body });
   const line = (what: string, wo: { kind: string; number: string }, at: Date, tz: string) =>
@@ -290,7 +335,7 @@ export function createVisitService(deps: VisitDeps): VisitService {
         const tz = await companyZone(tx);
         await syncScheduledFor(tx, woId, tz);
         await diary(tx, wo.jobId, line('Visit booked', wo, v.startsAt, tz));
-        // TODO(Task 7): queue the reminder.
+        await reminder(tx, v);
         return v.id;
       });
       return one(id);
@@ -326,7 +371,7 @@ export function createVisitService(deps: VisitDeps): VisitService {
         const tz = await companyZone(tx);
         await syncScheduledFor(tx, v.workOrderId, tz);
         await diary(tx, v.workOrder.jobId, line('Visit moved', v.workOrder, startsAt, tz));
-        // TODO(Task 7): queue the reminder.
+        await reminder(tx, { id, startsAt });
       });
       return one(id);
     },

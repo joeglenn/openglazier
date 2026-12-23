@@ -1,4 +1,6 @@
 import {
+  AppointmentChangeSchema,
+  AppointmentConfirmSchema,
   BlockedTimeInputSchema,
   BlockedTimeUpdateSchema,
   CrewMemberInputSchema,
@@ -12,15 +14,33 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { Config } from '../../config.js';
+import { originOf } from '../sales/index.js';
+import type { AppointmentService } from './appointments.js';
 import type { SchedulingService } from './service.js';
 import type { VisitService } from './visits.js';
 
 const params = z.object({ id: z.uuid() });
+// A plain string: a pattern here would make a malformed token a 400 instead of the same 404.
+const tokenParams = z.object({ token: z.string() });
+// The quote portal's limits (sales.md): public routes are per client IP.
+const reads = { rateLimit: { max: 60, timeWindow: '1 minute' } };
+const writes = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
 /** docs/contracts/scheduling.md: the owner's routes. */
 export function schedulingRoutes(
   app: FastifyInstance,
-  { scheduling, visits }: { scheduling: SchedulingService; visits: VisitService },
+  {
+    scheduling,
+    visits,
+    appointments,
+    config,
+  }: {
+    scheduling: SchedulingService;
+    visits: VisitService;
+    appointments: AppointmentService;
+    config: Config;
+  },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const { crew, blocks } = scheduling;
@@ -68,6 +88,25 @@ export function schedulingRoutes(
   );
   r.post('/api/visits/:id/cancel', { schema: { params, body: VersionSchema } }, (req) =>
     visits.cancel(req.params.id, req.body.version),
+  );
+
+  r.post('/api/visits/:id/appointment-link', { schema: { params } }, async (req, reply) =>
+    reply.code(201).send(await appointments.link(req.params.id, originOf(req, config))),
+  );
+
+  // Public: the link's token is the credential (scheduling.md, public routes).
+  r.get('/api/appointments/:token', { config: reads, schema: { params: tokenParams } }, (req) =>
+    appointments.view(req.params.token),
+  );
+  r.post(
+    '/api/appointments/:token/confirm',
+    { config: writes, schema: { params: tokenParams, body: AppointmentConfirmSchema } },
+    (req) => appointments.confirm(req.params.token, req.body),
+  );
+  r.post(
+    '/api/appointments/:token/request-change',
+    { config: writes, schema: { params: tokenParams, body: AppointmentChangeSchema } },
+    (req) => appointments.requestChange(req.params.token, req.body),
   );
 
   r.get('/api/settings/scheduling', () => scheduling.settings());

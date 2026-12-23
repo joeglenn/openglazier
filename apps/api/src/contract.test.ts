@@ -109,6 +109,10 @@ import {
   CrewMemberUpdateSchema,
   SCHEDULING_DEFAULTS,
   SchedulingSettingsSchema,
+  AppointmentChangeSchema,
+  AppointmentConfirmSchema,
+  AppointmentLinkSchema,
+  PortalAppointmentSchema,
   UnscheduledWorkOrderSchema,
   VisitCreateSchema,
   VisitSchema,
@@ -2064,6 +2068,83 @@ describe('auth-setup contract v1.3', () => {
       await ok(cancel(1), 200, VisitSchema);
       await problem(cancel(2), 409, 'ILLEGAL_TRANSITION');
       await problem(put(2), 409, 'ILLEGAL_TRANSITION');
+    });
+
+    it('appointments', async () => {
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Appointment Contract', type: 'residential' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-AC1', customerId: customer.id, title: 'Appointments' },
+      });
+      const wo = await db.prisma.workOrder.create({
+        data: { jobId: job.id, number: 'WO-AC1', kind: 'install', status: 'ISSUED' },
+      });
+      const v = await ok(
+        {
+          method: 'POST',
+          url: `/api/work-orders/${wo.id}/visits`,
+          route: '/api/work-orders/:id/visits',
+          payload: VisitCreateSchema.parse({
+            startsAt: '2027-03-02T16:00:00.000Z',
+            endsAt: '2027-03-02T20:00:00.000Z',
+          }),
+          auth,
+        },
+        201,
+        VisitSchema,
+      );
+      const link = (id: string) => ({
+        method: 'POST' as const,
+        url: `/api/visits/${id}/appointment-link`,
+        route: '/api/visits/:id/appointment-link',
+        payload: {},
+        auth,
+      });
+      const { url } = await ok(link(v.id), 201, AppointmentLinkSchema);
+      await problem(link(noId), 404, 'NOT_FOUND');
+      const token = url.split('/a/')[1] ?? '';
+      const page = (tok: string) => ({
+        url: `/api/appointments/${tok}`,
+        route: '/api/appointments/:token',
+      });
+      await ok(page(token), 200, PortalAppointmentSchema);
+      await problem(page('nope'), 404, 'NOT_FOUND');
+      const confirm = (startsAt: string) => ({
+        method: 'POST' as const,
+        url: `/api/appointments/${token}/confirm`,
+        route: '/api/appointments/:token/confirm',
+        payload: AppointmentConfirmSchema.parse({ startsAt }),
+      });
+      await problem(confirm('2027-03-02T17:00:00.000Z'), 409, 'APPOINTMENT_CHANGED');
+      await ok(confirm(v.startsAt), 200, PortalAppointmentSchema);
+      const change = {
+        method: 'POST' as const,
+        url: `/api/appointments/${token}/request-change`,
+        route: '/api/appointments/:token/request-change',
+        payload: AppointmentChangeSchema.parse({ message: 'Mornings only' }),
+      };
+      await ok(change, 200, PortalAppointmentSchema);
+      await problem({ ...change, payload: { message: ' ' } }, 400, 'VALIDATION_FAILED');
+      const current = await ok(
+        { url: `/api/visits/${v.id}`, route: '/api/visits/:id', auth },
+        200,
+        VisitSchema,
+      );
+      await ok(
+        {
+          method: 'POST',
+          url: `/api/visits/${v.id}/cancel`,
+          route: '/api/visits/:id/cancel',
+          payload: { version: current.version },
+          auth,
+        },
+        200,
+        VisitSchema,
+      );
+      await problem(link(v.id), 409, 'ILLEGAL_TRANSITION');
+      await problem(confirm(v.startsAt), 409, 'ILLEGAL_TRANSITION');
+      await problem(change, 409, 'ILLEGAL_TRANSITION');
     });
   });
 

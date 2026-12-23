@@ -2,4 +2,5 @@
 export { schedulingRoutes } from './routes.js';
 export { createSchedulingService, type SchedulingService } from './service.js';
 export { createRoutingService, type RoutingService } from './routing.js';
-export { createVisitService, type VisitService } from './visits.js';
+export { createVisitService, visitReminderDue, type VisitService } from './visits.js';
+export { createAppointmentService, type AppointmentService } from './appointments.js';

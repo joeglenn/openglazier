@@ -21,25 +21,26 @@ import { addEntry } from '../../diary/index.js';
 import { QuoteExpiredError } from '../domain/quote.js';
 import { QUOTE_FLOW } from '../domain/quote-status.js';
 import { loadQuote } from '../infrastructure/quote.repo.js';
-import { baseUrl, companyBranding, hashToken, portalUrl } from './links.js';
+import { baseUrl, companyBranding, hashToken, portalUrl, type TokenKind } from './links.js';
 import { markLost } from './quotes.js';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 // Like the company logo in Settings: re-signed on every view.
 const LOGO_URL_TTL_S = 7 * 86_400;
 
-/** The quote a live link opens; a malformed, unknown, expired or revoked token is null. */
+/** What a live link of `kind` opens; a malformed, unknown, expired, revoked or other-kind token is null. */
 export async function findToken(
   db: Tx,
   raw: string,
   now: Date,
-): Promise<{ quoteId: string; tokenId: string } | null> {
+  kind: TokenKind = 'quote',
+): Promise<{ subjectId: string; tokenId: string } | null> {
   if (!TOKEN.test(raw)) return null;
   const row = await db.portalToken.findUnique({ where: { tokenHash: hashToken(raw) } });
-  if (row?.subjectKind !== 'quote' || row.revokedAt !== null || row.expiresAt <= now) {
+  if (row?.subjectKind !== kind || row.revokedAt !== null || row.expiresAt <= now) {
     return null;
   }
-  return { quoteId: row.subjectId, tokenId: row.id };
+  return { subjectId: row.subjectId, tokenId: row.id };
 }
 
 /** One answer for every bad link, so a guess learns nothing (spec §6 item 5). */
@@ -110,9 +111,9 @@ export function createPortalService(deps: PortalDeps): PortalService {
     const tok = await findToken(tx, raw, now);
     if (tok === null) throw badLink();
     const [row] = await tx.$queryRaw<{ status: QuoteStatus; expires_at: Date | null }[]>`
-      SELECT status, expires_at FROM quotes WHERE id = ${tok.quoteId}::uuid FOR UPDATE`;
+      SELECT status, expires_at FROM quotes WHERE id = ${tok.subjectId}::uuid FOR UPDATE`;
     if (row === undefined) throw badLink();
-    return { ...tok, status: row.status, expiresAt: row.expires_at };
+    return { quoteId: tok.subjectId, status: row.status, expiresAt: row.expires_at };
   }
 
   return {
@@ -125,7 +126,7 @@ export function createPortalService(deps: PortalDeps): PortalService {
           await tx.portalToken.update({ where: { id: tok.tokenId }, data: { lastViewedAt: now } });
           // The status in the WHERE makes the first view the only one that counts.
           const { count } = await tx.quote.updateMany({
-            where: { id: tok.quoteId, status: 'SENT' },
+            where: { id: tok.subjectId, status: 'SENT' },
             data: {
               status: transition(QUOTE_FLOW, 'SENT', 'view'),
               viewedAt: now,
@@ -133,11 +134,11 @@ export function createPortalService(deps: PortalDeps): PortalService {
             },
           });
           if (count === 1) {
-            const { jobId } = await tx.quote.findUniqueOrThrow({ where: { id: tok.quoteId } });
+            const { jobId } = await tx.quote.findUniqueOrThrow({ where: { id: tok.subjectId } });
             await addEntry(tx, { jobId, kind: 'system', body: 'Quote viewed online' });
           }
         }
-        return portalQuote(tx, tok.quoteId, now);
+        return portalQuote(tx, tok.subjectId, now);
       }),
 
     accept: (raw, { optionId, name, notes }, client) =>
@@ -196,7 +197,7 @@ export function createPortalService(deps: PortalDeps): PortalService {
       prisma.$transaction(async (tx) => {
         const tok = await findToken(tx, raw, clock());
         if (tok === null) throw badLink();
-        const { jobId } = await tx.quote.findUniqueOrThrow({ where: { id: tok.quoteId } });
+        const { jobId } = await tx.quote.findUniqueOrThrow({ where: { id: tok.subjectId } });
         // Pinned, so it stays on top of the job until the owner deals with it (G2).
         await addEntry(tx, {
           jobId,
@@ -205,13 +206,13 @@ export function createPortalService(deps: PortalDeps): PortalService {
           pinned: true,
           tags: ['customer-question'],
         });
-        await jobs.send(tx, 'email.send', { template: 'quote.question', quoteId: tok.quoteId });
+        await jobs.send(tx, 'email.send', { template: 'quote.question', quoteId: tok.subjectId });
       }),
 
     async pdf(raw, origin) {
       const tok = await findToken(prisma, raw, clock());
       if (tok === null) throw badLink();
-      const { snapshot } = await sentRevision(prisma, tok.quoteId);
+      const { snapshot } = await sentRevision(prisma, tok.subjectId);
       const html = quoteHtml(snapshot, await companyBranding(prisma, storage), {
         portalUrl: portalUrl(await baseUrl(prisma, origin), raw),
         draft: false,

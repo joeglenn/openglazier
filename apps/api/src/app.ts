@@ -35,6 +35,7 @@ import {
 } from './modules/procurement/index.js';
 import { reportingRoutes } from './modules/reporting/routes.js';
 import {
+  createAppointmentService,
   createRoutingService,
   createSchedulingService,
   createVisitService,
@@ -207,6 +208,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(schedulingRoutes, {
     scheduling: createSchedulingService({ prisma }),
     visits: createVisitService({ prisma, routing, jobs: deps.jobs, clock }),
+    appointments: createAppointmentService({ prisma, jobs: deps.jobs, clock }),
+    config,
   });
   return app;
 }

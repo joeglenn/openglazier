@@ -9,16 +9,20 @@ const DAY_MS = 86_400_000;
 
 export const hashToken = (raw: string): string => createHash('sha256').update(raw).digest('hex');
 
-/** 256 random bits for the link; only the sha256 is stored, so a database leak opens no quote. */
+/** `portal_tokens.subject_kind`: a quote, a visit (appointment page) or the calendar feed. */
+export type TokenKind = 'quote' | 'visit' | 'calendar';
+
+/** 256 random bits for the link; only the sha256 is stored, so a database leak opens nothing. */
 export async function mintToken(
   tx: Tx,
-  quoteId: string,
+  subjectId: string,
   now: Date,
+  kind: TokenKind = 'quote',
+  expiresAt = new Date(now.getTime() + TOKEN_DAYS * DAY_MS),
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString('base64url');
-  const expiresAt = new Date(now.getTime() + TOKEN_DAYS * DAY_MS);
   await tx.portalToken.create({
-    data: { tokenHash: hashToken(token), subjectKind: 'quote', subjectId: quoteId, expiresAt },
+    data: { tokenHash: hashToken(token), subjectKind: kind, subjectId, expiresAt },
   });
   return { token, expiresAt };
 }

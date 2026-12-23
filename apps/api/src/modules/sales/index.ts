@@ -8,5 +8,7 @@ export { createStatusService } from './application/statuses.js';
 export { createTaskService, dueTasks } from './application/tasks.js';
 export { createWorkOrderService, syncScheduledFor } from './application/work-orders.js';
 export { salesRoutes } from './interface/routes.js';
-export { createPortalService } from './application/portal.js';
+export { createPortalService, findToken } from './application/portal.js';
+export { baseUrl, companyBranding, mintToken } from './application/links.js';
+export { originOf, sendPdf } from './interface/routes.js';
 export { portalRoutes } from './interface/portal.routes.js';

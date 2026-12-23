@@ -6,6 +6,7 @@ import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { expireQuotes } from './modules/sales/index.js';
+import { visitReminderDue } from './modules/scheduling/index.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
@@ -83,9 +84,10 @@ if (parts.workers) {
     // shortcut: log-only email handler, MailTransport arrives in Phase 9 (A5).
     'email.send': {
       concurrency: 2,
-      handler: (data) => {
+      handler: async (data) => {
+        // A reminder queued for a start the visit no longer has is dropped (scheduling.md).
+        if (data.template === 'visit.reminder' && !(await visitReminderDue(prisma, data))) return;
         log.info({ ...data }, 'email.send (not sent yet)');
-        return Promise.resolve();
       },
     },
   });

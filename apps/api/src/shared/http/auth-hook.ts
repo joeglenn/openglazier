@@ -34,6 +34,10 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/portal/:token/accept',
   'POST /api/portal/:token/decline',
   'POST /api/portal/:token/question',
+  // Appointment page (scheduling.md, public routes).
+  'GET /api/appointments/:token',
+  'POST /api/appointments/:token/confirm',
+  'POST /api/appointments/:token/request-change',
 ]);
 
 export interface AuthDeps {
