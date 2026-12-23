@@ -18,6 +18,7 @@ import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ApiError } from '../../api/client.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { STICKY_FIRST } from '../../sticky.js';
 import { formatMoney } from '../catalog/format.js';
 import { WriteError } from '../jobs/WriteError.js';
 import { procurementApi, purchaseOrderQuery } from './api.js';
@@ -67,7 +68,7 @@ function LineRow({
   };
   return (
     <Table.Tr>
-      <Table.Td>
+      <Table.Td style={STICKY_FIRST}>
         {draft ? (
           <TextInput
             aria-label={`Description of ${line.description}`}
@@ -350,11 +351,13 @@ export function PurchaseOrderPage() {
         <Header key={`${po.expectedAt ?? ''}|${po.notes}`} po={po} run={run} />
       </Card>
       <Card withBorder>
-        <Table.ScrollContainer minWidth={560}>
+        <Table.ScrollContainer minWidth={560} scrollAreaProps={{ type: 'auto' }}>
           <Table aria-label="Lines">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Description</Table.Th>
+                <Table.Th style={STICKY_FIRST} w={{ base: 170, sm: 'auto' }}>
+                  Description
+                </Table.Th>
                 <Table.Th>Qty</Table.Th>
                 <Table.Th>Unit cost</Table.Th>
                 <Table.Th>Amount</Table.Th>

@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { applyFieldErrors } from '../../api/client.js';
 import { companyQuery } from '../../api/endpoints.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { STICKY_FIRST } from '../../sticky.js';
 import { formatMoney } from '../catalog/format.js';
 import { designsQuery } from '../design/api.js';
 import { QuoteBadges } from '../quotes/badges.js';
@@ -256,12 +257,14 @@ export function JobPage() {
                 Items
               </Title>
               {job.items.length > 0 && (
-                <Table.ScrollContainer minWidth={360}>
+                <Table.ScrollContainer minWidth={360} scrollAreaProps={{ type: 'auto' }}>
                   <Table aria-label="Items">
                     <Table.Tbody>
                       {job.items.map((i) => (
                         <Table.Tr key={i.id}>
-                          <Table.Td>{i.description}</Table.Td>
+                          <Table.Td style={STICKY_FIRST} w={{ base: 130, sm: 'auto' }}>
+                            {i.description}
+                          </Table.Td>
                           <Table.Td>{`× ${i.qty}`}</Table.Td>
                           <Table.Td>
                             {i.designId !== null
