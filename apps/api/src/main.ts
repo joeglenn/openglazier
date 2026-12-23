@@ -3,6 +3,7 @@ import { pino } from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { partsForRole } from './roles.js';
+import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { createPrisma } from './shared/db/prisma.js';
 import { createQueues } from './shared/jobs/job-queue.js';
 import { startWorkers } from './shared/jobs/workers.js';
@@ -19,6 +20,8 @@ boss.on('error', (err) => {
 await boss.start();
 await createQueues(boss);
 
+const cpu = createCpuPool({ maxThreads: config.cpuPoolThreads });
+
 const parts = partsForRole(config.role);
 const app = parts.http ? await buildApp({ config, log }) : undefined;
 if (parts.workers) await startWorkers(boss, {});
@@ -28,7 +31,7 @@ function stop(signal: NodeJS.Signals): void {
   if (stopping) return;
   stopping = true;
   log.info({ signal }, 'shutting down');
-  shutdown({ app, boss, prisma }).then(
+  shutdown({ app, boss, cpu, prisma }).then(
     () => process.exit(0),
     (err: unknown) => {
       log.error({ err }, 'shutdown failed');

@@ -24,6 +24,7 @@
     "fastify-type-provider-zod": "^7.0.0",
     "pg-boss": "^12.43.0",
     "pino": "^10.4.0",
+    "piscina": "^5.4.0",
     "prisma": "^6.19.3",
     "zod": "catalog:"
   },
@@ -31,6 +32,7 @@
     "@openglazier/tsconfig": "workspace:*",
     "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "catalog:",
+    "tsx": "^4.23.16",
     "typescript": "catalog:"
   }
 }
