@@ -235,7 +235,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(fieldRoutes, {
     devices: createDeviceService({ prisma, clock }),
     field: createFieldService({ prisma, visits, workOrders, designs, storage, clock }),
+    prisma,
+    storage,
     config,
+    clock,
   });
   return app;
 }

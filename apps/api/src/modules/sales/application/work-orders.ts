@@ -115,6 +115,37 @@ const stale = () =>
 const PAST = { issue: 'issued', complete: 'completed', cancel: 'cancelled' } as const;
 const AUDITED = { issue: 'wo.issue', complete: 'wo.complete' } as const;
 
+/** A move's diary line and audit row, and the columns it sets; the caller writes them. */
+async function moved(tx: Tx, w: Row, ev: WorkOrderEvent, actor: Actor, now: Date) {
+  const status = transition(WO_FLOW, w.status as WorkOrderStatus, ev);
+  await addEntry(tx, {
+    jobId: w.jobId,
+    kind: 'system',
+    body: `Work order ${w.number} ${PAST[ev]}`,
+  });
+  if (ev !== 'cancel') {
+    await audit(tx, { action: AUDITED[ev], entity: 'work_order', entityId: w.id, ...actor });
+  }
+  return {
+    status,
+    ...(ev === 'issue' ? { issuedAt: now } : {}),
+    ...(ev === 'complete' ? { completedAt: now } : {}),
+  };
+}
+
+/** WorkOrderService.complete inside the caller's transaction (field Done, field.md). */
+export async function completeWorkOrderInTx(
+  tx: Tx,
+  id: string,
+  actor: Actor,
+  now: Date,
+): Promise<void> {
+  const w = await tx.workOrder.findUnique({ where: { id } });
+  if (w === null) throw new NotFoundError('Work order', id);
+  const data = await moved(tx, w, 'complete', actor, now);
+  await tx.workOrder.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
+}
+
 export function createWorkOrderService(deps: {
   prisma: PrismaClient;
   designs: Pick<DesignService, 'get'>;
@@ -235,23 +266,7 @@ export function createWorkOrderService(deps: {
       }),
 
     move: (id, version, ev, actor) =>
-      write(id, version, async (tx, w) => {
-        const status = transition(WO_FLOW, w.status as WorkOrderStatus, ev);
-        const now = clock();
-        await addEntry(tx, {
-          jobId: w.jobId,
-          kind: 'system',
-          body: `Work order ${w.number} ${PAST[ev]}`,
-        });
-        if (ev !== 'cancel') {
-          await audit(tx, { action: AUDITED[ev], entity: 'work_order', entityId: id, ...actor });
-        }
-        return {
-          status,
-          ...(ev === 'issue' ? { issuedAt: now } : {}),
-          ...(ev === 'complete' ? { completedAt: now } : {}),
-        };
-      }),
+      write(id, version, (tx, w) => moved(tx, w, ev, actor, clock())),
 
     sheet: async (id) => (await build(id)).sheet,
 

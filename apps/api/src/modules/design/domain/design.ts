@@ -57,7 +57,12 @@ export interface DesignRepo {
     actorId: string,
   ): Promise<Design>;
   /** Throws a 409 when the stored version is no longer `expectedVersion`. */
-  update(id: string, expectedVersion: number, d: DesignWrite, actorId: string): Promise<Design>;
+  update(
+    id: string,
+    expectedVersion: number,
+    d: DesignWrite,
+    actorId: string | null,
+  ): Promise<Design>;
 }
 
 export class DesignTimeoutError extends DomainError {

@@ -1,28 +1,117 @@
-import { FieldVisitsQuerySchema, PairSchema } from '@openglazier/contracts';
-import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
+import multipart from '@fastify/multipart';
+import {
+  AttachmentTagSchema,
+  ClockInSchema,
+  ClockOutSchema,
+  FIELD_KEY_TTL_DAYS,
+  FieldMeasuresWriteSchema,
+  FieldNoteSchema,
+  FieldVisitsQuerySchema,
+  IDEMPOTENCY_HEADER,
+  PairSchema,
+  UPLOAD_MAX_BYTES,
+  VisitDoneSchema,
+  VisitTaskOutcomeSchema,
+} from '@openglazier/contracts';
+import type { PrismaClient } from '@prisma/client';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Config } from '../../config.js';
+import type { Tx } from '../../shared/db/prisma.js';
+import { ValidationError, fieldError } from '../../shared/errors.js';
 import {
   CSRF_COOKIE,
   FIELD_COOKIE,
   clientOf,
+  keyScope,
   requirePrincipal,
+  type Principal,
 } from '../../shared/http/auth-hook.js';
+import { idempotent } from '../../shared/http/idempotency.js';
+import { normaliseImage } from '../../shared/media/images.js';
+import { sniffUpload } from '../../shared/media/sniff.js';
+import type { ObjectStorage } from '../../shared/storage/object-storage.js';
 import { DEVICE_COOKIE_MAX_AGE, type DeviceService } from './devices.js';
-import type { FieldService } from './service.js';
+import type { FieldService, StoredFile } from './service.js';
 
 const params = z.object({ id: z.uuid() });
 // The login route's limit for a public credential route (field.md, pairing).
 const pairLimit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
+// Per principal, so a phone draining a long queue never hits it.
+const writeLimit = {
+  rateLimit: {
+    max: 120,
+    timeWindow: '1 minute',
+    keyGenerator: (req: FastifyRequest) => (req.principal ? keyScope(req.principal) : req.ip),
+  },
+};
+const SIGNATURE_MAX_BYTES = 256 * 1024;
+const PhotoFields = z.object({
+  body: z.string().trim().max(10_000).default(''),
+  attachmentTags: z
+    .string()
+    .default('')
+    .transform((s) =>
+      s
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(AttachmentTagSchema).max(4)),
+});
+
+const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
 /** docs/contracts/field.md v1: the field app's routes under /api/field/. */
-export function fieldRoutes(
+export async function fieldRoutes(
   app: FastifyInstance,
-  deps: { devices: DeviceService; field: FieldService; config: Config },
-): void {
-  const { devices, field, config } = deps;
+  deps: {
+    devices: DeviceService;
+    field: FieldService;
+    prisma: PrismaClient;
+    storage: ObjectStorage;
+    config: Config;
+    clock: () => Date;
+  },
+): Promise<void> {
+  const { devices, field, prisma, storage, config, clock } = deps;
+  // toBuffer() answers 413 past the cap.
+  await app.register(multipart, { limits: { fileSize: UPLOAD_MAX_BYTES, files: 1, fields: 2 } });
   const r = app.withTypeProvider<ZodTypeProvider>();
+
+  /** Exactly once: the effect and its stored answer commit together; a resend replays it. */
+  async function once<T>(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    request: unknown,
+    status: number,
+    run: (tx: Tx, p: Principal) => Promise<T>,
+  ) {
+    const p = requirePrincipal(req);
+    const key = req.headers[IDEMPOTENCY_HEADER];
+    const answer = await idempotent(
+      prisma,
+      {
+        scope: keyScope(p),
+        key: typeof key === 'string' ? key : undefined,
+        request: { route: req.routeOptions.url, params: req.params, body: request },
+        now: clock(),
+        ttlDays: FIELD_KEY_TTL_DAYS,
+      },
+      async (tx) => ({ status, body: await run(tx, p) }),
+    );
+    if (answer.replayed) void reply.header('idempotency-replayed', 'true');
+    return reply.code(answer.status).send(answer.body);
+  }
+
+  /** Re-encoded (no EXIF, so no GPS) and stored content-addressed: a resend is the same file. */
+  async function store(bytes: Uint8Array): Promise<StoredFile> {
+    const image = await normaliseImage(bytes);
+    const { key, bytes: size } = await storage.put(image.bytes, image.mime);
+    return { key, mime: image.mime, bytes: size };
+  }
 
   r.post(
     '/api/field/pair',
@@ -45,5 +134,84 @@ export function fieldRoutes(
   );
   r.get('/api/field/visits/:id', { schema: { params } }, (req) =>
     field.visit(requirePrincipal(req), req.params.id),
+  );
+
+  r.post(
+    '/api/field/visits/:id/notes',
+    { config: writeLimit, schema: { params, body: FieldNoteSchema } },
+    (req, reply) =>
+      once(req, reply, req.body, 201, (tx, p) => field.note(tx, p, req.params.id, req.body.body)),
+  );
+
+  r.post(
+    '/api/field/visits/:id/photos',
+    { config: writeLimit, schema: { params } },
+    async (req, reply) => {
+      const fields: Record<string, string> = {};
+      let bytes: Buffer | undefined;
+      for await (const part of req.parts()) {
+        if (part.type === 'file') bytes = await part.toBuffer();
+        else if (typeof part.value === 'string') fields[part.fieldname] = part.value;
+      }
+      const mime = bytes === undefined ? undefined : sniffUpload(bytes);
+      if (bytes === undefined || mime === undefined || mime === 'application/pdf') {
+        throw fieldError('file', 'Upload a PNG, JPEG or WebP photo');
+      }
+      const parsed = PhotoFields.safeParse(fields);
+      if (!parsed.success) throw new ValidationError(parsed.error);
+      const file = await store(bytes);
+      return once(req, reply, { file: sha256(bytes), ...parsed.data }, 201, (tx, p) =>
+        field.photo(tx, p, req.params.id, { file, ...parsed.data }),
+      );
+    },
+  );
+
+  r.post(
+    '/api/field/visits/:id/clock-in',
+    { config: writeLimit, schema: { params, body: ClockInSchema } },
+    (req, reply) =>
+      once(req, reply, req.body, 201, (tx, p) => field.clockIn(tx, p, req.params.id, req.body)),
+  );
+
+  r.post(
+    '/api/field/time-logs/:id/clock-out',
+    { config: writeLimit, schema: { params, body: ClockOutSchema } },
+    (req, reply) =>
+      once(req, reply, req.body, 200, (tx, p) => field.clockOut(tx, p, req.params.id, req.body)),
+  );
+
+  r.put(
+    '/api/field/visit-tasks/:id/outcome',
+    { config: writeLimit, schema: { params, body: VisitTaskOutcomeSchema } },
+    (req, reply) =>
+      once(req, reply, req.body, 200, (tx, p) => field.outcome(tx, p, req.params.id, req.body)),
+  );
+
+  // shortcut: idempotent() here only checks the key and catches reuse; the effect runs in the
+  // design's own transaction (a CpuPool solve), so a lost answer is covered by idempotency by state
+  // (same values → 200). Move the solve into the key's transaction if that ever proves too weak.
+  r.put(
+    '/api/field/designs/:id/measures',
+    { config: writeLimit, schema: { params, body: FieldMeasuresWriteSchema } },
+    (req, reply) =>
+      once(req, reply, req.body, 200, (tx, p) => field.measures(tx, p, req.params.id, req.body)),
+  );
+
+  r.post(
+    '/api/field/visits/:id/done',
+    { config: writeLimit, schema: { params, body: VisitDoneSchema } },
+    async (req, reply) => {
+      const png = req.body.signaturePng;
+      const bytes = png === null ? null : Buffer.from(png, 'base64');
+      const tooBig = bytes !== null && bytes.byteLength > SIGNATURE_MAX_BYTES;
+      if (bytes !== null && (tooBig || sniffUpload(bytes) !== 'image/png')) {
+        throw fieldError('signaturePng', 'The signature must be a PNG of at most 256 KB');
+      }
+      const signature = bytes === null ? null : await store(bytes);
+      const { ip } = clientOf(req, config);
+      return once(req, reply, req.body, 200, (tx, p) =>
+        field.done(tx, p, req.params.id, req.body, signature, ip),
+      );
+    },
   );
 }

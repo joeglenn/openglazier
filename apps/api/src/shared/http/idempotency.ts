@@ -44,29 +44,36 @@ export async function idempotent<T>(
   }
   const key = `${o.scope}:${o.key.toLowerCase()}`;
   const requestHash = createHash('sha256').update(canonicalJson(o.request)).digest('hex');
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-    const row = await tx.idempotencyKey.findUnique({ where: { key } });
-    if (row !== null && row.expiresAt > o.now) {
-      if (row.requestHash !== requestHash) {
-        throw new DomainError(
-          'IDEMPOTENCY_KEY_REUSED',
-          'This Idempotency-Key was already used for a different request.',
-        );
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+      const row = await tx.idempotencyKey.findUnique({ where: { key } });
+      if (row !== null && row.expiresAt > o.now) {
+        if (row.requestHash !== requestHash) {
+          throw new DomainError(
+            'IDEMPOTENCY_KEY_REUSED',
+            'This Idempotency-Key was already used for a different request.',
+          );
+        }
+        return { ...(row.response as unknown as Replayable<T>), replayed: true };
       }
-      return { ...(row.response as unknown as Replayable<T>), replayed: true };
-    }
-    // An expired row the hourly sweep has not reached yet counts as gone.
-    if (row !== null) await tx.idempotencyKey.delete({ where: { key } });
-    const answer = await run(tx);
-    await tx.idempotencyKey.create({
-      data: {
-        key,
-        requestHash,
-        response: { status: answer.status, body: answer.body } as unknown as Prisma.InputJsonValue,
-        expiresAt: new Date(o.now.getTime() + o.ttlDays * DAY_MS),
-      },
-    });
-    return { status: answer.status, body: answer.body, replayed: false };
-  });
+      // An expired row the hourly sweep has not reached yet counts as gone.
+      if (row !== null) await tx.idempotencyKey.delete({ where: { key } });
+      const answer = await run(tx);
+      await tx.idempotencyKey.create({
+        data: {
+          key,
+          requestHash,
+          response: {
+            status: answer.status,
+            body: answer.body,
+          } as unknown as Prisma.InputJsonValue,
+          expiresAt: new Date(o.now.getTime() + o.ttlDays * DAY_MS),
+        },
+      });
+      return { status: answer.status, body: answer.body, replayed: false };
+      // Site measures solve inside (field.md), so allow more than Prisma's 5 s default.
+    },
+    { timeout: 30_000 },
+  );
 }

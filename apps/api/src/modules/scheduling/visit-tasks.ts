@@ -1,6 +1,8 @@
-import type { VisitTask, WorkOrderKind } from '@openglazier/contracts';
+import type { VisitTask, VisitTaskOutcome, WorkOrderKind } from '@openglazier/contracts';
 import type { PrismaClient, VisitTask as VisitTaskRow } from '@prisma/client';
 import type { Tx } from '../../shared/db/prisma.js';
+import { IllegalTransitionError } from '../../shared/domain/state-machine.js';
+import { NotFoundError } from '../../shared/errors.js';
 
 const KIND_TITLE: Record<WorkOrderKind, string> = {
   measure: 'Measure',
@@ -49,4 +51,23 @@ export async function listVisitTasks(db: Tx | PrismaClient, visitId: string): Pr
     orderBy: [{ sort: 'asc' }, { id: 'asc' }],
   });
   return rows.map(toVisitTask);
+}
+
+/** The server wins: a done or cancelled visit takes no outcome (field.md, conflicts). */
+export async function setOutcome(tx: Tx, taskId: string, o: VisitTaskOutcome): Promise<VisitTask> {
+  const task = await tx.visitTask.findUnique({ where: { id: taskId } });
+  if (task === null) throw new NotFoundError('Visit task', taskId);
+  // Locks the visit, so Done cannot slip between this check and the write.
+  const [visit] = await tx.$queryRaw<{ status: string }[]>`
+    SELECT status FROM visits WHERE id = ${task.visitId}::uuid FOR UPDATE`;
+  if (visit === undefined) throw new NotFoundError('Visit task', taskId);
+  if (visit.status === 'DONE' || visit.status === 'CANCELLED') {
+    throw new IllegalTransitionError(visit.status, 'outcome');
+  }
+  return toVisitTask(
+    await tx.visitTask.update({
+      where: { id: taskId },
+      data: { outcome: o.outcome, outcomeNote: o.note, version: { increment: 1 } },
+    }),
+  );
 }

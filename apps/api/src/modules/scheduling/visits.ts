@@ -25,12 +25,13 @@ import type { LatLng, RoutingService } from './routing.js';
 import { companyZone, readSchedulingSettings } from './service.js';
 import { seedVisitTasks } from './visit-tasks.js';
 
-export type VisitEvent = 'confirm' | 'request-change' | 'reschedule' | 'cancel';
+export type VisitEvent = 'confirm' | 'request-change' | 'reschedule' | 'cancel' | 'complete';
 const LIVE_FLOW = {
   confirm: 'CONFIRMED',
   'request-change': 'CHANGE_REQUESTED',
   reschedule: 'SCHEDULED',
   cancel: 'CANCELLED',
+  complete: 'DONE',
 } as const;
 export const VISIT_FLOW: Transitions<VisitStatus, VisitEvent> = {
   SCHEDULED: LIVE_FLOW,
@@ -74,7 +75,7 @@ function directionsUrl(r: VisitRow): string | null {
   return to ? `https://www.google.com/maps/dir/?api=1&destination=${to}` : null;
 }
 
-function toVisit(r: VisitRow, conflicts: Conflict[]): Visit {
+export function toVisit(r: VisitRow, conflicts: Conflict[]): Visit {
   const { workOrder: wo } = r;
   return {
     id: r.id,
@@ -109,6 +110,37 @@ function toVisit(r: VisitRow, conflicts: Conflict[]): Visit {
     },
     signedBy: r.signedBy,
   };
+}
+
+/**
+ * Done (field.md): every task has an outcome, then status DONE and the optional sign-off.
+ * A visit that is already DONE answers 'already-done' and changes nothing.
+ */
+export async function markDone(
+  tx: Tx,
+  visitId: string,
+  o: { at: Date; signedBy: string | null; signatureKey: string | null },
+): Promise<'done' | 'already-done'> {
+  await tx.$queryRaw`SELECT 1 FROM visits WHERE id = ${visitId}::uuid FOR UPDATE`;
+  const v = await tx.visit.findUnique({ where: { id: visitId } });
+  if (v === null) throw new NotFoundError('Visit', visitId);
+  if (v.status === 'DONE') return 'already-done';
+  const status = transition(VISIT_FLOW, v.status as VisitStatus, 'complete');
+  if ((await tx.visitTask.count({ where: { visitId, outcome: 'pending' } })) > 0) {
+    throw new DomainError('VISIT_TASKS_PENDING', 'Give every task an outcome first.');
+  }
+  await tx.visit.update({
+    where: { id: visitId },
+    data: {
+      status,
+      doneAt: o.at,
+      signedBy: o.signedBy,
+      signatureKey: o.signatureKey,
+      signedAt: o.signedBy === null ? null : o.at,
+      version: { increment: 1 },
+    },
+  });
+  return 'done';
 }
 
 /** Live: not cancelled and its work order still schedulable (scheduling.md). */

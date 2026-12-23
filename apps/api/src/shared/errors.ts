@@ -72,7 +72,8 @@ export class ConflictError extends AppError {
       | 'SETUP_REQUIRED'
       | 'REVISION_LOCKED'
       | 'QUOTE_EXPIRED'
-      | 'PO_LOCKED' = 'CONFLICT',
+      | 'PO_LOCKED'
+      | 'ALREADY_CLOCKED_IN' = 'CONFLICT',
   ) {
     super(code, message, details);
   }

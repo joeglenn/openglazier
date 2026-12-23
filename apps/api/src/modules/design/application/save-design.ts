@@ -44,7 +44,8 @@ export type DesignView = Omit<Design, 'catalog'> & {
 
 export interface DesignService {
   create(cmd: DesignCreate, actorId: string): Promise<DesignView>;
-  update(id: string, cmd: DesignUpdate, actorId: string): Promise<DesignView>;
+  /** `actorId` null: a crew device's site measures (ADR-013). */
+  update(id: string, cmd: DesignUpdate, actorId: string | null): Promise<DesignView>;
   /** Re-solves the stored input with the design's own rules; writes only if the result moved. */
   solve(id: string, clientHash: string | undefined, actorId: string): Promise<DesignView>;
   get(id: string): Promise<DesignView>;

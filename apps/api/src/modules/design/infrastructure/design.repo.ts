@@ -55,7 +55,7 @@ const columns = (d: DesignWrite) => ({
   ...(d.installNotes === undefined ? {} : { installNotes: d.installNotes }),
 });
 
-async function addRevision(tx: Prisma.TransactionClient, r: Row, actorId: string) {
+async function addRevision(tx: Prisma.TransactionClient, r: Row, actorId: string | null) {
   await tx.designRevision.create({
     data: {
       designId: r.id,

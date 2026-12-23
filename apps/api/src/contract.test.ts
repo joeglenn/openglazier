@@ -122,9 +122,18 @@ import {
   FieldMeSchema,
   FieldVisitSchema,
   PairedSchema,
+  ClockInSchema,
+  ClockOutSchema,
+  FieldMeasuresWriteSchema,
+  FieldNoteSchema,
+  TimeLogSchema,
+  VisitDoneSchema,
+  VisitTaskOutcomeSchema,
+  VisitTaskSchema,
   zonedParts,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Secret, TOTP } from 'otpauth';
@@ -2328,6 +2337,102 @@ describe('auth-setup contract v1.3', () => {
       expect((await ok(bundle(v.id), 200, FieldVisitSchema)).tasks).toHaveLength(1);
       await problem(bundle(noFieldId), 404, 'NOT_FOUND');
       fieldCtx.visitId = v.id;
+    });
+
+    it('field writes, each with an Idempotency-Key', async () => {
+      const { device, visitId } = fieldCtx;
+      const keyed = (c: Call, key: string = randomUUID()): Call => ({
+        ...c,
+        headers: { ...c.headers, 'idempotency-key': key },
+        auth: device,
+      });
+      const now = new Date().toISOString();
+      const note = (body: string) => ({
+        method: 'POST' as const,
+        url: `/api/field/visits/${visitId}/notes`,
+        route: '/api/field/visits/:id/notes',
+        payload: FieldNoteSchema.parse({ body }),
+        auth: device,
+      });
+      const key = randomUUID();
+      await ok(keyed(note('Arrived'), key), 201, DiaryEntrySchema);
+      await problem(keyed(note('Other'), key), 422, 'IDEMPOTENCY_KEY_REUSED');
+      await problem(note('No key'), 400, 'IDEMPOTENCY_KEY_REQUIRED');
+      await problem(
+        keyed({ ...note('x'), url: `/api/field/visits/${noFieldId}/notes` }),
+        404,
+        'NOT_FOUND',
+      );
+      await problem(
+        keyed({
+          method: 'POST',
+          url: `/api/field/visits/${visitId}/photos`,
+          route: '/api/field/visits/:id/photos',
+          payload: Buffer.from(
+            '--b\r\nContent-Disposition: form-data; name="file"; filename="x"\r\n\r\n<svg/>\r\n--b--\r\n',
+          ),
+          headers: { 'content-type': 'multipart/form-data; boundary=b' },
+        }),
+        400,
+        'VALIDATION_FAILED',
+      );
+      const logId = randomUUID();
+      const clockIn = (id: string) => ({
+        method: 'POST' as const,
+        url: `/api/field/visits/${visitId}/clock-in`,
+        route: '/api/field/visits/:id/clock-in',
+        payload: ClockInSchema.parse({ id, at: now }),
+      });
+      await ok(keyed(clockIn(logId)), 201, TimeLogSchema);
+      await problem(keyed(clockIn(randomUUID())), 409, 'ALREADY_CLOCKED_IN');
+      const clockOut = (at: string) => ({
+        method: 'POST' as const,
+        url: `/api/field/time-logs/${logId}/clock-out`,
+        route: '/api/field/time-logs/:id/clock-out',
+        payload: ClockOutSchema.parse({ at }),
+      });
+      await problem(keyed(clockOut(now)), 400, 'VALIDATION_FAILED');
+      const out = new Date(Date.parse(now) + 1000).toISOString();
+      await ok(keyed(clockOut(out)), 200, TimeLogSchema);
+      const [task] = await db.prisma.visitTask.findMany({ where: { visitId } });
+      const outcome = (payload: unknown) => ({
+        method: 'PUT' as const,
+        url: `/api/field/visit-tasks/${task?.id ?? noFieldId}/outcome`,
+        route: '/api/field/visit-tasks/:id/outcome',
+        payload,
+      });
+      await problem(keyed(outcome({ outcome: 'partial' })), 400, 'VALIDATION_FAILED');
+      const done = {
+        method: 'POST' as const,
+        url: `/api/field/visits/${visitId}/done`,
+        route: '/api/field/visits/:id/done',
+        payload: VisitDoneSchema.parse({ at: out }),
+      };
+      await problem(keyed(done), 422, 'VISIT_TASKS_PENDING');
+      await ok(
+        keyed(outcome(VisitTaskOutcomeSchema.parse({ outcome: 'complete' }))),
+        200,
+        VisitTaskSchema,
+      );
+      expect((await ok(keyed(done), 200, VisitSchema)).status).toBe('DONE');
+      await problem(
+        keyed(outcome(VisitTaskOutcomeSchema.parse({ outcome: 'complete' }))),
+        409,
+        'ILLEGAL_TRANSITION',
+      );
+      await problem(
+        keyed({
+          method: 'PUT',
+          url: `/api/field/designs/${noFieldId}/measures`,
+          route: '/api/field/designs/:id/measures',
+          payload: FieldMeasuresWriteSchema.parse({
+            version: 0,
+            measures: [{ path: 'opening.widthTop', valueTicks: 1, accuracy: 'accurate' }],
+          }),
+        }),
+        404,
+        'NOT_FOUND',
+      );
     });
   });
 

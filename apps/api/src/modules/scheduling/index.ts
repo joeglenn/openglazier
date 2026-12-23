@@ -5,12 +5,14 @@ export { createRoutingService, type RoutingService } from './routing.js';
 export {
   VISIT_INCLUDE,
   createVisitService,
+  markDone,
+  toVisit,
   visitReminderDue,
   type VisitRow,
   type VisitService,
 } from './visits.js';
-export { listVisitTasks, seedVisitTasks } from './visit-tasks.js';
-export { listTimeLogs } from './time-logs.js';
+export { listVisitTasks, seedVisitTasks, setOutcome } from './visit-tasks.js';
+export { checkSkew, clockIn, clockOut, listTimeLogs } from './time-logs.js';
 export { createAppointmentService, type AppointmentService } from './appointments.js';
 export { createFeedService, type FeedService } from './feed.js';
 export { createRunSheetService, type RunSheetService } from './run-sheet.js';

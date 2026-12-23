@@ -7,6 +7,7 @@ export { jobProgress } from './infrastructure/progress.repo.js';
 export { createStatusService } from './application/statuses.js';
 export { createTaskService, dueTasks } from './application/tasks.js';
 export {
+  completeWorkOrderInTx,
   createWorkOrderService,
   syncScheduledFor,
   type WorkOrderService,
