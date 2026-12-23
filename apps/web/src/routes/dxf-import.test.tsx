@@ -1,10 +1,12 @@
 import { File as NodeFile } from 'node:buffer';
+import { DXF_MAX_BYTES } from '@openglazier/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ARCH from '../../../../fixtures/dxf/lwpoly-arch-in.dxf?raw';
 import OPEN_CORNER from '../../../../fixtures/dxf/open-corner-in.dxf?raw';
 import R12_MM from '../../../../fixtures/dxf/polyline-r12-mm.dxf?raw';
+import VERTICAL from '../../../../fixtures/dxf/vertical-plane-in.dxf?raw';
 import { resetMockDb, seededOwner } from '../mocks/db.js';
 import { renderApp } from '../test/render.js';
 
@@ -78,10 +80,33 @@ describe('/designs/import-dxf', () => {
     expect(create()).toBeEnabled();
   });
 
+  it('a file over 10 MB is refused before upload and drops the last preview', async () => {
+    const { user } = await upload('lwpoly-arch-in.dxf', ARCH);
+    await waitFor(() => {
+      expect(create()).toBeEnabled();
+    });
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file input');
+    const big = new NodeFile([new Uint8Array(DXF_MAX_BYTES + 1)], 'big.dxf');
+    await user.upload(input, big as unknown as File);
+    expect(await screen.findByText('The file is larger than 10 MB.')).toBeInTheDocument();
+    expect(create()).toBeDisabled();
+    expect(screen.queryByRole('table', { name: 'Layers' })).not.toBeInTheDocument();
+  });
+
   it('a DWG is refused with what to do instead', async () => {
     await upload('pane.dxf', 'AC1032\0\0binary'); // a DWG renamed
     expect(
       await screen.findByText(/Export a DXF from your measuring software/),
+    ).toBeInTheDocument();
+    expect(create()).toBeDisabled();
+  });
+
+  it('a wall exported upright says which FlexiCAD options flatten it', async () => {
+    await upload('vertical-plane-in.dxf', VERTICAL);
+    expect(await screen.findByText('The drawing is not flat')).toBeInTheDocument();
+    expect(
+      screen.getByText(/"Turn all elements to horizontal" and "Project elements to Z=0"/),
     ).toBeInTheDocument();
     expect(create()).toBeDisabled();
   });

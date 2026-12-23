@@ -140,7 +140,8 @@ export function DxfImportPage() {
     staleTime: Infinity,
     retry: false,
   });
-  const data = preview.isError ? undefined : preview.data;
+  // Not the last file's preview once the file is gone or refused.
+  const data = file && !tooBig && !preview.isError ? preview.data : undefined;
   const drawing = useDrawing(file, fileNo, data);
   const diagnostics = (data?.diagnostics ?? []).toSorted(
     (a, b) => RANK[a.severity] - RANK[b.severity],

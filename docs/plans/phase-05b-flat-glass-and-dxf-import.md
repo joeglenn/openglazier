@@ -1212,6 +1212,18 @@ Expected: PASS.
 git add apps/web && git commit -m "feat(web): DXF import wizard with layer roles, units override, diagnostics preview, profiles and create-design"
 ```
 
+### Deviations (Tasks 11–12, as built)
+
+- A saved flat-glass design opens at `/designs/flat-glass/$designId` (the shower pattern), not `?design=<id>`; "Create design" and `/designs` rows go there. `/designs` offers every shower and flat-glass template in one grouped picker, plus "Import a DXF".
+- `FlatField.key` is the value's JSON path in the input (`wall.width.valueTicks`, `pieces.0.features.1.center.x`), so `setField` is one generic setter; a stale key changes nothing. Fields carry a `section` (`wall`, `outlets`, `pieces.<i>`). Extra helpers: `addHole`, `addCutout`, `setShapeKind`, `addLibraryPiece`, `nextId`.
+- `designer-shell.tsx` (`useDesignDraft`, `SaveBar`, `LengthInput`, `Views`, `ResultColumn`, `CutList`) is extracted from `ShowerDesignerPage`; both designers use it. The cut list also counts shape-hole cut-outs.
+- The form edits shape, sizes, qty, sizes-from, glass, thickness, edgework (one kind per piece), holes and rectangular cut-outs; walls edit width, height, panel count, fixing, glass and outlets. Per-edge edgework, notches, corner clips and per-panel wall widths come from JSON or DXF only. Custom (imported) outlines are read-only.
+- `flatApi.saveProfile` only POSTs ("Save as profile"); saved profiles are not edited in the web yet.
+- The import page draws the file as read in the browser (render now exports `readGroups`, `toPaths` and `UNIT_TICKS`), each layer in its role colour, with a ring at the point a `DXF_OPEN_LOOP` or `DXF_CORNER_EXTENDED` message names. `shortcut:` the point is parsed from the message, since the contract's `Diagnostic` has none.
+- Built-in profiles: "Laser measure (Flexijet / Proliner)" (the default) and "OpenGlazier DXF". Changing a layer's role puts an exact-name rule first. "Create design" names the design after the file and sends no `clientHash`.
+- The mock design create snapshots `DESIGN_DEFAULT_RULES` (the same one-line change as 05a Task 18). jsdom cannot send its own Blobs in a fetch body, so `dxf-import.test.tsx` uses Node's `File` and `FormData`, and the mock tests `typeof file === 'string'` instead of `instanceof Blob`.
+- e2e (mock): the import → create case uses `open-corner-in.dxf` (corner extension is the Flexijet case); the parity spec solves both modules' templates with `DESIGN_DEFAULT_RULES`. e2e:real: `phase5b.spec.ts` imports `open-corner-in.dxf` through Caddy as 05a Task 18's saved owner (`OWNER_STATE`) and checks the browser hash equals the stored one.
+
 ---
 
 ## Phase exit (05b)
