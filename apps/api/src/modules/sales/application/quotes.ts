@@ -17,7 +17,7 @@ import {
   type SendResult,
 } from '@openglazier/contracts';
 import { Money } from '@openglazier/core/units';
-import { compareVendors, mergeBooks, toPricingInput, type PriceBook } from '@openglazier/pricing';
+import { compareVendors, type PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { audit, type Actor } from '../../../shared/audit.js';
 import type { Tx } from '../../../shared/db/prisma.js';
@@ -300,19 +300,16 @@ export function createQuoteService(deps: QuoteDeps): QuoteService {
     const design = await deps.designs.get(designId);
     const books = await deps.activeBooks();
     if (books.length === 0) throw noPriceBook();
-    // shortcut: one supplier's book prices the whole design (the cheapest complete one), so glass
-    // and hardware from two suppliers leave MISSING_PRICE warnings; price per supplier if needed.
-    const [costing] = compareVendors(
-      toPricingInput(design.result, mergeBooks(books)),
-      books,
-      toPriceOptions(s, customerLevelBp),
-    );
+    // The cheapest glass supplier with the hardware books; the line pins its glass book.
+    // shortcut: only that book's status marks a draft line price-book-changed; pin every book if a hardware book's retirement must too.
+    const [costing] = compareVendors(design.result, books, toPriceOptions(s, customerLevelBp));
     if (costing === undefined) throw noPriceBook();
     const errors = design.result.diagnostics.some((d) => d.severity === 'error');
     const staleBefore = new Date(clock());
     staleBefore.setUTCMonth(staleBefore.getUTCMonth() - s.priceBookStaleMonths);
-    const from = books.find((b) => b.id === costing.priceBookId)?.effectiveFrom;
-    const stale = from !== undefined && from < staleBefore;
+    const stale = costing.books.some(
+      (b) => b.effectiveFrom !== undefined && b.effectiveFrom < staleBefore,
+    );
     return {
       unitPrice: costing.sell,
       cost: costing.cost,

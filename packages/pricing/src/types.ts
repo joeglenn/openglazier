@@ -29,6 +29,8 @@ export interface PriceBook {
   readonly minBillable?: MinBillableArea;
   /** The date the supplier's prices took effect. */
   readonly effectiveFrom?: Date;
+  /** What its supplier sells; a book without it (an older design's pin) is compared alone. */
+  readonly supplierKind?: 'glass' | 'hardware' | 'both';
 }
 
 export type Strategy =

@@ -1,18 +1,34 @@
-import { priceDesign, type Costing, type PriceOptions, type PricingInput } from './price-design.js';
+import type { DesignResult } from '@openglazier/core/design-engine';
+import { mergeBooks, toPricingInput } from './from-design.js';
+import { priceDesign, type Costing, type PriceOptions } from './price-design.js';
 import type { PriceBook } from './types.js';
 
 const missing = (c: Costing) => c.warnings.filter((w) => w.code === 'MISSING_PRICE').length;
 
+/** One supplier's costing: `priceBookId` names its book, `books` are all it was priced from. */
+export interface VendorCosting extends Costing {
+  readonly books: readonly PriceBook[];
+}
+
 /**
- * One costing per book: fewest MISSING_PRICE warnings first (a book without the glass price only
- * looks cheap), then cheapest sell.
+ * Spec Q5, one costing per glass supplier: each book whose supplier sells glass, with the hardware
+ * suppliers' books pricing the keys it lacks. Fewest MISSING_PRICE warnings first (a book without
+ * the glass price only looks cheap), then cheapest sell.
  */
 export function compareVendors(
-  input: PricingInput,
+  result: DesignResult,
   books: readonly PriceBook[],
   opts: PriceOptions,
-): readonly Costing[] {
-  return books
-    .map((b) => priceDesign(input, b, opts))
+): readonly VendorCosting[] {
+  const fill = books.filter((b) => b.supplierKind === 'hardware');
+  const glass = books.filter((b) => b.supplierKind !== 'hardware');
+  const leads = glass.length > 0 ? glass : fill;
+  return leads
+    .map((lead) => {
+      const used = [lead, ...fill.filter((b) => b !== lead)];
+      const book = mergeBooks(used);
+      const c = priceDesign(toPricingInput(result, book), book, opts);
+      return { ...c, priceBookId: lead.id, priceBookVersion: lead.version, books: used };
+    })
     .sort((a, b) => missing(a) - missing(b) || a.sell.compare(b.sell));
 }

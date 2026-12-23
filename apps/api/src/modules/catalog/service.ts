@@ -261,7 +261,10 @@ export function createCatalogService(prisma: PrismaClient, storage: ObjectStorag
       const rows = await prisma.priceBook.findMany({
         where: { status: 'active' },
         orderBy: { supplier: { createdAt: 'asc' } },
-        include: { lines: { orderBy: [{ targetKind: 'asc' }, { targetKey: 'asc' }] } },
+        include: {
+          supplier: { select: { kind: true } },
+          lines: { orderBy: [{ targetKind: 'asc' }, { targetKey: 'asc' }] },
+        },
       });
       return rows.map((b) => {
         const min = MinBillableSchema.nullable().parse(b.minBillable);
@@ -270,6 +273,7 @@ export function createCatalogService(prisma: PrismaClient, storage: ObjectStorag
           supplierId: b.supplierId,
           version: b.version,
           effectiveFrom: b.effectiveFrom,
+          supplierKind: b.supplier.kind,
           ...(min ? { minBillable: min } : {}),
           lines: b.lines.map((l) => ({
             targetKind: TargetKindSchema.parse(l.targetKind),
