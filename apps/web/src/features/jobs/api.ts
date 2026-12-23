@@ -21,8 +21,7 @@ import type { z } from 'zod';
 import { apiFetch } from '../../api/client.js';
 
 /** docs/contracts/sales.md v1.1 (jobs, items, statuses, tasks, work orders) and diary.md v1. */
-// TODO(Task 5): drop the `customStatusId` intersection once JobInputSchema has it.
-export type JobBody = z.input<typeof JobInputSchema> & { customStatusId?: string | null };
+export type JobBody = z.input<typeof JobInputSchema>;
 export type CustomStatusBody = z.input<typeof CustomStatusInputSchema>;
 export type TaskBody = z.input<typeof TaskInputSchema>;
 export type WorkOrderBody = z.input<typeof WorkOrderInputSchema>;

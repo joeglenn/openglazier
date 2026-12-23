@@ -238,7 +238,7 @@ export function JobPage() {
       <div>
         <Group gap="sm" align="center">
           <Title order={2}>{`${job.number} · ${job.title}`}</Title>
-          {job.status && <StatusBadge status={job.status} />}
+          <StatusBadge status={job.status} />
           <CustomStatusSelect job={job} />
         </Group>
         <Group gap="xs">
@@ -321,8 +321,8 @@ export function JobPage() {
                 </Stack>
               )}
             </Card>
-            <WorkOrdersPanel jobId={id} workOrders={job.workOrders ?? []} items={job.items} />
-            <PurchaseOrdersPanel jobId={id} purchaseOrders={job.purchaseOrders ?? []} />
+            <WorkOrdersPanel jobId={id} workOrders={job.workOrders} items={job.items} />
+            <PurchaseOrdersPanel jobId={id} purchaseOrders={job.purchaseOrders} />
             <CostingPanel jobId={id} />
           </Stack>
         </Grid.Col>

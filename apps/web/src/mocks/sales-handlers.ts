@@ -28,7 +28,7 @@ import type { Panel } from '@openglazier/core/design-engine';
 import { Money } from '@openglazier/core/units';
 import { quoteOptionTotals } from '@openglazier/pricing';
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { savedCatalog } from './catalog-db.js';
 import { problem } from './catalog-handlers.js';
 import {
@@ -174,11 +174,7 @@ const jobView = (db: WorkDb, j: WorkDb['jobs'][number]) => ({
   customerName: db.customers.find((c) => c.id === j.customerId)?.name ?? '',
   siteAddress: db.sites.find((s) => s.id === j.siteId)?.address ?? null,
 });
-// TODO(Task 5): JobInputSchema gains customStatusId; use it as is then.
-const JobWriteSchema = JobInputSchema.extend({
-  customStatusId: z.uuid().nullable().default(null),
-  ...VersionSchema.shape,
-});
+const JobWriteSchema = JobInputSchema.extend(VersionSchema.shape);
 const customerOf = (db: WorkDb, jobId: string) =>
   db.customers.find((c) => c.id === jobOf(db, jobId)?.customerId);
 

@@ -144,7 +144,9 @@ export function JobsPage() {
                   </Table.Td>
                   <Table.Td>{j.customerName}</Table.Td>
                   <Table.Td>{j.title}</Table.Td>
-                  <Table.Td>{j.status && <StatusBadge status={j.status} />}</Table.Td>
+                  <Table.Td>
+                    <StatusBadge status={j.status} />
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
