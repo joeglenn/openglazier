@@ -51,7 +51,7 @@ export const northlineProfile = ImportProfile.parse({
       layout: 'list',
       headerMatch: ['SKU', 'UOM'],
       kind: 'hardware',
-      columns: { key: 'SKU', price: 'Your Price (CAD)', unit: 'UOM', description: 'Description' },
+      columns: { key: 'SKU', price: 'Your Price (CAD)', unit: 'UOM' },
     },
   ],
   unitMap: { EA: 'each', PC: 'each', KIT: 'each', 'LIN FT': 'linft', 'L/F': 'linft' },

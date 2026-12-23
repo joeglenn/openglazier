@@ -142,10 +142,8 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
         emit = (row, fail) => {
           const key = (row[keyCol] ?? '').trim();
           if (discCol >= 0 && discontinued?.pattern.test(row[discCol] ?? '')) {
-            {
-              fail('DISCONTINUED', `${key} is discontinued`);
-              return;
-            }
+            fail('DISCONTINUED', `${key} is discontinued`);
+            return;
           }
           if (key === '') {
             fail('MISSING_KEY', 'the key cell is empty');

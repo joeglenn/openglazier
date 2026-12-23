@@ -201,7 +201,7 @@ describe('runImport metric list (Bow River shape, rows typed inline; the XLSX re
         layout: 'list',
         headerMatch: ['Code', 'Operation'],
         kind: 'process',
-        columns: { key: 'Code', price: 'Price', unit: 'Unit', description: 'Operation' },
+        columns: { key: 'Code', price: 'Price', unit: 'Unit' },
         keyMap: { 'FAB-POL': 'edge:flat-polish', 'FAB-NOT': 'notch:hinge' },
       },
     ],

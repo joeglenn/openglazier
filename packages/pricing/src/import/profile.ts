@@ -9,6 +9,7 @@ export interface RawTable {
   readonly origin: { readonly sheet?: string; readonly page?: number };
 }
 
+/** A case-insensitive regular expression. */
 const regex = z.string().refine((s) => {
   try {
     new RegExp(s, 'i');
@@ -36,7 +37,6 @@ export const ImportProfile = z.object({
           key: z.string(),
           price: z.string(),
           unit: z.string().optional(),
-          description: z.string().optional(),
           thickness: z.string().optional(),
           glassType: z.string().optional(),
         }),
@@ -69,7 +69,7 @@ export const ImportProfile = z.object({
   /** Raw unit → metric conversion, applied before `unitMap`. */
   unitConvert: z.record(z.string(), z.enum(['m2_to_sqft', 'm_to_linft'])).default({}),
   discontinued: z.object({ column: z.string(), pattern: regex }).optional(),
-  /** Regexes matched against the row's cells joined by single spaces (page footers, notes). */
+  /** Matched against the row's cells joined by single spaces (page footers, notes). */
   skipRows: z.array(regex).default([]),
   minBillable: z
     .object({ minSqftQuarters: z.number().int().nonnegative(), roundUpToQuarter: z.boolean() })

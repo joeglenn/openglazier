@@ -22,7 +22,19 @@ describe('compareVendors', () => {
     ]);
   });
 
-  it('on equal sell, the book with fewer missing prices comes first', () => {
+  it('a book missing a price ranks after complete books, even though it looks cheaper', () => {
+    const noGlass: PriceBook = {
+      ...SYNTHETIC_BOOK,
+      id: 'no-glass',
+      lines: SYNTHETIC_BOOK.lines.filter((l) => l.targetKind !== 'glass'),
+    };
+    expect(compareVendors(LITE, [noGlass, B_HIGH], OPTS).map((c) => c.priceBookId)).toEqual([
+      'high',
+      'no-glass',
+    ]);
+  });
+
+  it('on equal sell, the complete book comes first', () => {
     // Labour-only input: every book sells the same, the empty book misses the hardware price.
     const input = { ...LITE, glass: [], hardware: [{ sku: 'NH-PUL-08-BN', qty: 0 }] };
     const empty: PriceBook = { ...SYNTHETIC_BOOK, id: 'empty', lines: [] };
