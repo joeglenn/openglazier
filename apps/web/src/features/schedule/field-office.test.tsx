@@ -110,7 +110,7 @@ describe('office side of the field app', () => {
     });
   });
 
-  it('the visit dialog shows outcomes, logs and the sign-off of a DONE visit and disables Move/Cancel', async () => {
+  it('the visit dialog shows outcomes, logs and the sign-off of a DONE visit, disables Move/Cancel, and hides the link and materials warning', async () => {
     const { v } = await visitWithTime();
     const bundle = FieldVisitSchema.parse(await get(`/field/visits/${v.id}`));
     for (const t of bundle.tasks)
@@ -138,6 +138,8 @@ describe('office side of the field app', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Cancel visit' })).toBeDisabled();
     expect(within(dialog).getByLabelText('Date')).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Send appointment link' })).toBeNull();
+    expect(within(dialog).queryByText(/Not all materials/)).toBeNull();
   });
 
   it('costing shows labour 2:15 and $191.25; editing a log updates it', async () => {

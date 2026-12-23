@@ -165,10 +165,12 @@ function VisitForm({
     (startsAt.getTime() !== Date.parse(v.startsAt) ||
       startsAt.getTime() + Number(minutes) * MIN !== Date.parse(v.endsAt) ||
       Number(arrival) !== v.arrivalWindowMinutes);
-  const warnings = (saved ?? v)?.conflicts ?? [];
-  const crewError = Object.entries(errors).find(([k]) => k.startsWith('crewMemberIds'))?.[1];
   // A DONE visit can't be edited, moved or cancelled (409 ILLEGAL_TRANSITION).
   const done = v?.status === 'DONE';
+  const warnings = ((saved ?? v)?.conflicts ?? []).filter(
+    (c) => !(done && c.code === 'MATERIALS_NOT_READY'), // the install already happened
+  );
+  const crewError = Object.entries(errors).find(([k]) => k.startsWith('crewMemberIds'))?.[1];
 
   if (saved)
     return (
@@ -317,14 +319,16 @@ function VisitForm({
         <Group gap="xs">
           {v && (
             <>
-              <Button
-                variant="light"
-                onClick={() => {
-                  setSharing(true);
-                }}
-              >
-                Send appointment link
-              </Button>
+              {!done && (
+                <Button
+                  variant="light"
+                  onClick={() => {
+                    setSharing(true);
+                  }}
+                >
+                  Send appointment link
+                </Button>
+              )}
               {v.directionsUrl && (
                 <Button
                   component="a"
