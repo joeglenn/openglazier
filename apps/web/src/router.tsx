@@ -15,7 +15,6 @@ import { meQuery, setupStatusQuery } from './api/endpoints.js';
 import { NotFound, RouteError } from './ErrorBoundary.js';
 import { RootLayout, Shell } from './Shell.js';
 import { ComingSoon } from './routes/coming-soon.js';
-import { Dashboard } from './routes/dashboard.js';
 import { LoginPage } from './routes/login.js';
 import { SettingsPage, isSettingsTab } from './routes/settings.js';
 import { SetupPage } from './routes/setup.js';
@@ -110,7 +109,10 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const dashboardRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/',
-    component: Dashboard,
+    component: lazyRouteComponent(
+      () => import('./features/dashboard/DashboardPage.js'),
+      'DashboardPage',
+    ),
   });
   const settingsRoute = createRoute({
     getParentRoute: () => appRoute,
