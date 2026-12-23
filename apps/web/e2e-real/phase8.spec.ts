@@ -219,6 +219,7 @@ test('spec E2E 2: offline note + photo + clock-out queue, survive a reload offli
   expect(await once()).toEqual({ notes: 1, photos: 1, closedLogs: 1, logs: 1 });
 
   // The bytes the phone sent, not what the server stored (which strips EXIF as well).
+  expect(sent.length).toBeGreaterThan(0);
   const photo = sent.at(-1) ?? Buffer.alloc(0);
   const meta = await sharp(photo).metadata();
   expect([meta.format, meta.exif, meta.orientation]).toEqual(['jpeg', undefined, undefined]);
