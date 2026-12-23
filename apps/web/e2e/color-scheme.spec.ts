@@ -61,8 +61,9 @@ const audit = (page: Page) =>
       const bg = parse(getComputedStyle(el).backgroundColor) ?? [0, 0, 0, 0];
       return bg[3] >= 1 ? bg : over(bg, behind(el.parentElement));
     };
+    const cls = (el: Element | null) => (el?.getAttribute('class') ?? '').split(' ', 1).join('');
     const name = (el: Element) =>
-      `${el.parentElement?.className.toString().split(' ')[0] ?? ''} > ${el.tagName.toLowerCase()}.${el.className.toString().split(' ')[0] ?? ''} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
+      `${cls(el.parentElement)} > ${el.tagName.toLowerCase()}.${cls(el)} "${el.textContent.trim().slice(0, 30)}"`;
     const light: string[] = [];
     const low: string[] = [];
     for (const el of document.querySelectorAll('body *')) {
