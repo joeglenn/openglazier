@@ -53,7 +53,7 @@ export const SHOWER_DEFAULT_RULES: RuleSet = {
   },
 };
 
-function ruleMissing(sink: Diagnostic[], what: string): number {
+export function ruleMissing(sink: Diagnostic[], what: string): number {
   const message = `The design rules have no ${what}; add it in Settings → Design rules`;
   if (!sink.some((d) => d.message === message)) {
     sink.push({ severity: 'error', code: 'RULE_MISSING', message });
