@@ -271,13 +271,17 @@ function diary(db: WorkDb, jobId: string, kind: 'system' | 'acceptance' | 'note'
   });
 }
 
-/** Mock-only: the link's token is 32 random bytes, base64url, like the api's. */
-function mintLink(db: WorkDb, q: StoredQuote, request: Request) {
+/** Mock-only: a link's token is 32 random bytes, base64url, like the api's. */
+export function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = btoa(String.fromCharCode(...bytes))
+  return btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replace(/=+$/, '');
+}
+
+function mintLink(db: WorkDb, q: StoredQuote, request: Request) {
+  const token = randomToken();
   const expiresAt = new Date(Date.now() + 90 * DAY).toISOString();
   db.tokens.push({ token, quoteId: q.id, expiresAt, revoked: false });
   return { url: `${new URL(request.url).origin}/p/${token}`, expiresAt };

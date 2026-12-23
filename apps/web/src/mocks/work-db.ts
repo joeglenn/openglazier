@@ -3,6 +3,8 @@ import {
   type Acceptance,
   type Contact,
   type CustomStatus,
+  type BlockedTime,
+  type CrewMember,
   type Customer,
   type DashboardSettings,
   type DiaryEntry,
@@ -20,8 +22,10 @@ import {
   type QuoteStatus,
   type QuotingSettings,
   type Rework,
+  type SchedulingSettings,
   type Site,
   type Task,
+  type Visit,
   type WorkOrder,
 } from '@openglazier/contracts';
 
@@ -65,6 +69,22 @@ export type StoredPo = Omit<
   PurchaseOrder,
   'jobNumber' | 'supplierName' | 'supplierEmail' | 'overdue' | 'lines' | 'total'
 > & { lines: StoredPoLine[] };
+/** A visit's own columns; the rest of `Visit` is derived from its work order on read. */
+export type StoredVisit = Pick<
+  Visit,
+  | 'id'
+  | 'version'
+  | 'workOrderId'
+  | 'status'
+  | 'startsAt'
+  | 'endsAt'
+  | 'arrivalWindowMinutes'
+  | 'crewMemberIds'
+  | 'highlight'
+  | 'notes'
+  | 'confirmedAt'
+  | 'changeRequest'
+>;
 export interface WorkDb {
   seq: { job: number; quote: number; wo: number; po: number };
   customers: Customer[];
@@ -84,6 +104,12 @@ export interface WorkDb {
   pos: StoredPo[];
   reworks: Rework[];
   dashboard: DashboardSettings | null;
+  crew: CrewMember[];
+  blocks: BlockedTime[];
+  visits: StoredVisit[];
+  scheduling: SchedulingSettings | null;
+  visitTokens: { token: string; visitId: string; expiresAt: string; revoked: boolean }[];
+  feed: { token: string; createdAt: string } | null;
 }
 
 export const MOCK_WORK_KEY = 'og-mock-work';
@@ -119,6 +145,12 @@ function freshWork(): WorkDb {
     pos: [],
     reworks: [],
     dashboard: null,
+    crew: [],
+    blocks: [],
+    visits: [],
+    scheduling: null,
+    visitTokens: [],
+    feed: null,
     categories: [
       {
         id: crypto.randomUUID(),

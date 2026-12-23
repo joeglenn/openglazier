@@ -45,7 +45,7 @@ async function bodyOf<S extends z.ZodType>(request: Request, schema: S) {
     : { ok: false as const, res: invalid('version', 'A version is needed') };
 }
 
-function diary(db: WorkDb, jobId: string, body: string) {
+export function diary(db: WorkDb, jobId: string, body: string) {
   db.diary.push({
     id: crypto.randomUUID(),
     jobId,
