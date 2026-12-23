@@ -144,6 +144,12 @@ describe('scheduling mock refuses what the api refuses', () => {
       'CHANGE_REQUESTED',
     );
     expect(await rejected(appointmentApi.get('x'.repeat(43)))).toMatchObject({ status: 404 });
+    // v1.1: once the work order is closed, the customer's answers are refused.
+    await workOrdersApi.cancel(wo.id, (await getWo(wo.id)).version);
+    expect(await rejected(appointmentApi.requestChange(token, 'Later'))).toMatchObject({
+      status: 409,
+      code: 'ILLEGAL_TRANSITION',
+    });
   });
 
   it('mock: a regenerated calendar feed link stops the old one; turning it off stops both', async () => {

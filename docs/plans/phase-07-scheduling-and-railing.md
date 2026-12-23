@@ -1065,7 +1065,7 @@ it('asking for a change needs a message and then shows "We will be in touch"', a
 - Overlapping cards cascade (each runs to the column's right edge, later ones on top) instead of splitting the width, so the earlier card stays readable; a tooltip shows the whole card.
 - The unscheduled list is a strip above the calendar on every screen (no drawer); touch books through its dialog, since HTML drag and drop does not work on touch.
 - Not done: "New measure WO" from an empty calendar slot (book from the job page or the list); the appointment link's email has no customer address (the Visit carries none), as quotes' `SendDialog`.
-- `e2e/schedule.spec.ts` (mock) covers Task 19's two schedule tests; `e2e-real/phase7.spec.ts` is written and `test.skip` with `TODO(Task 19)` until lane B is on main.
+- `e2e/schedule.spec.ts` (mock) covers Task 19’s two schedule tests. `e2e-real/phase7.spec.ts` (schedule from the job page, the customer confirms by link, the card shows Confirmed, the ICS feed has the confirmed event) runs on this branch, which carries lane B’s Tasks 5–8, and passed `pnpm e2e:real`.
 
 ## Lane D: railing designer (packages)
 

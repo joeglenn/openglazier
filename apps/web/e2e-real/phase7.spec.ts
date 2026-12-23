@@ -32,8 +32,7 @@ interface Row {
   version: number;
 }
 
-// TODO(Task 19): unskip once lane B (scheduling api, Tasks 5–8) is on main; then run pnpm e2e:real.
-test.skip('install visit → the customer confirms by link → calendar shows Confirmed → the feed has the event', async ({
+test('install visit → the customer confirms by link → calendar shows Confirmed → the feed has the event', async ({
   page,
   browser,
 }) => {

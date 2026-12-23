@@ -182,6 +182,9 @@ function appointment(
 }
 
 const cancelledVisit = () => illegal('A cancelled visit cannot change.');
+/** v1.1: the customer can answer only a live visit of a schedulable work order. */
+const answerable = (db: WorkDb, v: StoredVisit) =>
+  v.status !== 'CANCELLED' && schedulable(woOf(db, v).w);
 
 export const scheduleHandlers: HttpHandler[] = [
   http.get(
@@ -502,7 +505,7 @@ export const scheduleHandlers: HttpHandler[] = [
     appointment(async (db, v, request) => {
       const b = await parseBody(request, AppointmentConfirmSchema);
       if (!b.ok) return b.res;
-      if (v.status === 'CANCELLED') return cancelledVisit();
+      if (!answerable(db, v)) return illegal('This appointment can no longer change.');
       if (Date.parse(b.data.startsAt) !== Date.parse(v.startsAt))
         return problem(409, 'APPOINTMENT_CHANGED', 'The appointment time has changed.');
       v.status = 'CONFIRMED';
@@ -517,7 +520,7 @@ export const scheduleHandlers: HttpHandler[] = [
     appointment(async (db, v, request) => {
       const b = await parseBody(request, AppointmentChangeSchema);
       if (!b.ok) return b.res;
-      if (v.status === 'CANCELLED') return cancelledVisit();
+      if (!answerable(db, v)) return illegal('This appointment can no longer change.');
       v.status = 'CHANGE_REQUESTED';
       v.changeRequest = { message: b.data.message, at: now() };
       v.version += 1;
