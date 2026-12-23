@@ -134,10 +134,14 @@ function fieldErrors(issues: readonly ZodIssue[]): ProblemFieldError[] {
   }));
 }
 
-/** A framework error (e.g. Fastify FST_ERR_CTP_INVALID_JSON) that already knows it is the client's fault. */
+/**
+ * A Fastify error (code FST_*, e.g. FST_ERR_CTP_INVALID_JSON) that already knows it is the
+ * client's fault. Other libraries' statusCode (e.g. an unwrapped Stripe 401) stays a 500.
+ */
 function clientStatus(err: unknown): number | undefined {
-  if (!(err instanceof Error) || !('statusCode' in err)) return undefined;
-  const { statusCode } = err;
+  if (!(err instanceof Error) || !('statusCode' in err) || !('code' in err)) return undefined;
+  const { statusCode, code } = err;
+  if (typeof code !== 'string' || !code.startsWith('FST_')) return undefined;
   return Number.isInteger(statusCode) && Number(statusCode) >= 400 && Number(statusCode) < 500
     ? Number(statusCode)
     : undefined;

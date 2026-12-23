@@ -155,22 +155,32 @@ describe('toProblemDetails', () => {
       traceId: TRACE,
       errors: [],
     });
-    const tooLarge = Object.assign(new Error('body is 9999999 bytes'), { statusCode: 413 });
+    const tooLarge = Object.assign(new Error('body is 9999999 bytes'), {
+      code: 'FST_ERR_CTP_BODY_TOO_LARGE',
+      statusCode: 413,
+    });
     expect(toProblemDetails(tooLarge, TRACE)).toMatchObject({
       status: 413,
       title: 'Content Too Large',
       detail: 'The request was rejected: Content Too Large.',
     });
-    const unlisted = Object.assign(new Error('x'), { statusCode: 418 });
+    const unlisted = Object.assign(new Error('x'), { code: 'FST_ERR_X', statusCode: 418 });
     expect(toProblemDetails(unlisted, TRACE)).toMatchObject({ status: 418, title: 'Client Error' });
   });
 
-  it('does not trust 5xx, non-integer or non-Error status codes', () => {
+  it('does not trust 5xx, non-integer, non-Error or non-Fastify status codes', () => {
+    const fst = (statusCode: unknown) =>
+      Object.assign(new Error('x'), { code: 'FST_ERR_X', statusCode });
     for (const thrown of [
-      Object.assign(new Error('pool exhausted'), { statusCode: 503 }),
-      Object.assign(new Error('x'), { statusCode: 400.5 }),
-      Object.assign(new Error('x'), { statusCode: '400' }),
-      { statusCode: 400 },
+      fst(503),
+      fst(400.5),
+      fst('400'),
+      { code: 'FST_ERR_X', statusCode: 400 },
+      // An unwrapped upstream SDK error (e.g. Stripe 401) is our bug, not the client's.
+      Object.assign(new Error('Invalid API key'), {
+        type: 'StripeAuthenticationError',
+        statusCode: 401,
+      }),
     ]) {
       expect(toProblemDetails(thrown, TRACE)).toMatchObject({
         status: 500,
