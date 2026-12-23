@@ -10,7 +10,7 @@
 - **Backend:** Node 22 LTS, NestJS 11, Prisma 6 + PostgreSQL 16, Valkey 8 (Redis-compatible) + BullMQ, Piscina (worker threads), Zod (shared schemas), pino logs.
 - **Frontend:** React 19, Vite, TanStack Router and Query, Mantine UI, react-three-fiber / three.js, Comlink Web Workers, PWA via Workbox.
 - **Documents:** Gotenberg (headless Chromium in a container) for HTML→PDF, plus our own DXF writer.
-- **Infra:** Docker Compose on Ubuntu 24.04, Caddy (auto-TLS), MinIO (S3-compatible object storage), OSRM (routing on an Alberta OSM extract), restic for backups, Uptime Kuma.
+- **Infra:** Docker Compose on Ubuntu 24.04, Caddy (auto-TLS), filesystem object storage with an optional S3/Spaces adapter (ADR-010), OSRM (routing on an Alberta OSM extract), restic for backups, Uptime Kuma.
 
 **Provenance:** Crawled 2026-12-22. `sitemap-0.xml` lists **260 URLs** and all 260 were fetched. About 95 installer-relevant pages were deep-read: product, Business feature sub-pages, the pricing comparison table, features, integrations, every designer page, the field app, the web configurator, FAQs, security, video tips and the Starter/Essentials pages. The fabricator and Connect pages and 75 marketing blog posts were scanned and excluded unless they described a feature. The raw crawl is kept at `~/.hermes/cache/scratch/sg/` as `pages.json` and `clean.json`.
 
@@ -787,7 +787,7 @@ The following are deferred:
 
 ## 6. VPS sizing and hosting
 
-- **Recommended:** a 4 vCPU / 8 GB / 160 GB SSD VPS such as a DigitalOcean Premium droplet, Hetzner CPX31, or similar in Canada or US-central. The RAM budget is roughly Postgres 1 GB, OSRM Alberta 1–1.5 GB, Gotenberg/Chromium 0.5–1 GB, api plus workers 1 GB, MinIO 0.3 GB and Valkey 0.1 GB, which leaves headroom.
+- **Chosen: DigitalOcean**, a 4 vCPU / 8 GB / 160 GB Premium droplet. `tor1` gives the lowest latency from Calgary. The RAM budget is roughly Postgres 1 GB, OSRM Alberta 1–1.5 GB, Gotenberg/Chromium 0.5–1 GB, api plus workers 1 GB, MinIO 0.3 GB and Valkey 0.1 GB, which leaves headroom.
 - **Domain:** set after install from Settings (§2.9). Until then, use the tailnet or IP. Customer portal links need a real domain before the first live quote is sent.
 - **Email deliverability:** use SPF, DKIM and DMARC records with a transactional provider. Raw SMTP from a VPS IP gets spam-foldered.
 
@@ -848,8 +848,8 @@ The time goes mostly into the designers (geometry edge cases and golden fixtures
 
 **Still open (none of these block Phases 0–4):**
 1. ⏳ Supplier price sheets, your standard shower gaps/deductions, and a few past shower jobs with the final cut sizes. When these arrive they replace the synthetic seed data and become the real-world fixtures.
-2. Stripe for online payments, and card surcharging on or off? (Needed by Phase 9.)
-3. VPS provider and region, and GitHub repo visibility (public AGPL now, or private until v1?). (Needed by Phase 13.)
+2. ~~Stripe~~ **Stripe confirmed.** Card surcharging: **off, available as an option in Settings** (the owner, 2026-12-22). (Needed by Phase 9.)
+3. ~~VPS provider~~ **DigitalOcean confirmed** (a Toronto `tor1` droplet, 4 vCPU / 8 GB). GitHub repo: **private** `joeglenn/openglazier` for now. (Needed by Phase 13.)
 
 ---
 
