@@ -6,7 +6,12 @@ import { staleDesign, type Design, type DesignRepo, type DesignWrite } from '../
 
 // Our own rows: the columns were written from these types.
 const toDesign = (r: Row): Design => ({
-  ...r,
+  id: r.id,
+  version: r.version,
+  moduleVersion: r.moduleVersion,
+  resultHash: r.resultHash,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt,
   moduleId: r.moduleId as DesignModuleId,
   rules: r.rules as RuleSet,
   input: r.input as Design['input'],
