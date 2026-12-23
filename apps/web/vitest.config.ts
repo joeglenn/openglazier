@@ -10,6 +10,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test/setup.ts'],
-    maxWorkers: 8,
+    maxWorkers: process.env['CI'] ? 3 : 8,
+    // jsdom + user-event flows are slow on shared CI runners.
+    testTimeout: 15_000,
   },
 });

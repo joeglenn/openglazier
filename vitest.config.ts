@@ -18,7 +18,8 @@ export default defineConfig({
   resolve: { conditions: [SOURCE_CONDITION, ...defaultClientConditions] },
   ssr: { resolve: { conditions: [SOURCE_CONDITION, ...defaultServerConditions] } },
   test: {
-    maxWorkers: 8,
+    // GitHub runners have 2–4 cores; 8 workers there starve the Postgres containers and worker threads.
+    maxWorkers: process.env['CI'] ? 3 : 8,
     projects: [
       ...workspaces.map(({ name, root }) => ({
         extends: true,
@@ -28,6 +29,8 @@ export default defineConfig({
           include: ['src/**/*.test.ts'],
           // Testcontainers: a cold CI runner pulls postgres in beforeAll.
           hookTimeout: 120_000,
+          // DB-backed tests and cold CpuPool threads (tsx compiling) exceed 5 s on CI runners.
+          testTimeout: 30_000,
         },
       })),
       'apps/web',
