@@ -250,6 +250,62 @@ function Designer({
               setName(e.currentTarget.value);
             }}
           />
+          <Group gap="xs">
+            <Button
+              disabled={!dirty || live.pending || name.trim() === ''}
+              loading={save.isPending}
+              onClick={() => {
+                save.mutate({ input, ...(live.hash === null ? {} : { clientHash: live.hash }) });
+              }}
+            >
+              {saved && !dirty ? 'Saved' : 'Save'}
+            </Button>
+            <Button
+              variant="default"
+              disabled={!saved || dirty}
+              loading={dxf.isPending}
+              onClick={() => {
+                if (saved) dxf.mutate(saved.design.id);
+              }}
+            >
+              Download DXF
+            </Button>
+          </Group>
+          {saved && dirty && (
+            <Text size="xs" c="dimmed">
+              The DXF is of the last save.
+            </Text>
+          )}
+          {conflict && saved && (
+            <Alert color="red" title="Changed elsewhere — reload">
+              <Stack gap="xs" align="flex-start">
+                This design was changed on another device. Reload it, then reapply your edits.
+                <Button
+                  size="xs"
+                  loading={reload.isPending}
+                  onClick={() => {
+                    reload.mutate(saved.design.id);
+                  }}
+                >
+                  Reload
+                </Button>
+              </Stack>
+            </Alert>
+          )}
+          {[save, reload, dxf].map(
+            (m, i) =>
+              m.error &&
+              !(m === save && conflict) && (
+                <Alert key={i} color="red" title="That did not work">
+                  {errorMessage(m.error)}
+                </Alert>
+              ),
+          )}
+          {mismatch && (
+            <Alert color="yellow" title="Developer warning: result hash mismatch">
+              {`The server's result (${saved.design.resultHash}) differs from this browser's (${live.hash ?? '?'}). Showing the server's result; this is a bug to report.`}
+            </Alert>
+          )}
           {start.template && (
             <Select
               label="Template"
@@ -328,65 +384,9 @@ function Designer({
               );
             })}
           </Accordion>
-          <Group gap="xs">
-            <Button
-              disabled={!dirty || live.pending || name.trim() === ''}
-              loading={save.isPending}
-              onClick={() => {
-                save.mutate({ input, ...(live.hash === null ? {} : { clientHash: live.hash }) });
-              }}
-            >
-              {saved && !dirty ? 'Saved' : 'Save'}
-            </Button>
-            <Button
-              variant="default"
-              disabled={!saved || dirty}
-              loading={dxf.isPending}
-              onClick={() => {
-                if (saved) dxf.mutate(saved.design.id);
-              }}
-            >
-              Download DXF
-            </Button>
-          </Group>
-          {saved && dirty && (
-            <Text size="xs" c="dimmed">
-              The DXF is of the last save.
-            </Text>
-          )}
-          {conflict && saved && (
-            <Alert color="red" title="Changed elsewhere — reload">
-              <Stack gap="xs" align="flex-start">
-                This design was changed on another device. Reload it, then reapply your edits.
-                <Button
-                  size="xs"
-                  loading={reload.isPending}
-                  onClick={() => {
-                    reload.mutate(saved.design.id);
-                  }}
-                >
-                  Reload
-                </Button>
-              </Stack>
-            </Alert>
-          )}
-          {[save, reload, dxf].map(
-            (m, i) =>
-              m.error &&
-              !(m === save && conflict) && (
-                <Alert key={i} color="red" title="That did not work">
-                  {errorMessage(m.error)}
-                </Alert>
-              ),
-          )}
-          {mismatch && (
-            <Alert color="yellow" title="Developer warning: result hash mismatch">
-              {`The server's result (${saved.design.resultHash}) differs from this browser's (${live.hash ?? '?'}). Showing the server's result; this is a bug to report.`}
-            </Alert>
-          )}
         </Stack>
       </Grid.Col>
-      <Grid.Col span={{ base: 12, md: 6 }}>
+      <Grid.Col span={{ base: 12, md: 5 }}>
         <Stack gap="sm">
           <SegmentedControl
             hiddenFrom="md"
@@ -431,7 +431,7 @@ function Designer({
           </SimpleGrid>
         </Stack>
       </Grid.Col>
-      <Grid.Col span={{ base: 12, md: 3 }}>
+      <Grid.Col span={{ base: 12, md: 4 }}>
         <Stack gap="sm">
           <PricePanel price={saved?.design.price ?? null} stale={dirty} />
           <Title order={4}>Diagnostics {live.pending && <Loader size="xs" />}</Title>

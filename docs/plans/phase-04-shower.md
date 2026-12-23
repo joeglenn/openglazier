@@ -579,7 +579,11 @@ git add packages/core && git commit -m "feat(shower): bypass and barn sliders, h
 - **Generic hardware is in core** (`GENERIC_SHOWER_CATALOG`, `GENERIC_STYLE`, SYNTHETIC, hinge rated 20 kg), not a Prisma seed: the browser and the server solve with it until designs snapshot the catalogue. The api's active rules are `SHOWER_DEFAULT_RULES` (the engine defaults plus the shower's).
 - **Web:** `/designs/shower?template=` (and `/designs` redirects there). Save is real: POST, then PUT with `version` and `clientHash`; 409 → "Changed elsewhere — reload"; `clientHashMatches=false` → a developer warning and the server's result. DXF downloads the stored design. MSW mock of the design api in `mocks/design-handlers.ts`.
 - **Cross-engine:** `e2e/shower-parity.spec.ts` runs in Chromium, Firefox and WebKit (Playwright projects `firefox`, `webkit`, solve/hash only). It drives the real `design.worker.ts` from a page outside the app, because under the MSW service worker Firefox never delivers a dedicated worker's module scripts in the dev server.
-- **Not done:** DXF/costing e2e from the plan's Task 9 sketch (no price book wiring yet); clamps are still placed along the full wall edge of a knee-wall panel, including the part the notch removes (Task 6 placement).
+- **Not done:** DXF/costing e2e from the plan's Task 9 sketch (no price book wiring yet) (knee-wall clamps: fixed, see the Task 6 fix below).
+
+### Deviations (Task 6 fix, branch `p3d-pricing-designer-polish`)
+
+- **Knee-wall clamps:** clamps go only on the stretch of an edge the notches leave standing (the longest one), and are counted by that cut length. The knee-wall template's p1 drops from 6 clamps to 4 (19" of curb, 35 3/4" of wall), so the shower module is **version 2** and `__golden__/shower.json` re-pins `knee-wall-notched`; the other seven hashes are unchanged. A design saved by v1 re-solves with its pinned rules and records module version 2 (`save-design.test.ts`). Not done: clamps on the knee wall's top face.
 
 ### Task 8: Scene, plan view and door-swing animation
 
