@@ -44,7 +44,8 @@ export function sizePanels(
     });
   };
   const H = input.opening.height.valueTicks;
-  const Hd = input.transom?.doorHeight.valueTicks ?? H;
+  // A door height above the head would size the door taller than the opening.
+  const Hd = Math.min(input.transom?.doorHeight.valueTicks ?? H, H);
   const fixedDeduct = p('fixedHeightDeductTicks');
   const fixedH = H - fixedDeduct;
   const fixedY = toTicks(fixedDeduct / 2, 'up');
@@ -109,15 +110,14 @@ export function sizePanels(
       const wall = p('wallGapTicks');
       const [l, r] = [slot(first - 1), slot(last + 1)];
       const left = first === 0 ? wall : l ? l.x + l.widthTicks + joint : undefined;
-      const right =
-        last === els.length - 1
-          ? input.opening.width.valueTicks - wall
-          : r
-            ? r.x - joint
-            : undefined;
-      // An undefined end is a neighbour the layout already rejected.
-      if (left !== undefined && right !== undefined)
-        add('transom', 'transom', left, Hd, right - left, H - Hd - p('transomTopDeductTicks'));
+      const end = input.opening.width.valueTicks - wall;
+      const right = last === els.length - 1 ? end : r ? r.x - joint : undefined;
+      // An undefined end is a neighbour the layout already rejected; an over-full run
+      // (OPENING_TOO_NARROW) must not push the transom past the wall.
+      if (left !== undefined && right !== undefined) {
+        const w = Math.min(right, end) - left;
+        add('transom', 'transom', left, Hd, w, H - Hd - p('transomTopDeductTicks'));
+      }
     }
   }
 

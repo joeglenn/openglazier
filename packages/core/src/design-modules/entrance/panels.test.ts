@@ -79,6 +79,15 @@ describe('sizePanels', () => {
     expect(cuts(t).at(-1)).toEqual(['transom', 36.25 * IN - 2032, 194056]);
   });
 
+  it('an over-full run never pushes the transom past the wall', () => {
+    const over = entrance({
+      ...X,
+      opening: { width: m(36 * IN), height: m(108 * IN) },
+      elements: [door, { kind: 'slider', id: 'sl', clearWidthTicks: 1, parkSide: 'left' }],
+    });
+    expect(cuts(over).at(-1)).toEqual(['transom', 36 * IN - 2032, 194056]);
+  });
+
   it('a 42 1/16" door → DOOR_TOO_WIDE; a 108" door with no transom → DOOR_TOO_TALL', () => {
     const wide = entrance({
       ...X,
