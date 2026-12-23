@@ -71,7 +71,7 @@ export function buildScene(
           roughness: 0.05,
           thickness: 0.375,
           attenuationColor: new THREE.Color(tint),
-          attenuationDistance: 0.5,
+          attenuationDistance: 3, // clear face-on, green through the edges
           side: THREE.DoubleSide,
         })
       : new THREE.LineBasicMaterial({ color: 0x0b3d4f });

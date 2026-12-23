@@ -10,7 +10,14 @@ export default defineConfig({
   workers: 4,
   forbidOnly: Boolean(process.env['CI']),
   reporter: 'list',
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    trace: 'retain-on-failure',
+    // Headless Chromium has no GPU: WebGL (the 3D viewer) runs on SwiftShader through ANGLE.
+    launchOptions: {
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    },
+  },
   projects: [
     {
       name: 'desktop',
