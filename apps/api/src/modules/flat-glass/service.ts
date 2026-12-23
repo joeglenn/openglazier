@@ -23,7 +23,7 @@ export interface FlatGlassDeps {
   readonly cpu: CpuPool;
   readonly storage: ObjectStorage;
   /** The same rules and units a new design solves with, so the preview hash is the saved one. */
-  readonly activeRules: () => RuleSet;
+  readonly activeRules: () => Promise<RuleSet>;
   readonly units: () => Promise<UnitSystem>;
   /** Reading + nesting is up to 500² point-in-ring tests on arc-heavy outlines; default 5 s. */
   readonly timeoutMs?: number;
@@ -109,7 +109,7 @@ export function createFlatGlassService(deps: FlatGlassDeps): FlatGlassService {
       const source = { fileKey: key, fileName: file.fileName.slice(0, 255) || 'upload.dxf' };
       // The catalogue save-design.ts solves with, so the preview hash is the one a save stores.
       const ctx = {
-        rules: deps.activeRules(),
+        rules: await deps.activeRules(),
         catalog: GENERIC_SHOWER_CATALOG,
         units: await deps.units(),
       };

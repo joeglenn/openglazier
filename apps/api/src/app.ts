@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DESIGN_DEFAULT_RULES } from '@openglazier/core/design-modules';
+import { GENERIC_SHOWER_CATALOG, withProfileHardware } from '@openglazier/core/design-modules';
 import type { PrismaClient } from '@prisma/client';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -14,7 +14,12 @@ import { settingsRoutes } from './modules/account/settings.routes.js';
 import { createSettingsService } from './modules/account/settings.service.js';
 import { setupRoutes } from './modules/account/setup.routes.js';
 import { createSetupService } from './modules/account/setup.service.js';
-import { createDesignRepo, createDesignService, designRoutes } from './modules/design/index.js';
+import {
+  activeDesignRules,
+  createDesignRepo,
+  createDesignService,
+  designRoutes,
+} from './modules/design/index.js';
 import { flatGlassRoutes } from './modules/flat-glass/routes.js';
 import { createFlatGlassService } from './modules/flat-glass/service.js';
 import { importRoutes } from './modules/catalog/import.routes.js';
@@ -124,9 +129,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   void app.register(settingsRoutes, { settings, config });
   const catalog = createCatalogService(prisma, storage);
-  // shortcut: the seeded defaults (the engine's plus every module's params) are the active rules
-  // until Settings can edit them.
-  const activeRules = () => DESIGN_DEFAULT_RULES;
+  // shortcut: the seeded defaults (the engine's plus every module's params) under the owner's loaded
+  // hardware profile are the active rules until Settings can edit them.
+  const activeRules = () => activeDesignRules(prisma);
   const units = async () => (await settings.company()).units;
   const designs = createDesignService({
     repo: createDesignRepo(prisma),
@@ -192,6 +197,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     prisma,
     designs,
     activeBooks: () => catalog.activeBooks(),
+    cutouts: async () =>
+      withProfileHardware(GENERIC_SHOWER_CATALOG, await activeRules()).catalog.cutouts,
     units,
     clock,
     cpu,

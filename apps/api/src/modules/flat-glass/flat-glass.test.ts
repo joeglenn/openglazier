@@ -209,7 +209,7 @@ describe('DXF preview', () => {
       prisma: db.prisma,
       cpu: t.deps.cpu,
       storage: t.deps.storage,
-      activeRules: () => DESIGN_DEFAULT_RULES,
+      activeRules: () => Promise.resolve(DESIGN_DEFAULT_RULES),
       units: () => Promise.resolve('imperial'),
       timeoutMs: 1,
     });

@@ -5,7 +5,7 @@ import type {
   PriceSummary,
 } from '@openglazier/contracts';
 import type { CatalogSnapshot, RuleSet } from '@openglazier/core/design-engine';
-import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
+import { GENERIC_SHOWER_CATALOG, withProfileHardware } from '@openglazier/core/design-modules';
 import type { MoneyJSON, UnitSystem } from '@openglazier/core/units';
 import { priceSummary, snapshotOf, type PriceBook, type PriceOptions } from '@openglazier/pricing';
 import type { Logger } from 'pino';
@@ -24,8 +24,8 @@ export interface DesignDeps {
   readonly repo: DesignRepo;
   readonly cpu: CpuPool;
   readonly log: Pick<Logger, 'warn'>;
-  /** The rule set a new design snapshots. */
-  readonly activeRules: () => RuleSet;
+  /** The rule set a new design snapshots (with the owner's hardware profile, if loaded). */
+  readonly activeRules: () => Promise<RuleSet>;
   /** Every supplier's active price book; a new design snapshots them. */
   readonly activeBooks: () => Promise<readonly PriceBook[]>;
   /** The owner's quoting settings (sales). */
@@ -55,10 +55,10 @@ export interface DesignService {
   dxf(id: string): Promise<string>;
 }
 
-// shortcut: the solve uses the SYNTHETIC generic shower hardware, as the browser does, because the
-// shower module picks SKUs by GENERIC_STYLE; snapshot the catalogue's hardware and cutouts per design
-// (beside its price books) once styles come from the catalogue.
+// The generic shower hardware, as the browser solves with; a design's own rules carry the owner's
+// hardware profile (items, styles, cutouts), which the shower module adds to it.
 const CATALOG: CatalogSnapshot = GENERIC_SHOWER_CATALOG;
+const cutoutsOf = (d: Design) => withProfileHardware(CATALOG, d.rules).catalog.cutouts;
 
 export function createDesignService(deps: DesignDeps): DesignService {
   const { repo, cpu, log } = deps;
@@ -113,7 +113,7 @@ export function createDesignService(deps: DesignDeps): DesignService {
       { moduleId, name = 'Untitled design', input, clientHash, isTemplate = false, installNotes },
       actorId,
     ) {
-      const rules = deps.activeRules();
+      const rules = await deps.activeRules();
       const catalog = snapshotOf(await deps.activeBooks());
       const solved = await solve(moduleId, input, rules);
       const notes = installNotes === undefined ? {} : { installNotes };
@@ -156,18 +156,19 @@ export function createDesignService(deps: DesignDeps): DesignService {
     },
 
     async svg(id, panelId) {
-      const { panels } = (await load(id)).result;
+      const d = await load(id);
+      const { panels } = d.result;
       const panel = panelId === undefined ? panels[0] : panels.find((p) => p.id === panelId);
       if (panel === undefined) throw new NotFoundError('Panel', panelId ?? `of design ${id}`);
-      const opts = { units: await deps.units(), showCutouts: true, cutouts: CATALOG.cutouts };
+      const opts = { units: await deps.units(), showCutouts: true, cutouts: cutoutsOf(d) };
       return cpu.run('svg.draw', { panel, opts });
     },
 
     async dxf(id) {
-      const { panels } = (await load(id)).result;
+      const d = await load(id);
       return cpu.run('dxf.write', {
-        panels,
-        opts: { includeCutouts: true, cutouts: CATALOG.cutouts },
+        panels: d.result.panels,
+        opts: { includeCutouts: true, cutouts: cutoutsOf(d) },
       });
     },
   };

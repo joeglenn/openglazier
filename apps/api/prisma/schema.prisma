@@ -91,6 +91,8 @@ model InstanceSettings {
   quoting             Json      @default("{}")
   /// SchedulingSettings; `{}` means the SYNTHETIC defaults.
   scheduling          Json      @default("{}")
+  /// The owner's hardware profile (docs/contracts/hardware-profile.md); null = the generic hardware.
+  hardwareProfile     Json?     @map("hardware_profile")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   version             Int       @default(0)

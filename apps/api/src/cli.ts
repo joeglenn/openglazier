@@ -9,6 +9,7 @@ import { setPassword } from './modules/account/auth.service.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
+import { loadHardwareProfile } from './modules/design/index.js';
 import { createPrisma } from './shared/db/prisma.js';
 
 export interface CliIo {
@@ -19,7 +20,7 @@ export interface CliIo {
 }
 
 const USAGE =
-  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample';
+  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier load-hardware-profile < profile.json';
 
 async function resetPassword(email: string | undefined, io: CliIo): Promise<number> {
   const user =
@@ -52,6 +53,18 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
       return 1;
     }
     io.print(token);
+    return 0;
+  }
+  if (command === 'load-hardware-profile') {
+    const r = await loadHardwareProfile(io.prisma, await io.readStdin());
+    if (!r.ok) {
+      for (const e of r.errors) io.print(e);
+      return 1;
+    }
+    const { name, version, styles, items, cutouts } = r.profile;
+    io.print(
+      `Hardware profile ${name} v${String(version)} loaded: ${String(styles.length)} styles, ${String(items.length)} items, ${String(cutouts.length)} cutouts. New designs use it; saved designs keep their rules.`,
+    );
     return 0;
   }
   if (command === 'seed-sample') {

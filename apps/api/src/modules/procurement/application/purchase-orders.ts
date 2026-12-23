@@ -10,7 +10,7 @@ import type {
   SelfCheck,
   SelfCheckWrite,
 } from '@openglazier/contracts';
-import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
+import type { CutoutDef } from '@openglazier/core/geometry';
 import type { UnitSystem } from '@openglazier/core/units';
 import { purchaseOrderHtml } from '@openglazier/documents';
 import { poLinesFromDesign, type PriceBook } from '@openglazier/pricing';
@@ -57,6 +57,11 @@ export interface PurchaseOrderDeps {
   readonly prisma: PrismaClient;
   readonly designs: Pick<DesignService, 'get'>;
   readonly activeBooks: () => Promise<readonly PriceBook[]>;
+  /**
+   * The cutout outlines PO drawings cut: the generic ones plus the owner's hardware profile's.
+   * shortcut: today's profile, not each design's pinned one; same ids keep the same outline.
+   */
+  readonly cutouts: () => Promise<ReadonlyMap<string, CutoutDef>>;
   readonly units: () => Promise<UnitSystem>;
   readonly clock: () => Date;
   readonly cpu: CpuPool;
@@ -93,9 +98,6 @@ export interface PurchaseOrderService {
 type LineData = Omit<Prisma.PoLineUncheckedCreateInput, 'poId'>;
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
-// shortcut: the SYNTHETIC generic cutouts, as the design context draws them; take them from the
-// design's catalogue snapshot when designs pin one.
-const CUTOUTS = GENERIC_SHOWER_CATALOG.cutouts;
 
 const mailtoOf = (po: PurchaseOrder): string | null =>
   po.supplierEmail === null
@@ -511,7 +513,7 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
     async pdf(id) {
       const row = await loadPo(prisma, id);
       const po = toPo(row, await companyToday(prisma, clock()));
-      const opts = { units: await deps.units(), showCutouts: true, cutouts: CUTOUTS };
+      const opts = { units: await deps.units(), showCutouts: true, cutouts: await deps.cutouts() };
       const drawings = new Map<string, string>();
       for (const l of row.lines) {
         const panel = pinnedPanel(l);
@@ -535,7 +537,7 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
       });
       const text = await deps.cpu.run('dxf.write', {
         panels,
-        opts: { includeCutouts: true, cutouts: CUTOUTS },
+        opts: { includeCutouts: true, cutouts: await deps.cutouts() },
       });
       return { text, filename: `${row.number}.dxf` };
     },

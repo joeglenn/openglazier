@@ -137,7 +137,7 @@ describe('design context', () => {
       repo: createDesignRepo(db.prisma),
       cpu: t.deps.cpu,
       log: t.deps.log,
-      activeRules: () => active,
+      activeRules: () => Promise.resolve(active),
       activeBooks: () => Promise.resolve([]),
       priceOptions: () => Promise.resolve(OPTS),
       units: () => Promise.resolve('imperial'),
@@ -163,7 +163,7 @@ describe('design context', () => {
     ]);
   });
 
-  it('a design saved by shower v1 re-solves with its pinned rules and records module version 2', async () => {
+  it('a design saved by shower v1 re-solves with its pinned rules and records the module version', async () => {
     const knee = DESIGN_MODULES.shower.templates().find((x) => x.id === 'knee-wall-notched');
     if (!knee) throw new Error('no knee-wall template');
     const res = await send('POST', '/api/designs', { moduleId: 'shower', input: knee.input });
@@ -185,11 +185,43 @@ describe('design context', () => {
         units: 'imperial',
       }),
     );
-    expect(solved.json()).toMatchObject({ version: 1, moduleVersion: 2, resultHash: expected });
+    const moduleVersion = DESIGN_MODULES.shower.version;
+    expect(solved.json()).toMatchObject({ version: 1, moduleVersion, resultHash: expected });
     const revision = await db.prisma.designRevision.findFirstOrThrow({
       where: { designId: id, version: 1 },
     });
-    expect([revision.moduleVersion, revision.resultHash]).toEqual([2, expected]);
+    expect([revision.moduleVersion, revision.resultHash]).toEqual([moduleVersion, expected]);
+  });
+
+  it('a design pinned before 0008b (no transom head gap) solves at its own rules version', async () => {
+    const steam = DESIGN_MODULES.shower.templates().find((x) => x.id === 'steam-transom-operable');
+    if (!steam) throw new Error('no steam template');
+    const res = await send('POST', '/api/designs', { moduleId: 'shower', input: steam.input });
+    const { id } = res.json<{ id: string }>();
+    const added = ['door-top', 'door-header', 'panel-top', 'panel-bottom'];
+    const params = Object.fromEntries(
+      Object.entries(DESIGN_DEFAULT_RULES.params).filter(
+        ([k]) => k !== 'shower.transomHeadGapTicks',
+      ),
+    );
+    const v1 = {
+      ...DESIGN_DEFAULT_RULES,
+      version: 1,
+      deductions: DESIGN_DEFAULT_RULES.deductions.filter((d) => !added.includes(d.junction)),
+      params,
+    };
+    await db.prisma.design.update({ where: { id }, data: { rules: v1 } });
+    const solved = await send('POST', `/api/designs/${id}/solve`, {});
+    const result = solved.json<{
+      result: { diagnostics: { code: string }[]; panels: { id: string; cutSize: object }[] };
+      price: object;
+    }>().result;
+    expect(result.diagnostics.map((d) => d.code)).not.toContain('RULE_MISSING');
+    // Version 1 had no panel-bottom gap: the fixed panel keeps its 72" height.
+    expect(result.panels.find((p) => p.id === 'p1')?.cutSize).toEqual({
+      widthTicks: 35.25 * IN,
+      heightTicks: 72 * IN,
+    });
   });
 
   it("pins the price books at creation: a later book never moves a saved design's price", async () => {
@@ -204,7 +236,7 @@ describe('design context', () => {
       repo: createDesignRepo(db.prisma),
       cpu: t.deps.cpu,
       log: t.deps.log,
-      activeRules: () => SHOWER_DEFAULT_RULES,
+      activeRules: () => Promise.resolve(SHOWER_DEFAULT_RULES),
       activeBooks: () => Promise.resolve(books),
       priceOptions: () => Promise.resolve(OPTS),
       units: () => Promise.resolve('imperial'),

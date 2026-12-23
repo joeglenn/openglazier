@@ -6,6 +6,7 @@ export type AuditAction =
   | 'settings.company.update'
   | 'settings.domain.update'
   | 'settings.quoting.update'
+  | 'settings.hardware-profile.load'
   | 'auth.password.change'
   | 'auth.totp.change'
   | 'pricebook.commit'

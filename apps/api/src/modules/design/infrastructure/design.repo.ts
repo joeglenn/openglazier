@@ -1,5 +1,6 @@
 import type { DesignModuleId } from '@openglazier/contracts';
 import type { DesignResult, RuleSet } from '@openglazier/core/design-engine';
+import { upgradeRules } from '@openglazier/core/design-modules';
 import { Money } from '@openglazier/core/units';
 import type { CatalogueSnapshot, PriceBook, PriceBookLine } from '@openglazier/pricing';
 import type { Design as Row, Prisma, PrismaClient } from '@prisma/client';
@@ -37,7 +38,8 @@ const toDesign = (r: Row): Design => ({
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
   moduleId: r.moduleId as DesignModuleId,
-  rules: r.rules as RuleSet,
+  // A snapshot older than a rule takes that rule's value at its own version.
+  rules: upgradeRules(r.rules as RuleSet),
   catalog: toCatalog(r.catalog),
   input: r.input as Design['input'],
   result: r.result as unknown as DesignResult,
