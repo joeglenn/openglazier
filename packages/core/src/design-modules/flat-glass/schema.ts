@@ -75,7 +75,7 @@ export const PieceShape = z.discriminatedUnion('kind', [
       error: 'the corner radius can be at most half the short side',
       path: ['radiusTicks'],
     }),
-  /** Drawn or imported. */
+  /** Drawn or imported. A clockwise ring is turned CCW, and edge indices (edgework, notches, corner clips) count along the CCW ring. */
   z.object({ kind: z.literal('custom'), outer: RingInput }),
 ]);
 export type PieceShape = z.infer<typeof PieceShape>;

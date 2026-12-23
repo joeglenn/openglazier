@@ -53,11 +53,6 @@ export function wall(o: {
   return parsed;
 }
 
-export const withParams = (params: Record<string, number>): RuleSet => ({
-  ...FLAT_DEFAULT_RULES,
-  params: { ...FLAT_DEFAULT_RULES.params, ...params },
-});
-
 export const withoutParam = (key: string): RuleSet => ({
   ...FLAT_DEFAULT_RULES,
   params: Object.fromEntries(Object.entries(FLAT_DEFAULT_RULES.params).filter(([k]) => k !== key)),
