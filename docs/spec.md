@@ -469,9 +469,9 @@ webhook_events(provider, event_id, received_at, processed_at?, error?, uniq(prov
 -- jobs queue: the `pgboss` schema, created and migrated by pg-boss itself
 ```
 
-There is no outbox table (pg-boss jobs are inserted in the business transaction, §4), no roles or permissions, no assignees, no staff resources, no dashboards or report-definition tables, and no Valkey.
+There is no outbox table (pg-boss jobs are inserted in the business transaction, §4), no roles or permissions, no assignees, no staff resources, and no dashboards or report-definition tables.
 
-**Derived job status** is not stored. A view `v_job_progress` computes flags from documents (accepted quote, measure visit done, POs sent, all PO lines received, install done, invoiced, paid or overdue). The automatic status is the first matching flag in an ordered list. Custom statuses override it for display only. Reports are plain SQL views (no materialized views at this size).
+**Derived job status** is not stored. A view `v_job_progress` computes flags from documents (accepted quote, measure visit done, POs sent, all PO lines received, install done, invoiced, paid or overdue). The automatic status is the first matching flag in an ordered list. Custom statuses override it for display only. Reports are plain SQL views.
 
 ---
 
@@ -493,7 +493,7 @@ There is no outbox table (pg-boss jobs are inserted in the business transaction,
 | Housekeeping                                                                                          | pg-boss cron: expired sessions and idempotency keys (hourly), ops check (§8.4, every 15 min), nightly backup and restic upload (§8.2)                                                                   | —                                                                                                                                            |
 | Database                                                                                              | Prisma pool `connection_limit=10`; pg-boss pool `max=4`; Postgres `max_connections=40`                                                                                                                  | —                                                                                                                                            |
 
-Every job handler is idempotent (delivery is at-least-once). If `send({ db })` cannot share a Prisma transaction, the Phase 1 spike falls back to a tiny `job_outbox` table written in the transaction and drained into pg-boss by one loop in the app process (`plans/phase-01-platform.md`, Task 6). Callers use the same `JobQueue.send(tx, …)` either way.
+Every job handler is idempotent (delivery is at-least-once). If `send({ db })` cannot share a Prisma transaction, the Phase 1 spike falls back to a tiny `job_outbox` table written in the transaction and drained into pg-boss by one loop in the app process (`plans/phase-01-platform.md`, Task 5). Callers use the same `JobQueue.send(tx, …)` either way.
 
 **Graceful shutdown** on SIGTERM: stop accepting HTTP, `boss.stop({ graceful: true, timeout: 25_000 })`, `pool.destroy()`, then `prisma.$disconnect()`. The browser closes in the same step as the pool. The image sets s6's service timeout to 30 s, and `docker stop` should use `-t 35`.
 
@@ -501,7 +501,7 @@ Every job handler is idempotent (delivery is at-least-once). If `send({ db })` c
 
 ## 5. Error handling
 
-1. **Two styles only.** The design engine returns `diagnostics[]`: errors block finalising and ordering, warnings don't. Everything else throws typed `AppError` subclasses from `apps/api/src/shared/errors.ts`. There is no `Result` type and no neverthrow.
+1. **Two styles only.** The design engine returns `diagnostics[]`: errors block finalising and ordering, warnings don't. Everything else throws typed `AppError` subclasses from `apps/api/src/shared/errors.ts`. There is no `Result` type.
    - `DomainError(code)` → 422 (409 for `IllegalTransitionError`). `NotFoundError` → 404. `ValidationError` (zod issues) → 400. `UnauthorizedError` → 401. `ForbiddenError(code)` → 403, used for `INVALID_SETUP_TOKEN` and `HTTPS_REQUIRED`, never for permissions. `ConflictError` (stale `version`, `ALREADY_CONFIGURED`) → 409. `ExternalServiceError(provider, retriable)` → 502/503.
    - Framework errors that already carry a 4xx status (malformed JSON, body too large) keep that status with a generic detail.
    - Anything else is a bug: 500, logged with its stack, generic message to the client.

@@ -345,7 +345,7 @@ export type JunctionKind = 'wall-glass' | 'glass-glass-90' | 'glass-glass-135' |
 export const DeductionRule: z.ZodObject<{ junction: …; hardwareStyle: z.ZodOptional<z.ZodString>; gapTicks: z.ZodNumber /* int ≥ 0 */ }>;
 export const PlacementRule: z.ZodObject<{ role: z.ZodEnum<['hinge', 'clamp', 'pivot', 'handle']>; bands: z.ZodArray</* { upToTicks: int>0, count: int≥1 } */>; edgeOffsetTicks: z.ZodNumber }>;
 export const ValidationThresholds: z.ZodObject<{ holeEdgeMinTicks; holeEdgeThicknessFactor; notchMinRadiusTicks; ovenMaxShortTicks; ovenMaxLongTicks; sumToleranceTicks; densityMgPerCm3 }>;
-export const RuleSet: z.ZodObject<{ version: z.ZodNumber; deductions; placements; validation }>;
+export const RuleSet: z.ZodObject<{ version: z.ZodNumber; deductions; placements; validation; params: z.ZodRecord<z.ZodString, z.ZodNumber> /* module-specific integer values, e.g. shower.doorWidthTicks */ }>;
 export type RuleSet = z.infer<typeof RuleSet>;
 export const DEFAULT_RULES: RuleSet; // holeEdgeMinTicks 2032 (¼"), factor 2, notchMinRadiusTicks 1524 (3/16"), oven 96"×130", sumToleranceTicks 254 (1/32"), density 2500 mg/cm³
 export interface Measure {

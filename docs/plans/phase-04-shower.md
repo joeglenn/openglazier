@@ -121,7 +121,7 @@ export const ShowerInput = z.object({
   edgework: z.enum(['flat-polish', 'pencil']).default('flat-polish'),
 });
 export type ShowerInput = z.infer<typeof ShowerInput>;
-export const SHOWER_DEFAULT_RULES: RuleSet; // values from Global Constraints; // SYNTHETIC: TODO(real-data) fabricator deductions
+export const SHOWER_DEFAULT_RULES: RuleSet; // SYNTHETIC, TODO(real-data). params: shower.doorWidthTicks 195072, shower.outOfSquareToleranceTicks 1016, shower.sliderOverlapTicks 16256, shower.kneeWallGapTicks 2032, shower.notchRadiusTicks 1524
 ```
 
 Measures are optional in the schema, so that a missing measure becomes a diagnostic in Task 2, not a zod error.
@@ -322,7 +322,7 @@ git add packages/core && git commit -m "feat(shower): panel sizing from junction
 
 **Interfaces:**
 
-- Consumes: `SizedPanel[]`, `ShowerInput.opening`, `RuleSet` (`outOfSquareToleranceTicks` in the shower rules).
+- Consumes: `SizedPanel[]`, `ShowerInput.opening`, `RuleSet` (`params["shower.outOfSquareToleranceTicks"]`).
 - Produces: `export function fitToOpening(input: ShowerInput, panels: readonly SizedPanel[], rules: RuleSet): { readonly panels: readonly (SizedPanel & { readonly shape: Shape })[]; readonly diagnostics: readonly Diagnostic[] };`
   - Bow = max − min of the given widths.
   - Bow ≤ tolerance: rectangles sized from the **minimum** width (a straight cut).
