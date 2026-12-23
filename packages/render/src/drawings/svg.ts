@@ -19,16 +19,18 @@ export interface DrawingOptions {
 }
 
 /** 1 SVG unit = 1/16". */
-const TICKS_PER_UNIT = 508;
+export const TICKS_PER_UNIT = 508;
 const MARGIN = 48; // 3", room for the dimensions and legend
-const num = (ticks: number) => String(Math.round((ticks / TICKS_PER_UNIT) * 1000) / 1000 || 0);
+export const num = (ticks: number) =>
+  String(Math.round((ticks / TICKS_PER_UNIT) * 1000) / 1000 || 0);
 // SVG y runs down; ours runs up.
 const X = num;
 const Y = (ticks: number) => num(-ticks);
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function pathData(r: Ring): string {
+export function pathData(r: Ring): string {
   const [first] = r.vertices;
   if (!first) return '';
   const segments = edges(r.vertices).map(([a, b]) => {
