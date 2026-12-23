@@ -30,9 +30,10 @@ mkdir -p "$STORAGE_FS_ROOT"
 compose up -d --wait postgres
 trap 'trap - EXIT; kill 0' EXIT # stops the api and vite with the script
 pnpm --filter @openglazier/api dev &
+api=$!
 
 until curl -fs http://127.0.0.1:3000/healthz >/dev/null; do
-  kill -0 %1 2>/dev/null || { echo "The api did not start." >&2; exit 1; }
+  kill -0 "$api" 2>/dev/null || { echo "The api did not start." >&2; exit 1; }
   sleep 1
 done
 if token=$(pnpm --silent --filter @openglazier/api exec tsx --conditions=@openglazier/source src/cli.ts setup-token); then
