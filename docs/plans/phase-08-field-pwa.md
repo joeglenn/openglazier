@@ -588,6 +588,11 @@ it('an unknown path or a path to a non-measure throws MeasurePathError', () => {
 - [ ] **Step 4: Run** the same command → PASS; core coverage stays ≥ 90%.
 - [ ] **Step 5: Commit and push at once.** `git add packages/core && git commit -m "feat(core): measureFields and withMeasures (Task 3)"`
 
+**Deviations (as built):**
+
+- The test is `packages/core/src/design-modules/measures.test.ts`: the core-folders rule bars `design-engine` (its tests too) from importing `DESIGN_MODULES`.
+- `withMeasures` copies through JSON, not `structuredClone`: core's lib has neither DOM nor Node types, and design inputs are JSON (jsonb). The updates are typed `readonly MeasureField[]` (exported), the same shape `measureFields` returns.
+
 ### Task 4: The field outbox (web, no React)
 
 **Files:**
@@ -690,6 +695,15 @@ it('uuid() is a v4 uuid and works without crypto.randomUUID', () => {
 - [ ] **Step 3: Implement.** `pnpm add -D --filter @openglazier/web fake-indexeddb` (name it in the report). `shrinkPhoto` is tested in the e2e (jsdom has no canvas); it carries a `shortcut:` comment saying so.
 - [ ] **Step 4: Run** the same command → PASS.
 - [ ] **Step 5: Commit and push at once.** `git add apps/web && git commit -m "feat(web): field outbox: IndexedDB queue, idempotent FIFO drain, snapshots, storage checks (Task 4)"`
+
+**Deviations (as built):**
+
+- The commit is `feat(web): field outbox (Task 4)` (the lane hand-off name). `DrainResult` is an `interface` (lint rule).
+- The FIFO is global: a pending item still in backoff ends the drain (`stopped: 'done'`, `waiting > 0`), so a later item never overtakes it. Only failed/conflict items let other visits' items pass.
+- `drain` takes the Web Lock with `ifAvailable`: a second drain while one runs (say, a slow photo upload) answers `{ sent: 0, waiting, stopped: 'done' }` at once instead of queueing behind it. An item left `sending` by a closed tab is sent again.
+- `retry` resets any item to pending, due now (also clears a pending item's backoff, for "Sync now"). Problem details come from `toApiError`; the photo's blob is the multipart field `file`.
+- `seq` is the store's last `seq` + 1 in the same transaction, not the clock, so a phone clock that jumps back cannot reorder the queue.
+- Test notes: Node's `structuredClone` (used by `fake-indexeddb`) turns a jsdom `Blob` into `{}`, so the multipart test stubs it; a full disk is simulated with `fake-indexeddb`'s `_abort('QuotaExceededError')`, which is what a browser's quota abort looks like.
 
 ---
 
