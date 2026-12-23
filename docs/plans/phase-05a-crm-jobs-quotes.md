@@ -8,7 +8,7 @@
 
 **Tech Stack:** Fastify 5 + zod 4, Prisma 6 + Postgres 16, pg-boss (`JobQueue.send(tx, …)`), `puppeteer-core` (new), `sharp` (new), `@fastify/rate-limit` (new), `uqr` (new, QR SVG, in `packages/documents`), `pdfjs-dist` (installed, tests read PDF text), React 19 + TanStack Router/Query + Mantine 9, MSW, Playwright.
 
-**Spec:** [`../spec.md`](../spec.md): §0.2 (single user), §1.2 rows Q7–Q12, §1.3 rows J1, J4 (quote), J8, §1.6 rows G1–G5, §1.1 row D20, §1.10 row A9, §2.3 (`crm`, `sales`, `diary`), §2.4 (ports, unit of work, state machine, optimistic `version`), §2.5 (money, tax), §3 (crm, sales, diary tables), §4 (queues), §5, §6 items 5 and 8, §7. Roadmap: [`../roadmap.md`](../roadmap.md), Phase 5. ADR: [`../adr/012-single-container.md`](../adr/012-single-container.md). **Sibling plan:** [`phase-05b-flat-glass-dxf.md`](phase-05b-flat-glass-dxf.md) covers D1, D3, D8, D17 (flat-glass 3D) and O11; nothing here touches `packages/core/src/design-modules` or `packages/render`.
+**Spec:** [`../spec.md`](../spec.md): §0.2 (single user), §1.2 rows Q7–Q12, §1.3 rows J1, J4 (quote), J8, §1.6 rows G1–G5, §1.1 row D20, §1.10 row A9, §2.3 (`crm`, `sales`, `diary`), §2.4 (ports, unit of work, state machine, optimistic `version`), §2.5 (money, tax), §3 (crm, sales, diary tables), §4 (queues), §5, §6 items 5 and 8, §7. Roadmap: [`../roadmap.md`](../roadmap.md), Phase 5. ADR: [`../adr/012-single-container.md`](../adr/012-single-container.md). **Sibling plan:** [`phase-05b-flat-glass-and-dxf-import.md`](phase-05b-flat-glass-and-dxf-import.md) covers D1, D3, D8, D17 (flat-glass 3D) and O11; nothing here touches `packages/core/src/design-modules` or `packages/render`.
 
 ## Starting state
 

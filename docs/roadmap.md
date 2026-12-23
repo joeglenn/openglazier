@@ -6,25 +6,25 @@
 
 **Estimates** are agent-hours of build, test and debug time, reviews included. They are not human developer-weeks.
 
-| Order | Phase                                                          | Agent-h | Plan                                                                                               |
-| ----- | -------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| 0     | Foundations (done)                                             | 3       | — (built: scaffold, units, money, tax, errors, state machine, dev compose)                         |
-| 1     | Platform                                                       | 6       | [`plans/phase-01-platform.md`](plans/phase-01-platform.md)                                         |
-| 2     | Catalogue, pricing and price-sheet import                      | 6       | [`plans/phase-02-pricing-and-import.md`](plans/phase-02-pricing-and-import.md)                     |
-| 3     | Geometry core, designer shell, drawings, DXF, 3D               | 8       | [`plans/phase-03-geometry-core.md`](plans/phase-03-geometry-core.md)                               |
-| 4     | Shower designer                                                | 10      | [`plans/phase-04-shower.md`](plans/phase-04-shower.md)                                             |
-| 5     | CRM, jobs, quotes, portal, diary, flat-glass, DXF importer     | 12      | [`5a`](plans/phase-05a-crm-jobs-quotes.md) (7 h) + [`5b`](plans/phase-05b-flat-glass-dxf.md) (5 h) |
-| 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9       | just in time                                                                                       |
-| 7     | Scheduling and railing designer                                | 8       | just in time                                                                                       |
-| 8     | Field PWA                                                      | 7       | just in time                                                                                       |
-| 9     | Invoicing, payments, messages, reminders                       | 8       | just in time                                                                                       |
-| 10    | Reporting                                                      | 3       | just in time                                                                                       |
-| 11    | QuickBooks Online and stock                                    | 5       | just in time                                                                                       |
-| 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                       |
-|       | **Subtotal to go-live**                                        | **91**  |                                                                                                    |
-| 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                                       |
-|       | **Total**                                                      | **95**  |                                                                                                    |
-| 12    | Deferred, only on request                                      | —       | not estimated                                                                                      |
+| Order | Phase                                                          | Agent-h | Plan                                                                                                          |
+| ----- | -------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| 0     | Foundations (done)                                             | 3       | — (built: scaffold, units, money, tax, errors, state machine, dev compose)                                    |
+| 1     | Platform                                                       | 6       | [`plans/phase-01-platform.md`](plans/phase-01-platform.md)                                                    |
+| 2     | Catalogue, pricing and price-sheet import                      | 6       | [`plans/phase-02-pricing-and-import.md`](plans/phase-02-pricing-and-import.md)                                |
+| 3     | Geometry core, designer shell, drawings, DXF, 3D               | 8       | [`plans/phase-03-geometry-core.md`](plans/phase-03-geometry-core.md)                                          |
+| 4     | Shower designer                                                | 10      | [`plans/phase-04-shower.md`](plans/phase-04-shower.md)                                                        |
+| 5     | CRM, jobs, quotes, portal, diary, flat-glass, DXF importer     | 12      | [`5a`](plans/phase-05a-crm-jobs-quotes.md) (7 h) + [`5b`](plans/phase-05b-flat-glass-and-dxf-import.md) (5 h) |
+| 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9       | just in time                                                                                                  |
+| 7     | Scheduling and railing designer                                | 8       | just in time                                                                                                  |
+| 8     | Field PWA                                                      | 7       | just in time                                                                                                  |
+| 9     | Invoicing, payments, messages, reminders                       | 8       | just in time                                                                                                  |
+| 10    | Reporting                                                      | 3       | just in time                                                                                                  |
+| 11    | QuickBooks Online and stock                                    | 5       | just in time                                                                                                  |
+| 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                                  |
+|       | **Subtotal to go-live**                                        | **91**  |                                                                                                               |
+| 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                                                  |
+|       | **Total**                                                      | **95**  |                                                                                                               |
+| 12    | Deferred, only on request                                      | —       | not estimated                                                                                                 |
 
 Phase 12 keeps its number so older references stay valid. It is a bucket, not a step in the order. All four designers (shower, flat-glass, entrance, railing) and the DXF importer ship before go-live, each designer with interactive 3D (spec §0.4).
 
@@ -87,7 +87,7 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 - **Scope:** J1, J4 (quote), J8, Q7, Q8, Q9, Q10, Q11, Q12, G1, G2, G3, G4 (quote events), G5, D1, D3, D8, D17 (flat-glass 3D), D20, O11, A9. The DXF importer is built right after the flat-glass module.
 - **Plans:** two sibling plans that run in parallel.
   - [`plans/phase-05a-crm-jobs-quotes.md`](plans/phase-05a-crm-jobs-quotes.md) (7 h): J1, J4 (quote), J8, Q7–Q12, G1–G5, D20, A9, and the headless-Chromium PDF pool.
-  - [`plans/phase-05b-flat-glass-dxf.md`](plans/phase-05b-flat-glass-dxf.md) (5 h): D1, D3, D8, D17 (flat-glass 3D), O11.
+  - [`plans/phase-05b-flat-glass-and-dxf-import.md`](plans/phase-05b-flat-glass-and-dxf-import.md) (5 h): D1, D3, D8, D17 (flat-glass 3D), O11.
 - **Exit criteria:**
   - Portal e2e: opening the link sets VIEWED; accepting sets ACCEPTED, adds a diary entry and queues an email job in the same transaction.
   - Sending freezes the revision snapshot and the price-book versions it used.
