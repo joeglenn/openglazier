@@ -17,6 +17,8 @@ export interface Config {
   readonly trustedProxies: readonly string[];
   readonly plainHttpClients: readonly string[];
   readonly logLevel: string;
+  /** What the domain check compares DNS answers with. */
+  readonly serverPublicIps: readonly string[];
 }
 
 export class ConfigError extends Error {
@@ -56,6 +58,16 @@ const Env = z.object({
   CPU_POOL_THREADS: z.coerce.number().int().min(1).default(2),
   TRUSTED_PROXIES: cidrList(['127.0.0.1/32', '::1/128']),
   PLAIN_HTTP_CLIENTS: cidrList(DEFAULT_PLAIN_HTTP_CLIENTS),
+  SERVER_PUBLIC_IPS: z
+    .string()
+    .default('')
+    .transform((s) =>
+      s
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().refine((ip) => isIP(ip) !== 0, 'must be an IP address'))),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
@@ -93,5 +105,6 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     trustedProxies: e.TRUSTED_PROXIES,
     plainHttpClients: e.PLAIN_HTTP_CLIENTS,
     logLevel: e.LOG_LEVEL,
+    serverPublicIps: e.SERVER_PUBLIC_IPS,
   };
 }

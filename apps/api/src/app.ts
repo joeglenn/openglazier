@@ -7,18 +7,24 @@ import type { Config } from './config.js';
 import { healthRoutes } from './health.routes.js';
 import { authRoutes } from './modules/account/auth.routes.js';
 import { createAuthService } from './modules/account/auth.service.js';
+import type { DnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
+import { settingsRoutes } from './modules/account/settings.routes.js';
+import { createSettingsService } from './modules/account/settings.service.js';
 import { setupRoutes } from './modules/account/setup.routes.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
 import { registerErrorHandler } from './shared/http/error-handler.js';
+import type { ObjectStorage } from './shared/storage/object-storage.js';
 
 export interface AppDeps {
   readonly config: Config;
   readonly log: Logger;
   readonly prisma: PrismaClient;
   readonly clock: () => Date;
+  readonly storage: ObjectStorage;
+  readonly dns: DnsLookup;
 }
 
 /** Fastify with zod schemas and problem+json errors, but no routes and no auth. */
@@ -41,7 +47,7 @@ export function createServer(log: Logger): FastifyInstance {
 
 /** Routes load on `ready()`, so a caller (the route-table test) can still add an onRoute hook. */
 export function buildApp(deps: AppDeps): FastifyInstance {
-  const { config, prisma, clock } = deps;
+  const { config, prisma, clock, storage } = deps;
   const app = createServer(deps.log);
   const sessions = createSessionStore(prisma);
   const setup = createSetupService(prisma, sessions, clock);
@@ -51,12 +57,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     clock,
     isConfigured: async () => (await setup.status()).configured,
   });
-  void app.register(healthRoutes);
+  const settings = createSettingsService(prisma, storage, deps.dns, config.serverPublicIps);
+  void app.register(healthRoutes, { settings, storage });
   void app.register(setupRoutes, { setup, config });
   void app.register(authRoutes, {
     auth: createAuthService(prisma, sessions, clock, config.encryptionKey),
     sessions,
     config,
   });
+  void app.register(settingsRoutes, { settings });
   return app;
 }

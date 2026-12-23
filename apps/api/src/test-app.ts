@@ -10,7 +10,9 @@ import { buildApp, createServer, type AppDeps } from './app.js';
 import { loadConfig } from './config.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { deriveKey } from './shared/crypto.js';
 import type { TestDb } from './shared/db/test-db.js';
+import { createFsStorage } from './shared/storage/object-storage.js';
 
 const KEY_HEX = 'ab'.repeat(32);
 const silent = pino({ level: 'silent' });
@@ -58,6 +60,8 @@ export async function buildDbTestApp(
     log: silent,
     prisma: db.prisma,
     clock: () => new Date(),
+    storage: createFsStorage(root, deriveKey(config.encryptionKey, 'storage-url')),
+    dns: { resolve: () => Promise.resolve([]) },
     ...rest,
   };
   const app = buildApp(deps);

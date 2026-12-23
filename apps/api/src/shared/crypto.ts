@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 
 const IV = 12;
 const TAG = 16;
@@ -21,3 +21,7 @@ export function open(key: Buffer, sealed: Uint8Array): string {
     'utf8',
   );
 }
+
+/** A separate 32-byte key per purpose, so one leaked derived key exposes nothing else. */
+export const deriveKey = (key: Buffer, purpose: string): Buffer =>
+  Buffer.from(hkdfSync('sha256', key, '', `openglazier:${purpose}`, 32));

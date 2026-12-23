@@ -3,13 +3,16 @@ import { pino } from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
+import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
+import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
 import { createQueues } from './shared/jobs/job-queue.js';
 import { startWorkers } from './shared/jobs/workers.js';
+import { createFsStorage } from './shared/storage/object-storage.js';
 import { shutdown } from './shutdown.js';
 
 /** Composition root: every dependency is built here, by hand, and nowhere else. */
@@ -43,7 +46,10 @@ await createQueues(boss);
 const cpu = createCpuPool({ maxThreads: config.cpuPoolThreads });
 
 const parts = partsForRole(config.role);
-const app = parts.http ? buildApp({ config, log, prisma, clock }) : undefined;
+const storage = createFsStorage(config.storageRoot, deriveKey(config.encryptionKey, 'storage-url'));
+const app = parts.http
+  ? buildApp({ config, log, prisma, clock, storage, dns: createDnsLookup() })
+  : undefined;
 if (parts.http) {
   const setupToken = await createSetupService(
     prisma,

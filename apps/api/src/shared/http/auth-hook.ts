@@ -20,6 +20,8 @@ const PRE_SESSION: ReadonlySet<string> = new Set(['POST /api/setup', 'POST /api/
 
 export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /healthz',
+  'GET /internal/tls-allowed',
+  'GET /api/files/:key',
   'GET /api/setup/status',
   ...PRE_SESSION,
 ]);
