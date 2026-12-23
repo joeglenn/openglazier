@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** Zod mirror of docs/contracts/design.md v1. Lengths inside `input` and `result` are ticks. */
 
 /** The modules the server can solve; each later designer adds its id here. */
-export const DesignModuleIdSchema = z.enum(['test-panel']);
+export const DesignModuleIdSchema = z.enum(['test-panel', 'shower']);
 export type DesignModuleId = z.infer<typeof DesignModuleIdSchema>;
 
 /** `resultHash`: FNV-1a 64-bit over the canonical JSON of the result, 16 lower-case hex chars. */

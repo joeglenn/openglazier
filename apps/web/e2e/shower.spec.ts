@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { seededOwner } from '../src/mocks/db.js';
 import { seed, shot } from './helpers.js';
@@ -73,11 +74,20 @@ test('the door swings open, then the render loop stops; reduced motion jumps', a
   const before = await frames(page);
   await page.getByRole('button', { name: 'Open door' }).click();
   await expect(page.getByRole('button', { name: 'Close door' })).toBeVisible();
-  await page.waitForTimeout(1200);
-  const swung = await frames(page);
+  // Wait for the frame count to settle: the swing ends and nothing renders while idle.
+  let swung = await frames(page);
+  await expect
+    .poll(
+      async () => {
+        const prev = swung;
+        await page.waitForTimeout(300);
+        swung = await frames(page);
+        return swung - prev;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(0);
   expect(swung).toBeGreaterThanOrEqual(before + 2); // animated: more than one frame (SwiftShader is slow)
-  await page.waitForTimeout(300);
-  expect(await frames(page)).toBe(swung); // idle again: no frame loop
   await shot(page, 'shower-door-open');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -85,4 +95,27 @@ test('the door swings open, then the render loop stops; reduced motion jumps', a
   await expect(page.getByRole('button', { name: 'Open door' })).toBeVisible();
   await page.waitForTimeout(300);
   expect(await frames(page)).toBeLessThanOrEqual(swung + 2);
+});
+
+test('save creates then updates the design; the server agrees with the browser; DXF downloads', async ({
+  page,
+}) => {
+  await open(page, 'door-panel');
+  const save = page.getByRole('button', { name: 'Save' });
+  await save.click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+  await page.getByLabel('Door width').fill('26');
+  await expect(row(page, 'd1 (door)')).toContainText('26"');
+  await save.click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+  await expect(page.getByText(/Developer warning/)).toHaveCount(0); // clientHashMatches: true
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download DXF' }).click(),
+  ]);
+  const path = await download.path();
+  const dxf = await readFile(path, 'utf8');
+  expect(dxf).toContain('LWPOLYLINE');
+  await shot(page, 'shower-saved');
 });

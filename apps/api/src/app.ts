@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_RULES } from '@openglazier/core/design-engine';
+import { SHOWER_DEFAULT_RULES } from '@openglazier/core/design-modules';
 import type { PrismaClient } from '@prisma/client';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -80,8 +80,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     repo: createDesignRepo(prisma),
     cpu: deps.cpu,
     log: deps.log,
-    // shortcut: the seeded defaults are the active rules until Settings can edit them.
-    activeRules: () => DEFAULT_RULES,
+    // shortcut: the seeded defaults (the engine's plus the shower's) are the active rules until
+    // Settings can edit them.
+    activeRules: () => SHOWER_DEFAULT_RULES,
     units: async () => (await settings.company()).units,
   });
   void app.register(designRoutes, { designs });

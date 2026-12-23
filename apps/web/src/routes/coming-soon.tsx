@@ -1,4 +1,4 @@
-import { Button, EmptyState, Stack, Text, Title } from '@mantine/core';
+import { EmptyState, Stack, Title } from '@mantine/core';
 import { NotFound } from '../ErrorBoundary.js';
 
 /** Sections in the nav that later phases build (docs/roadmap.md). */
@@ -20,18 +20,6 @@ export function ComingSoon({ section }: { section: string }) {
         title="Not built yet"
         description={`This part of OpenGlazier arrives in phase ${info.phase} of the roadmap.`}
       />
-    </Stack>
-  );
-}
-
-/** An action whose api is not built yet: shown, disabled, with when it arrives. One pattern app-wide. */
-export function ComingWithApi({ action, api }: { action: string; api: string }) {
-  return (
-    <Stack gap={4} align="flex-start">
-      <Button disabled>{action}</Button>
-      <Text size="xs" c="dimmed">
-        {`Coming with the ${api} API`}
-      </Text>
     </Stack>
   );
 }

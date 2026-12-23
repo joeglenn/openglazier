@@ -1,5 +1,6 @@
 import { setupServer } from 'msw/node';
+import { designHandlers } from '../mocks/design-handlers.js';
 import { catalogHandlers } from '../mocks/catalog-handlers.js';
 import { handlers } from '../mocks/handlers.js';
 
-export const server = setupServer(...catalogHandlers, ...handlers);
+export const server = setupServer(...designHandlers, ...catalogHandlers, ...handlers);

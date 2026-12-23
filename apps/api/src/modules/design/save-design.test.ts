@@ -3,7 +3,13 @@ import { rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { DEFAULT_RULES, resultHash, type RuleSet } from '@openglazier/core/design-engine';
-import { solveById, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
+import {
+  DESIGN_MODULES,
+  GENERIC_SHOWER_CATALOG,
+  SHOWER_DEFAULT_RULES,
+  solveById,
+  TEMPLATE_20x30,
+} from '@openglazier/core/design-modules';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CpuTimeoutError, type CpuPool } from '../../shared/cpu/cpu-pool.js';
@@ -56,11 +62,32 @@ describe('design context', () => {
       TEMPLATE_20x30,
       HASH_20x30,
       1,
-      DEFAULT_RULES,
+      SHOWER_DEFAULT_RULES, // the seeded active rules: the defaults plus the shower's
       0,
     ]);
     expect(row.result).toMatchObject({ panels: [{ cutSize: { widthTicks: 20 * IN } }] });
     expect(row.revisions.map((r) => [r.version, r.resultHash])).toEqual([[0, HASH_20x30]]);
+  });
+
+  it('a shower saves with the result the browser computed (same rules and catalogue)', async () => {
+    const [t1] = DESIGN_MODULES.shower.templates();
+    if (!t1) throw new Error('no shower template');
+    const clientHash = resultHash(
+      solveById('shower', t1.input, {
+        rules: SHOWER_DEFAULT_RULES,
+        catalog: GENERIC_SHOWER_CATALOG,
+        units: 'imperial',
+      }),
+    );
+    const res = await send('POST', '/api/designs', {
+      moduleId: 'shower',
+      input: t1.input,
+      clientHash,
+    });
+    expect([res.statusCode, res.json<{ clientHashMatches: boolean }>().clientHashMatches]).toEqual([
+      201,
+      true,
+    ]);
   });
 
   it('a stale version → 409 CONFLICT; the current one saves revision 1', async () => {

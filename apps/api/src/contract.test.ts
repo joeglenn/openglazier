@@ -356,7 +356,7 @@ describe('auth-setup contract v1.3', () => {
     const { id, resultHash } = created;
     const at = `/api/designs/${id}`;
     await problem(
-      { method: 'POST', url: '/api/designs', payload: { moduleId: 'shower', input }, auth },
+      { method: 'POST', url: '/api/designs', payload: { moduleId: 'railing', input }, auth },
       400,
       'VALIDATION_FAILED',
     );

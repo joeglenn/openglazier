@@ -43,7 +43,7 @@ const TITLES: Readonly<Record<number, string>> = {
   422: 'Unprocessable Content',
 };
 
-function problem(status: number, code: string, detail: string, errors: object[] = []) {
+export function problem(status: number, code: string, detail: string, errors: object[] = []) {
   return HttpResponse.json(
     {
       type: `urn:openglazier:problem:${code.toLowerCase().replaceAll('_', '-')}`,
@@ -66,7 +66,7 @@ const conflict = (detail: string) => problem(409, 'CONFLICT', detail);
 const noContent = () => new HttpResponse(null, { status: 204 });
 
 /** The same guard as the auth mock: setup done, a session, and CSRF on non-GET. */
-function guard(request: Request): Response | undefined {
+export function guard(request: Request): Response | undefined {
   const auth = loadDb();
   if (!auth.configured) return problem(409, 'SETUP_REQUIRED', 'Finish setup first.');
   if (!auth.session) return problem(401, 'UNAUTHENTICATED', 'Authentication required');

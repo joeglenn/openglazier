@@ -6,24 +6,24 @@ Owner: the design context (`apps/api/src/modules/design`). Zod mirror: `packages
 
 A design is one module's input plus the server's result for it.
 
-| Field                    | Type           | Notes                                                                                                                                                                                                    |
-| ------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                     | uuid           |                                                                                                                                                                                                          |
-| `version`                | int ≥ 0        | Starts at 0 and goes up by 1 on every stored change. Send it back on `PUT`.                                                                                                                              |
-| `moduleId`               | `"test-panel"` | Each later designer adds its id.                                                                                                                                                                         |
-| `moduleVersion`          | int ≥ 1        | The module version that produced `result`.                                                                                                                                                               |
-| `rules`                  | RuleSet        | The rule set **snapshotted when the design was created**. Every later solve uses it, so a change to the defaults never moves a saved design. Solve in the browser with these rules to get the same hash. |
-| `input`                  | object         | Module-specific. An input the module's schema rejects is still stored; `result.diagnostics` then holds one `INPUT_INVALID` error per problem.                                                            |
-| `result`                 | DesignResult   | `{ panels, hardware, labour, diagnostics, scene, plan }` from `@openglazier/core/design-engine`.                                                                                                         |
-| `resultHash`             | 16 hex chars   | FNV-1a 64-bit over the canonical JSON of `result`.                                                                                                                                                       |
-| `createdAt`, `updatedAt` | ISO 8601       |                                                                                                                                                                                                          |
-| `clientHashMatches`      | boolean?       | Only on a write that sent `clientHash`.                                                                                                                                                                  |
+| Field                    | Type                         | Notes                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | uuid                         |                                                                                                                                                                                                          |
+| `version`                | int ≥ 0                      | Starts at 0 and goes up by 1 on every stored change. Send it back on `PUT`.                                                                                                                              |
+| `moduleId`               | `"test-panel"` \| `"shower"` | Each later designer adds its id.                                                                                                                                                                         |
+| `moduleVersion`          | int ≥ 1                      | The module version that produced `result`.                                                                                                                                                               |
+| `rules`                  | RuleSet                      | The rule set **snapshotted when the design was created**. Every later solve uses it, so a change to the defaults never moves a saved design. Solve in the browser with these rules to get the same hash. |
+| `input`                  | object                       | Module-specific. An input the module's schema rejects is still stored; `result.diagnostics` then holds one `INPUT_INVALID` error per problem.                                                            |
+| `result`                 | DesignResult                 | `{ panels, hardware, labour, diagnostics, scene, plan }` from `@openglazier/core/design-engine`.                                                                                                         |
+| `resultHash`             | 16 hex chars                 | FNV-1a 64-bit over the canonical JSON of `result`.                                                                                                                                                       |
+| `createdAt`, `updatedAt` | ISO 8601                     |                                                                                                                                                                                                          |
+| `clientHashMatches`      | boolean?                     | Only on a write that sent `clientHash`.                                                                                                                                                                  |
 
 Every stored version also lands in the append-only `design_revisions` table (version, module version, input, hash).
 
 ## Hash parity
 
-The browser solves live in a Web Worker; the server solves again in its CpuPool, and **the server's result is the one stored**. A write may send `clientHash`, the browser's `resultHash`. The answer then carries `clientHashMatches`. On `false` the server logs a warning (design id, module, both hashes), and the client should show the server's `result`.
+The browser solves live in a Web Worker; the server solves again in its CpuPool, and **the server's result is the one stored**. A write may send `clientHash`, the browser's `resultHash`. The server solves with the design's `rules` and, until designs snapshot the catalogue, the SYNTHETIC generic shower hardware (`GENERIC_SHOWER_CATALOG` in `@openglazier/core/design-modules`); the browser must use the same to match. The answer then carries `clientHashMatches`. On `false` the server logs a warning (design id, module, both hashes), and the client should show the server's `result`.
 
 ## Routes
 

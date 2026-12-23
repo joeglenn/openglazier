@@ -1,5 +1,6 @@
 import type { DesignCreate, DesignModuleId, DesignUpdate } from '@openglazier/contracts';
 import type { CatalogSnapshot, RuleSet } from '@openglazier/core/design-engine';
+import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
 import type { UnitSystem } from '@openglazier/core/units';
 import type { Logger } from 'pino';
 import { CpuTimeoutError, type CpuPool } from '../../../shared/cpu/cpu-pool.js';
@@ -36,8 +37,9 @@ export interface DesignService {
   dxf(id: string): Promise<string>;
 }
 
-// shortcut: no catalogue snapshot yet; pass the catalog context's cutouts and hardware once it has them.
-const NO_CATALOG: CatalogSnapshot = { cutouts: new Map(), hardware: new Map() };
+// shortcut: the SYNTHETIC generic shower hardware, as the browser uses; snapshot the catalog
+// context's cutouts and hardware per design once the designers pick from it.
+const CATALOG: CatalogSnapshot = GENERIC_SHOWER_CATALOG;
 
 export function createDesignService(deps: DesignDeps): DesignService {
   const { repo, cpu, log } = deps;
@@ -54,7 +56,7 @@ export function createDesignService(deps: DesignDeps): DesignService {
     rules: RuleSet,
   ): Promise<DesignWrite> {
     try {
-      const ctx = { rules, catalog: NO_CATALOG, units: await deps.units() };
+      const ctx = { rules, catalog: CATALOG, units: await deps.units() };
       const out = await cpu.run('design.solve', { moduleId, input, ctx });
       return { input, result: out.result, resultHash: out.hash, moduleVersion: out.moduleVersion };
     } catch (err) {
@@ -111,7 +113,7 @@ export function createDesignService(deps: DesignDeps): DesignService {
       const { panels } = (await load(id)).result;
       const panel = panelId === undefined ? panels[0] : panels.find((p) => p.id === panelId);
       if (panel === undefined) throw new NotFoundError('Panel', panelId ?? `of design ${id}`);
-      const opts = { units: await deps.units(), showCutouts: true, cutouts: NO_CATALOG.cutouts };
+      const opts = { units: await deps.units(), showCutouts: true, cutouts: CATALOG.cutouts };
       return cpu.run('svg.draw', { panel, opts });
     },
 
@@ -119,7 +121,7 @@ export function createDesignService(deps: DesignDeps): DesignService {
       const { panels } = (await load(id)).result;
       return cpu.run('dxf.write', {
         panels,
-        opts: { includeCutouts: true, cutouts: NO_CATALOG.cutouts },
+        opts: { includeCutouts: true, cutouts: CATALOG.cutouts },
       });
     },
   };

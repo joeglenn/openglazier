@@ -1,9 +1,15 @@
-import type { DesignResult, SolveContext, Template } from '@openglazier/core/design-engine';
+import type { Design, DesignCreate } from '@openglazier/contracts';
+import {
+  RuleSet,
+  type DesignResult,
+  type SolveContext,
+  type Template,
+} from '@openglazier/core/design-engine';
 import {
   DESIGN_MODULES,
   GENERIC_SHOWER_CATALOG,
   SHOWER_DEFAULT_RULES,
-  type ShowerInput,
+  ShowerInput,
 } from '@openglazier/core/design-modules';
 import { formatCut, formatMeasured, type UnitSystem } from '@openglazier/core/units';
 import { drawElevationSvg, drawPlanSvg } from '@openglazier/render';
@@ -11,6 +17,7 @@ import {
   Alert,
   Button,
   Grid,
+  Group,
   Image,
   Loader,
   Select,
@@ -20,11 +27,12 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
+import { ApiError, errorMessage } from '../../api/client.js';
 import { companyQuery } from '../../api/endpoints.js';
-import { ComingWithApi } from '../../routes/coming-soon.js';
+import { designApi, downloadDxf } from './api.js';
 import { Diagnostics } from './Diagnostics.js';
 import { fieldsOf, parseField, setField, shapeOf, type ShowerField } from './shower-form.js';
 import { useLiveSolve } from './useLiveSolve.js';
@@ -111,12 +119,54 @@ function Designer({
   // What the owner typed; untouched fields show the design's value in the install's units.
   const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  // The server's copy after a save; `savedInput` is the input it holds.
+  const [saved, setSaved] = useState<{ design: Design; input: ShowerInput } | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const rules = useMemo(
+    // A saved design solves with its own rules snapshot, as the server does.
+    () => (saved ? RuleSet.parse(saved.design.rules) : SHOWER_DEFAULT_RULES),
+    [saved],
+  );
   const ctx = useMemo<SolveContext>(
-    () => ({ rules: SHOWER_DEFAULT_RULES, catalog: GENERIC_SHOWER_CATALOG, units }),
-    [units],
+    () => ({ rules, catalog: GENERIC_SHOWER_CATALOG, units }),
+    [rules, units],
   );
   const live = useLiveSolve('shower', input, ctx);
-  const result = live.result;
+  const dirty = saved?.input !== input;
+  // The server result wins when it disagrees with the browser's, until the next edit.
+  const mismatch = !dirty && saved.design.clientHashMatches === false;
+  const result = mismatch ? (saved.design.result as unknown as DesignResult) : live.result;
+  const save = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: (body: { input: ShowerInput; clientHash?: string }) => {
+      const json = body.input as unknown as DesignCreate['input']; // ShowerInput is plain JSON
+      const hash = body.clientHash === undefined ? {} : { clientHash: body.clientHash };
+      return saved
+        ? designApi.update(saved.design.id, { version: saved.design.version, input: json, ...hash })
+        : designApi.create({ moduleId: 'shower', input: json, ...hash });
+    },
+    onSuccess: (design, body) => {
+      setSaved({ design, input: body.input });
+      setConflict(false);
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.status === 409) setConflict(true);
+    },
+  });
+  const reload = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: (id: string) => designApi.get(id),
+    onSuccess: (design) => {
+      const parsed = ShowerInput.safeParse(design.input);
+      const next = parsed.success ? parsed.data : input;
+      setInput(next);
+      setTexts({});
+      setErrors({});
+      setSaved({ design, input: next });
+      setConflict(false);
+    },
+  });
+  const dxf = useMutation({ meta: { inlineErrors: true }, mutationFn: downloadDxf });
   const drawings = useMemo(
     () =>
       result && {
@@ -178,7 +228,62 @@ function Designer({
                 setInput((i) => ({ ...i, glass: { ...i.glass, thicknessTicks: Number(v) } }));
             }}
           />
-          <ComingWithApi action="Save" api="design" />
+          <Group gap="xs">
+            <Button
+              disabled={!dirty || live.pending}
+              loading={save.isPending}
+              onClick={() => {
+                save.mutate({ input, ...(live.hash === null ? {} : { clientHash: live.hash }) });
+              }}
+            >
+              {saved && !dirty ? 'Saved' : 'Save'}
+            </Button>
+            <Button
+              variant="default"
+              disabled={!saved || dirty}
+              loading={dxf.isPending}
+              onClick={() => {
+                if (saved) dxf.mutate(saved.design.id);
+              }}
+            >
+              Download DXF
+            </Button>
+          </Group>
+          {saved && dirty && (
+            <Text size="xs" c="dimmed">
+              The DXF is of the last save.
+            </Text>
+          )}
+          {conflict && saved && (
+            <Alert color="red" title="Changed elsewhere — reload">
+              <Stack gap="xs" align="flex-start">
+                This design was changed on another device. Reload it, then reapply your edits.
+                <Button
+                  size="xs"
+                  loading={reload.isPending}
+                  onClick={() => {
+                    reload.mutate(saved.design.id);
+                  }}
+                >
+                  Reload
+                </Button>
+              </Stack>
+            </Alert>
+          )}
+          {[save, reload, dxf].map(
+            (m, i) =>
+              m.error &&
+              !(m === save && conflict) && (
+                <Alert key={i} color="red" title="That did not work">
+                  {errorMessage(m.error)}
+                </Alert>
+              ),
+          )}
+          {mismatch && (
+            <Alert color="yellow" title="Developer warning: result hash mismatch">
+              {`The server's result (${saved.design.resultHash}) differs from this browser's (${live.hash ?? '?'}). Showing the server's result; this is a bug to report.`}
+            </Alert>
+          )}
         </Stack>
       </Grid.Col>
       <Grid.Col span={{ base: 12, md: 5 }}>
@@ -224,7 +329,7 @@ function Designer({
           <Title order={4}>Hardware</Title>
           {result && <Bom result={result} units={units} />}
           <Text size="xs" c="dimmed" data-testid="result-hash">
-            {live.hash ?? ''}
+            {(mismatch ? saved.design.resultHash : live.hash) ?? ''}
           </Text>
         </Stack>
       </Grid.Col>
