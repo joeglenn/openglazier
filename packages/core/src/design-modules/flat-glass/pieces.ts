@@ -88,7 +88,8 @@ function piecePanels(piece: Piece, rules: RuleSet, diagnostics: Diagnostic[]): P
   for (const d of applyFeatures(outline, piece.features, new Map()).diagnostics) {
     diagnostics.push({ ...d, target: { panelId: first, ...d.target } });
   }
-  const cut = addCutouts(outline, piece.cutouts, piece.glass, rules, first);
+  const holes = piece.features.filter((f) => f.kind === 'hole');
+  const cut = addCutouts(outline, piece.cutouts, piece.glass, rules, first, holes);
   diagnostics.push(...cut.diagnostics);
   const box = exactBbox(outline.outer);
   return ids.map((id) => ({

@@ -3,7 +3,8 @@ import type { RuleSet } from '../../design-engine/rules.js';
 import { difference, intersect, offset } from '../../geometry/clip.js';
 import { area } from '../../geometry/measure.js';
 import { normalise } from '../../geometry/normalise.js';
-import type { Ring, Shape } from '../../geometry/types.js';
+import { pointInRing } from '../../geometry/ring.js';
+import type { Ring, Shape, Vec2 } from '../../geometry/types.js';
 import { paramTicks } from '../shower/rules.js';
 import type { CutoutInput } from './schema.js';
 import { roundedRect } from './shapes.js';
@@ -18,7 +19,8 @@ const someArea = (shapes: readonly Shape[]) => shapes.some((s) => area(s) > 0);
 
 /**
  * Cut-outs become rings in `shape.holes`, so every drawing shows them with no catalogue. One outside
- * the glass is skipped; one too close to the edge, or overlapping another, is kept with an error.
+ * the glass is skipped; one too close to the edge, or overlapping another, is kept with an error,
+ * and so is a drilled hole centred inside one (validation only measures a hole to the nearest edge).
  */
 export function addCutouts(
   shape: Shape,
@@ -26,6 +28,7 @@ export function addCutouts(
   glass: { readonly thicknessTicks: number },
   rules: RuleSet,
   panelId: string,
+  holes: readonly { readonly id: string; readonly center: Vec2 }[] = [],
 ): { readonly shape: Shape; readonly diagnostics: readonly Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
   if (cutouts.length === 0) return { shape, diagnostics };
@@ -63,6 +66,14 @@ export function addCutouts(
       }
     }
   });
+  for (const h of holes) {
+    const c = placed.find((p) => pointInRing(h.center, p.ring) === 'inside');
+    if (c)
+      error('HOLE_IN_CUTOUT', `Hole ${h.id} is inside cut-out ${c.id}, where there is no glass`, [
+        h.id,
+        c.id,
+      ]);
+  }
   return {
     shape: normalise({ outer: shape.outer, holes: [...shape.holes, ...placed.map((p) => p.ring)] }),
     diagnostics,

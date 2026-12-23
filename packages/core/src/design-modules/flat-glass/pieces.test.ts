@@ -26,6 +26,27 @@ describe('solvePieces', () => {
     expect(r.diagnostics).toEqual([]);
   });
 
+  it('a drilled hole entirely inside a cut-out → HOLE_IN_CUTOUT (the drill would hit no glass)', () => {
+    const cutouts = [
+      {
+        id: 'c1',
+        kind: 'rect' as const,
+        center: { x: 12 * IN, y: 18 * IN },
+        widthTicks: 6 * IN,
+        heightTicks: 6 * IN,
+      },
+    ];
+    const inside = solve({ cutouts, features: [hole('h1', 12 * IN, 18 * IN, IN / 2)] });
+    expect(inside.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        code: 'HOLE_IN_CUTOUT',
+        target: { panelId: 'p1', featureIds: ['h1', 'c1'] },
+      }),
+    ]);
+    expect(codes(solve({ cutouts, features: [hole('h1', 12 * IN, 6 * IN, IN / 2)] }))).toEqual([]);
+  });
+
   it('replacement glass: opening 24" × 36" → glass 23 7/8" × 35 7/8"', () => {
     const r = solve({ shape: rect(24, 36), sizeFrom: 'opening' });
     expect(r.panels[0]?.cutSize).toEqual({ widthTicks: 194056, heightTicks: 291592 });
