@@ -157,6 +157,7 @@ describe('field capture and sync', () => {
       configurable: true,
       value: {
         estimate: () => Promise.resolve({ quota: 30 * 1024 * 1024, usage: 15 * 1024 * 1024 }),
+        persist: () => Promise.resolve(false),
       },
     });
     await openVisit();
