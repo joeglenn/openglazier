@@ -172,7 +172,7 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
   }
   // The role in words, top-left inside each panel, so the colour is never the only cue.
   for (const t of tags) {
-    const fs = Math.min(big / 2, (0.8 * t.w) / (0.6 * t.text.length), t.h / 6);
+    const fs = Math.min(0.6 * big, (0.8 * t.w) / (0.6 * t.text.length), t.h / 6);
     els.push(
       `<text class="role" x="${X(t.x + 0.3 * fs)}" y="${Y(t.y - 1.2 * fs)}" font-size="${num(fs)}">${t.text}</text>`,
     );
@@ -183,7 +183,7 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
     ...(notched ? [['notch', 'Notch'] as [string, string]] : []),
     ...(marks.length ? [['hw', 'Fitting'] as [string, string]] : []),
   ];
-  const fs = big / 2;
+  const fs = 0.8 * big;
   let [x, y] = [e.minX, e.minY - 2 * fs];
   for (const [cls, name] of items) {
     const w = (2.6 + 0.6 * name.length) * fs;

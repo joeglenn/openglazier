@@ -47,14 +47,14 @@ const RAIL_IN = {
   cap: { height: 1.5, depth: 1.5 },
   post: { height: 1.5, depth: 1.5 },
 } as const;
-/** Fitting colour per hardware finish (SYNTHETIC look); anything else is chrome. */
-const FINISH: Readonly<Record<string, readonly [number, number]>> = {
-  'polished-chrome': [0xc0c4c8, 0.3],
-  'brushed-nickel': [0xb4ada3, 0.5],
-  'polished-nickel': [0xd2cbbb, 0.25],
-  'matte-black': [0x1e1e1e, 0.8],
-  'brushed-brass': [0xc6a04a, 0.45],
-  'oil-rubbed-bronze': [0x4b3526, 0.6],
+/** Fitting colour, roughness and metalness per hardware finish (SYNTHETIC look); else chrome. */
+const FINISH: Readonly<Record<string, readonly [number, number, number]>> = {
+  'polished-chrome': [0xc0c4c8, 0.3, 0.9],
+  'brushed-nickel': [0xb4ada3, 0.5, 0.9],
+  'polished-nickel': [0xd2cbbb, 0.25, 0.9],
+  'matte-black': [0x1e1e1e, 0.8, 0.2], // a powder coat, not a metal face
+  'brushed-brass': [0xc6a04a, 0.45, 0.9],
+  'oil-rubbed-bronze': [0x4b3526, 0.6, 0.5],
 };
 const inches = (ticks: number) => ticks / TICKS_PER_INCH;
 const points = (r: Ring) => tessellate(r).map((v) => new THREE.Vector2(inches(v.x), inches(v.y)));
@@ -147,8 +147,8 @@ export function buildScene(
           side: THREE.DoubleSide,
         })
       : new THREE.LineBasicMaterial({ color: 0x0b3d4f });
-  const [color, roughness] = FINISH[r.scene.finish ?? ''] ?? [0xc0c4c8, 0.3];
-  const metal = new THREE.MeshStandardMaterial({ color, metalness: 0.9, roughness });
+  const [color, roughness, metalness] = FINISH[r.scene.finish ?? ''] ?? [0xc0c4c8, 0.3, 0.9];
+  const metal = new THREE.MeshStandardMaterial({ color, metalness, roughness });
   const dimMat = new THREE.LineBasicMaterial({ color: 0x222222 });
   const transforms = new Map(r.scene.panels.map((s) => [s.panelId, s]));
 
