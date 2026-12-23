@@ -1,4 +1,4 @@
-import type { QuoteSnapshot } from './sales.js';
+import type { JobProgress, QuoteSnapshot } from './sales.js';
 
 /**
  * SYNTHETIC: a sent quote for hand-checked tests (contracts, documents, PDF).
@@ -47,4 +47,20 @@ export const SYNTHETIC_SNAPSHOT: QuoteSnapshot = {
       total: { cents: '150623' },
     },
   ],
+};
+
+/** A job created on 2026-12-01 with no milestone reached yet. */
+export const EMPTY_PROGRESS: JobProgress = {
+  createdAt: '2026-12-01T00:00:00.000Z',
+  closedAt: null,
+  quoteSentAt: null,
+  acceptedAt: null,
+  measuredAt: null,
+  orderedAt: null,
+  allAcknowledgedAt: null,
+  materialsReadyAt: null,
+  installedAt: null,
+  invoicedAt: null,
+  paidAt: null,
+  invoiceOverdueSince: null,
 };

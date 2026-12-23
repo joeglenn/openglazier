@@ -6,3 +6,5 @@ export * from './crm.js';
 export * from './sales.js';
 export * from './diary.js';
 export * from './flat-glass.js';
+export * from './procurement.js';
+export * from './reporting.js';

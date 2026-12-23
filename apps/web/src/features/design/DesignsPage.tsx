@@ -20,6 +20,7 @@ const TEMPLATE_GROUPS = DESIGNERS.map(({ group, moduleId }) => ({
 }));
 const MODULE_NAMES = {
   shower: 'Shower',
+  entrance: 'Entrance',
   'flat-glass': 'Flat glass',
   'test-panel': 'Test panel',
 } as const;

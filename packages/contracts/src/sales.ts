@@ -2,10 +2,11 @@ import { z } from 'zod';
 import { UnitsSchema } from './auth-setup.js';
 import { BpSchema, MoneySchema, Name, withRow } from './catalog.js';
 import { ResultHashSchema } from './design.js';
+import { PurchaseOrderSummarySchema } from './procurement.js';
 
 /**
- * Zod mirror of docs/contracts/sales.md v1: jobs, job items, quotes, quoting settings and the
- * public customer portal. Routes are relative to `/api`.
+ * Zod mirror of docs/contracts/sales.md v1.1: jobs and their status, custom statuses, tasks, work
+ * orders, job items, quotes, quoting settings and the public customer portal. Routes are relative to `/api`.
  */
 
 const Id = z.uuid();
@@ -13,6 +14,76 @@ const Version = z.int().nonnegative();
 const Timestamp = z.iso.datetime({ offset: true });
 const Qty = z.int().positive();
 const Days = (max: number) => z.int().min(1).max(max);
+const DateOnly = z.iso.date();
+
+// Job status (v1.1): derived from `v_job_progress`, never stored.
+/** Most advanced first: `jobStatus` returns the first one whose milestone is set. */
+export const JOB_AUTO_STATUSES = [
+  'CLOSED',
+  'INVOICE_OVERDUE',
+  'PAID',
+  'INVOICED',
+  'AWAITING_INVOICE',
+  'AWAITING_INSTALL',
+  'AWAITING_DELIVERY',
+  'ORDERED',
+  'MEASURED',
+  'ACCEPTED',
+  'QUOTED',
+  'NEW',
+] as const;
+export const JobAutoStatusSchema = z.enum(JOB_AUTO_STATUSES);
+export const JobProgressSchema = z.object({
+  createdAt: Timestamp,
+  closedAt: Timestamp.nullable(),
+  quoteSentAt: Timestamp.nullable(),
+  acceptedAt: Timestamp.nullable(),
+  measuredAt: Timestamp.nullable(),
+  orderedAt: Timestamp.nullable(),
+  allAcknowledgedAt: Timestamp.nullable(),
+  materialsReadyAt: Timestamp.nullable(),
+  installedAt: Timestamp.nullable(),
+  invoicedAt: Timestamp.nullable(),
+  paidAt: Timestamp.nullable(),
+  invoiceOverdueSince: Timestamp.nullable(),
+});
+export type JobAutoStatus = z.infer<typeof JobAutoStatusSchema>;
+export type JobProgress = z.infer<typeof JobProgressSchema>;
+
+const MILESTONES = [
+  ['closedAt', 'CLOSED'],
+  ['invoiceOverdueSince', 'INVOICE_OVERDUE'],
+  ['paidAt', 'PAID'],
+  ['invoicedAt', 'INVOICED'],
+  ['installedAt', 'AWAITING_INVOICE'],
+  ['materialsReadyAt', 'AWAITING_INSTALL'],
+  ['allAcknowledgedAt', 'AWAITING_DELIVERY'],
+  ['orderedAt', 'ORDERED'],
+  ['measuredAt', 'MEASURED'],
+  ['acceptedAt', 'ACCEPTED'],
+  ['quoteSentAt', 'QUOTED'],
+] as const satisfies readonly (readonly [Exclude<keyof JobProgress, 'createdAt'>, JobAutoStatus])[];
+
+/** The job's automatic status and the date it was reached; shared by the api and the web mock. */
+export function jobStatus(p: JobProgress): { status: JobAutoStatus; since: string } {
+  for (const [key, status] of MILESTONES) {
+    const since = p[key];
+    if (since !== null) return { status, since };
+  }
+  return { status: 'NEW', since: p.createdAt };
+}
+
+export const CustomStatusInputSchema = z.object({
+  name: Name.max(40),
+  color: z.string().regex(/^#[0-9a-f]{6}$/, 'A colour such as #1c7ed6'),
+  sort: z.int().nonnegative().default(0),
+});
+export const CustomStatusSchema = withRow(CustomStatusInputSchema);
+export const JobStatusViewSchema = z.object({
+  auto: JobAutoStatusSchema,
+  since: Timestamp,
+  custom: z.object({ id: Id, name: z.string(), color: z.string() }).nullable(),
+});
 
 // Jobs and job items
 export const JobInputSchema = z.object({
@@ -20,6 +91,8 @@ export const JobInputSchema = z.object({
   siteId: Id.nullable().default(null),
   title: Name,
   location: z.string().nullable().default(null),
+  // TODO(Task 5): `.default(null)` once the jobs service writes it.
+  customStatusId: Id.nullable().optional(),
 });
 export const JobSchema = z.object({
   id: Id,
@@ -33,6 +106,9 @@ export const JobSchema = z.object({
   location: z.string().nullable(),
   createdAt: Timestamp,
   closedAt: Timestamp.nullable(),
+  // TODO(Task 5): required once the jobs service returns them.
+  status: JobStatusViewSchema.optional(),
+  customStatusId: Id.nullable().optional(),
 });
 
 export const JobItemInputSchema = z.object({
@@ -195,9 +271,52 @@ export const QuoteSummarySchema = z.object({
   total: MoneySchema.nullable(),
   updatedAt: Timestamp,
 });
+// Tasks and work orders (v1.1)
+export const TASK_STATUSES = ['OPEN', 'DONE'] as const;
+export const TaskStatusSchema = z.enum(TASK_STATUSES);
+export const TaskInputSchema = z.object({
+  title: Name.max(200),
+  notes: z.string().max(5000).default(''),
+  dueOn: DateOnly.nullable().default(null),
+  jobItemId: Id.nullable().default(null),
+  /** Tasks of the same job that must be done first. */
+  dependsOn: z.array(Id).max(20).default([]),
+});
+export const TaskSchema = withRow(TaskInputSchema).extend({
+  jobId: Id,
+  status: TaskStatusSchema,
+  completedAt: Timestamp.nullable(),
+  /** A task it depends on is still open. */
+  blocked: z.boolean(),
+});
+
+export const WO_KINDS = ['measure', 'install', 'service'] as const;
+export const WorkOrderKindSchema = z.enum(WO_KINDS);
+export const WO_STATUSES = ['DRAFT', 'ISSUED', 'COMPLETED', 'CANCELLED'] as const;
+export const WorkOrderStatusSchema = z.enum(WO_STATUSES);
+export const WorkOrderInputSchema = z.object({
+  kind: WorkOrderKindSchema,
+  /** Empty means every item of the job. */
+  jobItemIds: z.array(Id).default([]),
+  scheduledFor: DateOnly.nullable().default(null),
+  notes: z.string().max(10_000).default(''),
+});
+export const WorkOrderSchema = withRow(WorkOrderInputSchema).extend({
+  jobId: Id,
+  number: z.string(),
+  status: WorkOrderStatusSchema,
+  issuedAt: Timestamp.nullable(),
+  completedAt: Timestamp.nullable(),
+});
+
 export const JobDetailSchema = JobSchema.extend({
   items: z.array(JobItemSchema),
   quotes: z.array(QuoteSummarySchema),
+  // TODO(Task 5): required once the jobs service returns them.
+  tasks: z.array(TaskSchema).optional(),
+  workOrders: z.array(WorkOrderSchema).optional(),
+  purchaseOrders: z.array(PurchaseOrderSummarySchema).optional(),
+  progress: JobProgressSchema.optional(),
 });
 
 // Quote write bodies: every one carries the quote's `version`.
@@ -294,6 +413,16 @@ export const PortalQuestionSchema = z.object({
   name: z.string().trim().max(200).default(''),
 });
 
+export type CustomStatusInput = z.infer<typeof CustomStatusInputSchema>;
+export type CustomStatus = z.infer<typeof CustomStatusSchema>;
+export type JobStatusView = z.infer<typeof JobStatusViewSchema>;
+export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+export type TaskInput = z.infer<typeof TaskInputSchema>;
+export type Task = z.infer<typeof TaskSchema>;
+export type WorkOrderKind = z.infer<typeof WorkOrderKindSchema>;
+export type WorkOrderStatus = z.infer<typeof WorkOrderStatusSchema>;
+export type WorkOrderInput = z.infer<typeof WorkOrderInputSchema>;
+export type WorkOrder = z.infer<typeof WorkOrderSchema>;
 export type JobInput = z.infer<typeof JobInputSchema>;
 export type Job = z.infer<typeof JobSchema>;
 export type JobItemInput = z.infer<typeof JobItemInputSchema>;
