@@ -97,6 +97,8 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
   - Photos keep no GPS tags.
   - Gate green.
 
+- **Plan 05b (flat-glass, glass/mirror walls, DXF importer):** [`plans/phase-05b-flat-glass-and-dxf-import.md`](plans/phase-05b-flat-glass-and-dxf-import.md), about 6 of the phase's 12 agent-h.
+
 ## Phase 6: Job statuses, tasks, dashboard, procurement, entrance designer
 
 - **Goal:** from an accepted quote to glass on order and received, with the job's status derived automatically.
