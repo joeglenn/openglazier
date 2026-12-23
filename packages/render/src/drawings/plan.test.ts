@@ -92,7 +92,7 @@ describe('drawPlanSvg', () => {
 describe('drawElevationSvg', () => {
   it('a corner: every panel outlined, cut sizes under the panels that face the front', () => {
     const svg = drawElevationSvg(solve('door-panel-return-90'), { units: 'imperial' });
-    expect(count(svg, /<path class="cut"/g)).toBe(3);
+    expect(count(svg, /<path class="cut /g)).toBe(3);
     expect(svg).toMatch(/>24"<\/tspan><tspan[^>]*>× 71 1\/2"</);
     expect(svg).toMatch(/>35 1\/4"<\/tspan><tspan[^>]*>× 72"</);
     expect(count(svg, /class="dim"/g)).toBe(2); // the return is seen edge-on
@@ -108,11 +108,31 @@ describe('drawElevationSvg', () => {
     expect(svg).toContain('<rect class="hw" x="-4" y="-128" width="16" height="16"/>');
   });
 
+  it('colour-coded by role, each panel named, with a legend of what is drawn', () => {
+    const svg = drawElevationSvg(solve('steam-transom-operable'), { units: 'imperial' });
+    expect(count(svg, /<path class="cut r-door"/g)).toBe(1);
+    expect(count(svg, /<path class="cut r-fixed"/g)).toBe(1);
+    expect(count(svg, /<path class="cut r-transom"/g)).toBe(1);
+    // Not colour alone: the role is written on each panel and named in the legend.
+    expect(count(svg, /<text class="role"[^>]*>(Door|Fixed|Transom)<\/text>/g)).toBe(3);
+    const legend = [...svg.matchAll(/<text class="legend"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+    expect(legend).toEqual(['Door', 'Fixed', 'Transom', 'Fitting']);
+    // Each role's fill differs.
+    const fills = [...svg.matchAll(/\.r-(\w+)\{fill:(#[0-9a-f]{6})/g)].map((m) => m[2]);
+    expect(new Set(fills).size).toBe(fills.length);
+  });
+
+  it('a notch shows in its own colour under the cut glass, and joins the legend', () => {
+    const svg = drawElevationSvg(solve('knee-wall-notched'), { units: 'imperial' });
+    expect(count(svg, /<path class="notch"/g)).toBe(1);
+    expect(svg).toMatch(/<text class="legend"[^>]*>Notch<\/text>/);
+  });
+
   it('a transom sits above the door and panel', () => {
     const svg = drawElevationSvg(solve('steam-transom'), { units: 'metric' });
     expect(svg).toMatch(/>1511 mm<\/tspan><tspan[^>]*>× 304.5 mm</);
     // 72" up, in SVG y (down) units of 1/16".
-    expect(svg).toMatch(/<path class="cut" d="M[^"]* 4 -1152[ Z]/);
+    expect(svg).toMatch(/<path class="cut r-transom" d="M[^"]* 4 -1152[ Z]/);
   });
 });
 

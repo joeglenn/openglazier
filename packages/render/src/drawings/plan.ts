@@ -1,4 +1,4 @@
-import type { DesignResult } from '@openglazier/core/design-engine';
+import type { DesignResult, Panel } from '@openglazier/core/design-engine';
 import { tessellate, type Vec2 } from '@openglazier/core/geometry';
 import { TICKS_PER_INCH, formatCut, type UnitSystem } from '@openglazier/core/units';
 import { cutOutline } from '../outline.js';
@@ -15,6 +15,28 @@ const Y = (ticks: number) => num(-ticks);
 const STYLE =
   '.glass{stroke:#0b3d4f;stroke-width:6}.swing{fill:none;stroke:#555;stroke-dasharray:6 4}' +
   '.cut{fill:#dff3ea;stroke:black}.hw{fill:#222}';
+/** Light tints of the Okabe–Ito palette, told apart without red–green; the legend names each. */
+const ROLE_FILL: Readonly<Record<Panel['role'], string>> = {
+  door: '#bfe3f7',
+  fixed: '#c8eadb',
+  return: '#fbdcae',
+  transom: '#ecc9e1',
+  slider: '#f7efa0',
+  lite: '#c9d9ef',
+};
+const NOTCH_FILL = '#f2a88f';
+const ROLE_NAME: Readonly<Record<Panel['role'], string>> = {
+  door: 'Door',
+  fixed: 'Fixed',
+  return: 'Return',
+  transom: 'Transom',
+  slider: 'Slider',
+  lite: 'Lite',
+};
+const ELEVATION_STYLE =
+  Object.entries(ROLE_FILL)
+    .map(([role, fill]) => `.r-${role}{fill:${fill}}`)
+    .join('') + `.notch{fill:${NOTCH_FILL};stroke:black;stroke-dasharray:6 4}`;
 const HW = 8 * TICKS_PER_UNIT; // half a 1" fitting marker
 
 function extent(points: readonly Vec2[]) {
@@ -26,13 +48,13 @@ function extent(points: readonly Vec2[]) {
 }
 
 /** `scale` grows the text and glass lines for drawings much larger than a shower. */
-function svg(points: readonly Vec2[], els: readonly string[], scale = 1): string {
+function svg(points: readonly Vec2[], els: readonly string[], scale = 1, extraStyle = ''): string {
   const { minX, maxX, minY, maxY } = extent(points);
   const [w, h] = [num(maxX - minX + 2 * MARGIN), num(maxY - minY + 2 * MARGIN)];
   // width/height give the drawing an intrinsic aspect ratio, so an <img> scales it whole.
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X(minX - MARGIN)} ${Y(maxY + MARGIN)} ${w} ${h}" width="${w}" height="${h}" font-size="${String(Math.round(40 * scale))}">`,
-    `  <style>${STYLE}${scale > 1 ? `.glass{stroke-width:${String(Math.round(6 * scale))}}` : ''}</style>`,
+    `  <style>${STYLE}${scale > 1 ? `.glass{stroke-width:${String(Math.round(6 * scale))}}` : ''}${extraStyle}</style>`,
     ...els.map((e) => `  ${e}`),
     '</svg>',
     '',
@@ -90,7 +112,10 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
   const points: Vec2[] = [];
   const els: string[] = [];
   const marks: string[] = [];
+  const roles = new Set<Panel['role']>();
+  let notched = false;
   const labels: { x: number; y: number; w: number; h: number; lines: [string, string] }[] = [];
+  const tags: { x: number; y: number; w: number; h: number; text: string }[] = [];
   for (const p of r.panels) {
     const s = placed.get(p.id);
     if (!s) continue;
@@ -99,9 +124,16 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
     const [tx = 0, ty = 0] = [m[12], m[13]].map((v) => (v ?? 0) * TICKS_PER_INCH);
     // Column-major 4×4 in inches; drop z to look from the front.
     const front = (v: Vec2) => ({ x: m0 * v.x + m4 * v.y + tx, y: m1 * v.x + m5 * v.y + ty });
+    const path = (vs: readonly Vec2[]) => `M ${vs.map((v) => `${X(v.x)} ${Y(v.y)}`).join(' L ')} Z`;
     const pts = tessellate(cutOutline(p)).map(front);
     points.push(...pts);
-    els.push(`<path class="cut" d="M ${pts.map((v) => `${X(v.x)} ${Y(v.y)}`).join(' L ')} Z"/>`);
+    roles.add(p.role);
+    if (p.features.some((f) => f.kind === 'notch')) {
+      notched = true;
+      // The designed outline under the cut glass: what shows of it is the notches.
+      els.push(`<path class="notch" d="${path(tessellate(p.shape.outer).map(front))}"/>`);
+    }
+    els.push(`<path class="cut r-${p.role}" d="${path(pts)}"/>`);
     for (const f of s.fittings ?? []) {
       const c = front(f.at);
       marks.push(
@@ -112,6 +144,7 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
     const xs = pts.map((v) => v.x);
     const ys = pts.map((v) => v.y);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    tags.push({ x: x0, y: y1, w: x1 - x0, h: y1 - y0, text: ROLE_NAME[p.role] });
     labels.push({
       x: (x0 + x1) / 2,
       y: (y0 + y1) / 2,
@@ -137,5 +170,30 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
         `<tspan x="${x}" dy="-0.2em">${esc(l.lines[0])}</tspan><tspan x="${x}" dy="1.2em">${esc(l.lines[1])}</tspan></text>`,
     );
   }
-  return svg(points, els);
+  // The role in words, top-left inside each panel, so the colour is never the only cue.
+  for (const t of tags) {
+    const fs = Math.min(big / 2, (0.8 * t.w) / (0.6 * t.text.length), t.h / 6);
+    els.push(
+      `<text class="role" x="${X(t.x + 0.3 * fs)}" y="${Y(t.y - 1.2 * fs)}" font-size="${num(fs)}">${t.text}</text>`,
+    );
+  }
+  // Legend under the drawing, wrapping at its width.
+  const items: [string, string][] = [
+    ...[...roles].map((role): [string, string] => [`r-${role}`, ROLE_NAME[role]]),
+    ...(notched ? [['notch', 'Notch'] as [string, string]] : []),
+    ...(marks.length ? [['hw', 'Fitting'] as [string, string]] : []),
+  ];
+  const fs = big / 2;
+  let [x, y] = [e.minX, e.minY - 2 * fs];
+  for (const [cls, name] of items) {
+    const w = (2.6 + 0.6 * name.length) * fs;
+    if (x > e.minX && x + w > e.maxX) [x, y] = [e.minX, y - 1.6 * fs];
+    els.push(
+      `<rect class="${cls} swatch" x="${X(x)}" y="${Y(y + fs)}" width="${num(fs)}" height="${num(fs)}"/>`,
+      `<text class="legend" x="${X(x + 1.4 * fs)}" y="${Y(y + 0.1 * fs)}" font-size="${num(fs)}">${name}</text>`,
+    );
+    points.push({ x, y: y - 0.3 * fs }, { x: x + w, y: y + fs });
+    x += w;
+  }
+  return svg(points, els, 1, `${ELEVATION_STYLE}.swatch{stroke:black}`);
 }
