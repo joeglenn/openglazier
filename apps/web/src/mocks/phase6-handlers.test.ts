@@ -51,7 +51,7 @@ describe('phase 6 mock refuses what the api refuses', () => {
     p = await procurementApi.setSelfCheck(po.id, { version: p.version, ...TICKED });
     const { po: sent } = await procurementApi.send(po.id, p.version);
     expect(sent.status).toBe('SENT');
-    expect((await jobsApi.get(job.id)).status?.auto).toBe('ORDERED');
+    expect((await jobsApi.get(job.id)).status.auto).toBe('ORDERED');
     expect(
       await rejected(procurementApi.updateLine(first.id, { ...first, version: sent.version })),
     ).toMatchObject({ status: 409, code: 'PO_LOCKED' });
@@ -69,7 +69,7 @@ describe('phase 6 mock refuses what the api refuses', () => {
     // A replay changes nothing, not even the version.
     const replay = await procurementApi.receive(po.id, { version: received.version, lines: all });
     expect(replay.version).toBe(received.version);
-    expect((await jobsApi.get(job.id)).status?.auto).toBe('AWAITING_INSTALL');
+    expect((await jobsApi.get(job.id)).status.auto).toBe('AWAITING_INSTALL');
     // No accepted quote: nothing quoted; ordered and actual are the received PO's total.
     expect(await apiFetch(`/jobs/${job.id}/costing`, { schema: JobCostingSchema })).toEqual({
       quoted: null,
@@ -147,6 +147,6 @@ describe('phase 6 mock refuses what the api refuses', () => {
       await rejected(workOrdersApi.update(wo.id, { kind: 'measure', version: issued.version })),
     ).toMatchObject({ status: 409, code: 'WO_LOCKED' });
     await workOrdersApi.complete(wo.id, issued.version);
-    expect((await jobsApi.get(job.id)).status?.auto).toBe('MEASURED');
+    expect((await jobsApi.get(job.id)).status.auto).toBe('MEASURED');
   });
 });
