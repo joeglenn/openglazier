@@ -13,7 +13,12 @@ export type AuditAction =
   | 'quote.revise'
   | 'quote.accept'
   | 'quote.lose'
-  | 'quote.cancel';
+  | 'quote.cancel'
+  | 'po.send'
+  | 'po.cancel'
+  | 'po.receive'
+  | 'wo.issue'
+  | 'wo.complete';
 
 /** Who did it: the owner's id (null from the CLI) and the client IP. */
 export interface Actor {

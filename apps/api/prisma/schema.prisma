@@ -78,21 +78,21 @@ model CompanyProfile {
 }
 
 model InstanceSettings {
-  id               String    @id @default(uuid(7)) @db.Uuid
-  publicBaseUrl    String?   @map("public_base_url")
-  domain           String?
-  setupCompletedAt DateTime? @map("setup_completed_at") @db.Timestamptz
-  setupTokenHash   String    @map("setup_token_hash")
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  publicBaseUrl       String?   @map("public_base_url")
+  domain              String?
+  setupCompletedAt    DateTime? @map("setup_completed_at") @db.Timestamptz
+  setupTokenHash      String    @map("setup_token_hash")
   setupTokenExpiresAt DateTime? @map("setup_token_expires_at") @db.Timestamptz
-  dashboard        Json      @default("{}")
-  reminders        Json      @default("{}")
-  surcharge        Json      @default("{}")
+  dashboard           Json      @default("{}")
+  reminders           Json      @default("{}")
+  surcharge           Json      @default("{}")
   /// QuotingSettings (sales); `{}` means the SYNTHETIC defaults.
-  quoting          Json      @default("{}")
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  version          Int       @default(0)
-  createdBy        String?   @map("created_by") @db.Uuid
+  quoting             Json      @default("{}")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version             Int       @default(0)
+  createdBy           String?   @map("created_by") @db.Uuid
 
   @@map("instance_settings")
 }
@@ -180,6 +180,7 @@ model Design {
   revisions     DesignRevision[]
   jobItems      JobItem[]
   lineItems     LineItem[]
+  poLines       PoLine[]
 
   @@index([updatedAt])
   @@map("designs")
@@ -250,6 +251,7 @@ model Supplier {
   hardwareItems  HardwareItem[]
   priceBooks     PriceBook[]
   importProfiles ImportProfile[]
+  purchaseOrders PurchaseOrder[]
 
   @@map("suppliers")
 }
@@ -524,23 +526,28 @@ model ItemCategory {
 // ── sales (0005_crm_sales) ── keep this block contiguous for easy merges.
 
 model Job {
-  id         String       @id @default(uuid(7)) @db.Uuid
-  number     String       @unique
-  customerId String       @map("customer_id") @db.Uuid
-  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  siteId     String?      @map("site_id") @db.Uuid
-  site       Site?        @relation(fields: [siteId], references: [id], onDelete: Restrict)
-  title      String
-  location   String?
-  closedAt   DateTime?    @map("closed_at") @db.Timestamptz
-  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz
-  version    Int          @default(0)
-  createdBy  String?      @map("created_by") @db.Uuid
-  items      JobItem[]
-  quotes     Quote[]
-  leads      Lead[]
-  diary      DiaryEntry[]
+  id             String          @id @default(uuid(7)) @db.Uuid
+  number         String          @unique
+  customerId     String          @map("customer_id") @db.Uuid
+  customer       Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  siteId         String?         @map("site_id") @db.Uuid
+  site           Site?           @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  title          String
+  location       String?
+  closedAt       DateTime?       @map("closed_at") @db.Timestamptz
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  version        Int             @default(0)
+  createdBy      String?         @map("created_by") @db.Uuid
+  items          JobItem[]
+  quotes         Quote[]
+  leads          Lead[]
+  diary          DiaryEntry[]
+  customStatusId String?         @map("custom_status_id") @db.Uuid
+  customStatus   CustomStatus?   @relation(fields: [customStatusId], references: [id], onDelete: SetNull)
+  tasks          Task[]
+  workOrders     WorkOrder[]
+  purchaseOrders PurchaseOrder[]
 
   @@index([customerId])
   @@map("jobs")
@@ -563,6 +570,8 @@ model JobItem {
   version     Int           @default(0)
   createdBy   String?       @map("created_by") @db.Uuid
   lineItems   LineItem[]
+  tasks       Task[]
+  poLines     PoLine[]
 
   @@index([jobId])
   @@map("job_items")
@@ -793,4 +802,151 @@ model PanelLibraryItem {
   createdBy String?  @map("created_by") @db.Uuid
 
   @@map("panel_library")
+}
+
+// ── sales workflow (0007_jobs_procurement) ── keep this block contiguous for easy merges.
+
+model CustomStatus {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  color     String
+  sort      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+  jobs      Job[]
+
+  @@map("custom_statuses")
+}
+
+model Task {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  jobId       String    @map("job_id") @db.Uuid
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  jobItemId   String?   @map("job_item_id") @db.Uuid
+  jobItem     JobItem?  @relation(fields: [jobItemId], references: [id], onDelete: Restrict)
+  title       String
+  notes       String    @default("")
+  dueOn       DateTime? @map("due_on") @db.Date
+  status      String    @default("OPEN")
+  /// Tasks of the same job that must be DONE first (checked by the service).
+  dependsOn   String[]  @default([]) @map("depends_on") @db.Uuid
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int       @default(0)
+  createdBy   String?   @map("created_by") @db.Uuid
+
+  @@index([jobId])
+  @@index([status, dueOn])
+  @@map("tasks")
+}
+
+model WorkOrder {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  jobId        String    @map("job_id") @db.Uuid
+  job          Job       @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  number       String    @unique
+  kind         String
+  status       String    @default("DRAFT")
+  /// Empty means every item of the job.
+  jobItemIds   String[]  @default([]) @map("job_item_ids") @db.Uuid
+  scheduledFor DateTime? @map("scheduled_for") @db.Date
+  notes        String    @default("")
+  issuedAt     DateTime? @map("issued_at") @db.Timestamptz
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int       @default(0)
+  createdBy    String?   @map("created_by") @db.Uuid
+
+  @@index([jobId])
+  @@map("work_orders")
+}
+
+// ── procurement (0007_jobs_procurement) ── keep this block contiguous for easy merges.
+
+enum ReworkFault {
+  supplier
+  me
+  site_condition
+
+  @@map("rework_fault")
+}
+
+model PurchaseOrder {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  jobId          String?   @map("job_id") @db.Uuid
+  job            Job?      @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  supplierId     String    @map("supplier_id") @db.Uuid
+  supplier       Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  number         String    @unique
+  status         String    @default("DRAFT")
+  /// SelfCheck (contracts); null until the owner ticks it, cleared by any draft edit.
+  selfCheck      Json?     @map("self_check")
+  expectedAt     DateTime? @map("expected_at") @db.Date
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz
+  receivedAt     DateTime? @map("received_at") @db.Timestamptz
+  notes          String    @default("")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version        Int       @default(0)
+  createdBy      String?   @map("created_by") @db.Uuid
+  lines          PoLine[]
+  reworksOpened  Rework[]
+
+  @@index([jobId])
+  @@index([supplierId])
+  @@index([status, expectedAt])
+  @@map("purchase_orders")
+}
+
+model PoLine {
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  poId                String        @map("po_id") @db.Uuid
+  po                  PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  jobItemId           String?       @map("job_item_id") @db.Uuid
+  jobItem             JobItem?      @relation(fields: [jobItemId], references: [id], onDelete: Restrict)
+  kind                String
+  description         String
+  qty                 Int
+  unitCostCents       BigInt        @map("unit_cost_cents")
+  actualUnitCostCents BigInt?       @map("actual_unit_cost_cents")
+  receivedQty         Int           @default(0) @map("received_qty")
+  sku                 String?
+  /// The design Panel pinned when the line was added.
+  panel               Json?
+  designId            String?       @map("design_id") @db.Uuid
+  design              Design?       @relation(fields: [designId], references: [id], onDelete: Restrict)
+  designResultHash    String?       @map("design_result_hash")
+  sort                Int           @default(0)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  version             Int           @default(0)
+  createdBy           String?       @map("created_by") @db.Uuid
+  reworks             Rework[]
+
+  @@index([poId])
+  @@map("po_lines")
+}
+
+model Rework {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  poLineId        String         @map("po_line_id") @db.Uuid
+  poLine          PoLine         @relation(fields: [poLineId], references: [id], onDelete: Restrict)
+  fault           ReworkFault
+  reason          String
+  qty             Int
+  replacementPoId String?        @map("replacement_po_id") @db.Uuid
+  replacementPo   PurchaseOrder? @relation(fields: [replacementPoId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  version         Int            @default(0)
+  createdBy       String?        @map("created_by") @db.Uuid
+
+  @@index([poLineId])
+  @@index([fault])
+  @@map("reworks")
 }

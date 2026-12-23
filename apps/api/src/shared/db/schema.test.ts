@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addEntry } from '../../modules/diary/index.js';
+import { next } from '../../modules/account/numbering.js';
 import { startTestDb, type TestDb } from './test-db.js';
 
 let db: TestDb;
@@ -119,5 +120,62 @@ describe('schema 0005_crm_sales', () => {
     expect(await db.prisma.itemCategory.count()).toBe(5);
     const settings = await db.prisma.instanceSettings.create({ data: { setupTokenHash: '' } });
     expect(settings.quoting).toEqual({});
+  });
+});
+
+describe('schema 0007_jobs_procurement', () => {
+  async function seedPoLine(qty: number) {
+    const supplier = await db.prisma.supplier.create({
+      data: { name: `Glass Co ${String(++seq)}`, kind: 'glass' },
+    });
+    const po = await db.prisma.purchaseOrder.create({
+      data: { supplierId: supplier.id, number: `PO-T${String(seq)}` },
+    });
+    return db.prisma.poLine.create({
+      data: { poId: po.id, kind: 'glass', description: 'Door', qty, unitCostCents: 10_000n },
+    });
+  }
+
+  it('received_qty above qty violates the CHECK; equal to qty is fine', async () => {
+    const line = await seedPoLine(2);
+    await db.prisma.poLine.update({ where: { id: line.id }, data: { receivedQty: 2 } });
+    await expect(
+      db.prisma.poLine.update({ where: { id: line.id }, data: { receivedQty: 3 } }),
+    ).rejects.toThrow(/check constraint/);
+    await expect(seedPoLine(0)).rejects.toThrow(/check constraint/);
+  });
+
+  it('a task, work order or PO status outside its list is refused', async () => {
+    const jobId = await seedJob(db.prisma);
+    await expect(
+      db.prisma.task.create({ data: { jobId, title: 'Call', status: 'MAYBE' } }),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      db.prisma.workOrder.create({ data: { jobId, number: 'WO-T1', kind: 'paint' } }),
+    ).rejects.toThrow(/check constraint/);
+    const supplier = await db.prisma.supplier.create({
+      data: { name: `Glass Co ${String(++seq)}`, kind: 'glass' },
+    });
+    await expect(
+      db.prisma.purchaseOrder.create({
+        data: { supplierId: supplier.id, number: 'PO-T-LOST', status: 'LOST' },
+      }),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it('deleting a custom status clears it from its jobs', async () => {
+    const jobId = await seedJob(db.prisma);
+    const cs = await db.prisma.customStatus.create({
+      data: { name: 'Waiting on strata', color: '#1c7ed6' },
+    });
+    await db.prisma.job.update({ where: { id: jobId }, data: { customStatusId: cs.id } });
+    await db.prisma.customStatus.delete({ where: { id: cs.id } });
+    expect(
+      (await db.prisma.job.findUniqueOrThrow({ where: { id: jobId } })).customStatusId,
+    ).toBeNull();
+  });
+
+  it('next(tx, "WO") gives WO-000001', async () => {
+    expect(await db.prisma.$transaction((tx) => next(tx, 'WO'))).toBe('WO-000001');
   });
 });

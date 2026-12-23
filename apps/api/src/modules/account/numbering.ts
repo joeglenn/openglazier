@@ -1,6 +1,6 @@
 import type { Tx } from '../../shared/db/prisma.js';
 
-export type NumberKind = 'JOB' | 'QUOTE' | 'PO' | 'INVOICE';
+export type NumberKind = 'JOB' | 'QUOTE' | 'PO' | 'INVOICE' | 'WO';
 
 /**
  * Gapless: the row lock orders concurrent callers, and a rollback undoes the increment, so the

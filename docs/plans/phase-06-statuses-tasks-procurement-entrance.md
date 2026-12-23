@@ -223,6 +223,14 @@ Expected: FAIL (`jobStatus` is not exported).
 git add docs/contracts packages/contracts && git commit -m "docs(contract): sales v1.1 (job status, custom statuses, tasks, work orders), procurement v1, reporting v1, design v1.3; jobStatus"
 ```
 
+**Deviations (as built):**
+
+- Until Task 5, every new `Job`/`JobDetail` field (`status`, `customStatusId`, `tasks`, `workOrders`, `purchaseOrders`, `progress`) is `.optional()` (marked `TODO(Task 5)`), so the api and web keep compiling, and `JobInputSchema` does not have `customStatusId` yet (it would ride the `data: { ...j }` spread in `createJob`/`update` unchecked). Task 5 makes the fields required and adds `customStatusId: Id.nullable().default(null)` with an existence check (`400` on `customStatusId`).
+- `moduleId` `"entrance"` lands before core registers the module (Task 19), so `POST /designs` with it answers `400` on `moduleId` (a `registered()` guard in `design/application/save-design.ts`, mirrored in `mocks/design-handlers.ts`, both marked `shortcut:`); `DesignsPage` gains the `entrance: 'Entrance'` label. Task 19/20 delete the guards once `DESIGN_MODULES.entrance` exists.
+- Extra write bodies the routes need: `PoLineWriteSchema` (`PoLineInput & { version }`, the PO's version) and `SelfCheckWriteSchema` (`SelfCheck & { version }`). The ad-hoc `POST /purchase-orders` body `{ supplierId }` has no schema of its own (use `PurchaseOrderCreateSchema.pick`).
+- `Rework` also returns `qty`. `DashboardSettings.order` drops duplicates as well as appending missing cards.
+- procurement.md fixes choices the plan left open: `SENT` may go straight to `PARTIAL`/`RECEIVED`; `DRAFT`/`SENT`/`ACKNOWLEDGED` can be cancelled; a rework on a never-sent PO is `409 ILLEGAL_TRANSITION`; a receive `lineId` of another PO is `400`; `GET /purchase-orders/:id/dxf` is an `application/dxf` attachment. Lane C may correct these in the doc along with its routes.
+
 ### Task 2: Migration `0007_jobs_procurement` and `v_job_progress`
 
 **Files:**
@@ -305,6 +313,14 @@ Expected: FAIL (no `tasks` table, no view).
 ```bash
 git add apps/api && git commit -m "feat(api): 0007_jobs_procurement: custom statuses, tasks, work orders, purchase orders, reworks, v_job_progress"
 ```
+
+**Deviations (as built):**
+
+- `prisma format` realigned the columns of `Job`, `JobItem`, `Supplier` and `Design` when the back-relations were added (whitespace only).
+- `Job` gets five lines (`customStatusId`, `customStatus`, `tasks`, `workOrders`, `purchaseOrders`) and `JobItem` two (`tasks`, `poLines`), not one each.
+- Extra: a `reworks(fault)` index for `GET /reworks?fault=`, `po_lines_kind_check` and `reworks_qty_check`. `reworks.replacement_po_id` is `ON DELETE SET NULL`, `po_lines.po_id` `CASCADE`, every other new FK `RESTRICT`.
+- `tasks.depends_on` and `work_orders.job_item_ids` are nullable `uuid[]` with a `'{}'` default (Prisma scalar lists cannot be `NOT NULL`).
+- `job-progress.test.ts` has two extra cases: no ids → every job, and a rework PO still in draft leaves the job `AWAITING_INSTALL`. The accepted-quote case also checks that an acceptance on a quote that is no longer `ACCEPTED` does not count.
 
 ---
 
