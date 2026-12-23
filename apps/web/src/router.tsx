@@ -19,6 +19,12 @@ import { LoginPage } from './routes/login.js';
 import { SettingsPage, isSettingsTab } from './routes/settings.js';
 import { SetupPage } from './routes/setup.js';
 
+interface ScheduleSearch {
+  view: 'day' | 'week' | 'month';
+  date?: string;
+  visit?: string;
+}
+
 declare module '@tanstack/react-query' {
   interface Register {
     /** inlineErrors: the form shows the error itself, so no toast. */
@@ -264,6 +270,22 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       getParentRoute: () => appRoute,
       path: 'quotes/$id',
       component: lazyRouteComponent(() => import('./features/quotes/QuotePage.js'), 'QuotePage'),
+    }),
+    // Phase 7: the schedule; `?visit=` opens that visit (the calendar feed links here).
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'schedule',
+      validateSearch: (s: Record<string, unknown>): ScheduleSearch => ({
+        view: s['view'] === 'day' || s['view'] === 'month' ? s['view'] : 'week',
+        ...(typeof s['date'] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s['date'])
+          ? { date: s['date'] }
+          : {}),
+        ...(typeof s['visit'] === 'string' ? { visit: s['visit'] } : {}),
+      }),
+      component: lazyRouteComponent(
+        () => import('./features/schedule/SchedulePage.js'),
+        'SchedulePage',
+      ),
     }),
     // Phase 6: purchase orders.
     createRoute({
