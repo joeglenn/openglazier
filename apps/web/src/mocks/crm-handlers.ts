@@ -1,11 +1,12 @@
 import {
   ContactInputSchema,
   CustomerInputSchema,
+  ENQUIRY_MAX_BYTES,
   ENQUIRY_MAX_PHOTOS,
+  ENQUIRY_PHOTO_MAX_BYTES,
   LeadConvertSchema,
   LeadInputSchema,
   SiteInputSchema,
-  UPLOAD_MAX_BYTES,
   type Lead,
 } from '@openglazier/contracts';
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
@@ -14,7 +15,7 @@ import { guard, problem } from './catalog-handlers.js';
 import { loadWork, saveWork, type WorkDb } from './work-db.js';
 
 /**
- * Stateful MSW mock of docs/contracts/crm.md v1. Mock-only: no Turnstile check and no enquiry rate
+ * Stateful MSW mock of docs/contracts/crm.md v1.1. Mock-only: no Turnstile check and no enquiry rate
  * limit; photos are kept as data: URLs, not re-encoded.
  */
 
@@ -341,8 +342,9 @@ export const crmHandlers: HttpHandler[] = [
       if (photos.length > ENQUIRY_MAX_PHOTOS)
         return invalid('photo', `At most ${ENQUIRY_MAX_PHOTOS} photos`);
       const urls: { url: string }[] = [];
+      const total = photos.reduce((n, p) => n + p.size, 0);
       for (const p of photos) {
-        if (p.size > UPLOAD_MAX_BYTES)
+        if (p.size > ENQUIRY_PHOTO_MAX_BYTES || total > ENQUIRY_MAX_BYTES)
           return problem(413, 'REQUEST_REJECTED', 'The request was rejected: Content Too Large.');
         if (!isImage(new Uint8Array(await p.slice(0, 12).arrayBuffer())))
           return invalid('photo', 'Photos must be PNG, JPEG or WebP');

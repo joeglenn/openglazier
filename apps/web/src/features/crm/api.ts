@@ -17,7 +17,7 @@ import { queryOptions } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { apiFetch } from '../../api/client.js';
 
-/** docs/contracts/crm.md v1, as the SPA uses it. Bodies take the input types (defaults optional). */
+/** docs/contracts/crm.md v1.1, as the SPA uses it. Bodies take the input types (defaults optional). */
 interface V {
   version: number;
 }

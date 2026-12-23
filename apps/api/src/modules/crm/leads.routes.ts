@@ -1,10 +1,11 @@
 import multipart from '@fastify/multipart';
 import {
+  ENQUIRY_MAX_BYTES,
   ENQUIRY_MAX_PHOTOS,
+  ENQUIRY_PHOTO_MAX_BYTES,
   LeadConvertSchema,
   LeadInputSchema,
   LeadStatusSchema,
-  UPLOAD_MAX_BYTES,
   type EnquiryConfig,
 } from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
@@ -35,7 +36,7 @@ export async function leadsRoutes(
 ): Promise<void> {
   // One file over the cap, so a 6th photo is our 400 rather than the plugin's 413.
   await app.register(multipart, {
-    limits: { fileSize: UPLOAD_MAX_BYTES, files: ENQUIRY_MAX_PHOTOS + 1, fields: 20 },
+    limits: { fileSize: ENQUIRY_PHOTO_MAX_BYTES, files: ENQUIRY_MAX_PHOTOS + 1, fields: 20 },
   });
   const r = app.withTypeProvider<ZodTypeProvider>();
   const params = IdParams;
@@ -72,12 +73,16 @@ export async function leadsRoutes(
     async (req, reply) => {
       const fields: Record<string, string> = {};
       const photos: Buffer[] = [];
+      let total = 0;
       for await (const part of req.parts()) {
         if (part.type === 'file') {
           if (photos.length === ENQUIRY_MAX_PHOTOS) {
             throw fieldError('photo', `At most ${String(ENQUIRY_MAX_PHOTOS)} photos`);
           }
-          photos.push(await part.toBuffer()); // 413 past UPLOAD_MAX_BYTES
+          const photo = await part.toBuffer(); // 413 past ENQUIRY_PHOTO_MAX_BYTES
+          total += photo.length;
+          if (total > ENQUIRY_MAX_BYTES) throw new app.multipartErrors.RequestFileTooLargeError();
+          photos.push(photo);
         } else if (typeof part.value === 'string' && part.value !== '') {
           // An empty field is an absent one, so a blank email is null rather than invalid.
           fields[part.fieldname] = part.value;

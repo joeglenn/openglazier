@@ -113,6 +113,18 @@ describe('public enquiry form', () => {
     expect(await leads()).toEqual([]);
   });
 
+  it('a photo over 10 MiB, or photos over 30 MiB together, is 413 and stores nothing', async () => {
+    const MiB = 1024 * 1024;
+    const big = await enquiry(JO, [Buffer.alloc(10 * MiB + 1)], '203.0.113.20');
+    expect([big.statusCode, big.json<{ code: string }>().code]).toEqual([413, 'REQUEST_REJECTED']);
+    const many = await enquiry(JO, Array<Buffer>(4).fill(Buffer.alloc(8 * MiB)), '203.0.113.21');
+    expect([many.statusCode, many.json<{ code: string }>().code]).toEqual([
+      413,
+      'REQUEST_REJECTED',
+    ]);
+    expect(await leads()).toEqual([]);
+  });
+
   it('the 6th enquiry in an hour from one IP is 429 TOO_MANY_ATTEMPTS', async () => {
     const codes = [];
     for (let i = 0; i < 6; i += 1) codes.push((await enquiry(JO, [], '203.0.113.66')).statusCode);

@@ -1,4 +1,4 @@
-# CRM API contract (v1)
+# CRM API contract (v1.1)
 
 Owner: the crm context (`apps/api/src/modules/crm`, Phase 5a Tasks 6–7). Zod mirror: `packages/contracts/src/crm.ts`. Every route is under `/api`. Except the two public enquiry routes, every route needs a session and, on non-GET, the `x-csrf-token` header, and can return the common errors in [auth-setup.md](./auth-setup.md#errors-every-authenticated-route-can-return-v13). Errors are `application/problem+json`.
 
@@ -44,8 +44,9 @@ Constants: `ENQUIRY_MAX_PHOTOS = 5`, `UPLOAD_MAX_BYTES = 25 MiB`.
 | `GET /enquiries/config`        | public                       | `200 EnquiryConfig`                                                                                   |
 | `POST /enquiries`              | public, multipart (below)    | `201 { received: true }` · `400 VALIDATION_FAILED` · `413 REQUEST_REJECTED` · `429 TOO_MANY_ATTEMPTS` |
 
-`POST /enquiries` fields: the `LeadInput` text fields except `source` (the lead gets `web_form`), `website` (a honeypot: when it is filled the answer is still `201`, but nothing is stored), `cf-turnstile-response` (checked when a Turnstile key is configured; a failed check is `400` path `turnstile`), and up to 5 `photo` files (PNG, JPEG or WebP by magic bytes, each ≤ 25 MiB; re-encoded, which drops all EXIF including GPS). A file that is not an image, or a 6th photo, is `400` path `photo`. The route is rate-limited to 5 per hour per client IP: over the limit it answers `429 TOO_MANY_ATTEMPTS` with `Retry-After` (seconds).
+`POST /enquiries` fields: the `LeadInput` text fields except `source` (the lead gets `web_form`), `website` (a honeypot: when it is filled the answer is still `201`, but nothing is stored), `cf-turnstile-response` (checked when a Turnstile key is configured; a failed check is `400` path `turnstile`), and up to 5 `photo` files (PNG, JPEG or WebP by magic bytes, each ≤ 10 MiB and ≤ 30 MiB together, else `413`; re-encoded, which drops all EXIF including GPS). A file that is not an image, or a 6th photo, is `400` path `photo`. The route is rate-limited to 5 per hour per client IP: over the limit it answers `429 TOO_MANY_ATTEMPTS` with `Retry-After` (seconds).
 
 ## Changelog
 
 - v1 (2026-12-23): first version.
+- v1.1 (2026-12-23): enquiry photos are capped at 10 MiB each and 30 MiB together (`413 REQUEST_REJECTED`), because the public form buffers them.

@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { BpSchema, MoneySchema, Name, withRow } from './catalog.js';
 
-/** Zod mirror of docs/contracts/crm.md v1. Routes are relative to `/api`. */
+/** Zod mirror of docs/contracts/crm.md v1.1. Routes are relative to `/api`. */
 
 export const ENQUIRY_MAX_PHOTOS = 5;
 export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+/** The public form buffers its photos, so it gets tighter caps than an owner upload. */
+export const ENQUIRY_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+export const ENQUIRY_MAX_BYTES = 30 * 1024 * 1024;
 
 const Id = z.uuid();
 const Version = z.int().nonnegative();
