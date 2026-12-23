@@ -50,7 +50,7 @@ const local = (t: string) => {
   return `${p.date} ${p.time}`;
 };
 
-function parseQuery<S extends z.ZodType>(request: Request, schema: S) {
+export function parseQuery<S extends z.ZodType>(request: Request, schema: S) {
   const r = schema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (r.success) return { ok: true as const, data: r.data };
   const errors = r.error.issues.map((i) => ({

@@ -103,25 +103,41 @@ function field(fn: (c: FieldCtx) => Promise<Response> | Response, keyed = false)
     const p = principalOf(c.db, c.request);
     if (p instanceof Response) return p;
     if (!keyed) return fn({ ...c, p });
-    const raw = c.request.headers.get(IDEMPOTENCY_HEADER) ?? '';
-    if (!z.uuid().safeParse(raw).success)
-      return problem(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Send an Idempotency-Key (a uuid).');
-    const key = `${p.kind === 'owner' ? 'owner' : `crew:${p.crewMemberId}`}:${raw}`;
-    const hash = await hashOf(c.request.clone());
-    const seen = c.db.idempotency[key];
-    if (seen && seen.hash !== hash)
-      return problem(422, 'IDEMPOTENCY_KEY_REUSED', 'That key was used for another request.');
-    if (seen)
-      return HttpResponse.json(seen.body as object, {
-        status: seen.status,
-        headers: { 'idempotency-replayed': 'true' },
-      });
-    const res = await fn({ ...c, p });
-    // Like the api: only a committed (2xx) write keeps its key; measures are idempotent by state.
-    if (res.ok && !new URL(c.request.url).pathname.endsWith('/measures'))
-      c.db.idempotency[key] = { hash, status: res.status, body: await res.clone().json() };
-    return res;
+    // Measures are idempotent by state, so they keep no key.
+    return replayable(
+      c,
+      p.kind === 'owner' ? 'owner' : `crew:${p.crewMemberId}`,
+      () => fn({ ...c, p }),
+      !new URL(c.request.url).pathname.endsWith('/measures'),
+    );
   }, true);
+}
+
+/** The api's Idempotency-Key rules: a uuid key per `scope`, a replay answers the stored 2xx, another body is 422. */
+export async function replayable(
+  c: WorkCtx,
+  scope: string,
+  fn: () => Promise<Response> | Response,
+  keep = true,
+): Promise<Response> {
+  const raw = c.request.headers.get(IDEMPOTENCY_HEADER) ?? '';
+  if (!z.uuid().safeParse(raw).success)
+    return problem(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Send an Idempotency-Key (a uuid).');
+  const key = `${scope}:${raw}`;
+  const hash = await hashOf(c.request.clone());
+  const seen = c.db.idempotency[key];
+  if (seen && seen.hash !== hash)
+    return problem(422, 'IDEMPOTENCY_KEY_REUSED', 'That key was used for another request.');
+  if (seen)
+    return HttpResponse.json(seen.body as object, {
+      status: seen.status,
+      headers: { 'idempotency-replayed': 'true' },
+    });
+  const res = await fn();
+  // Like the api: only a committed (2xx) write keeps its key.
+  if (res.ok && keep)
+    c.db.idempotency[key] = { hash, status: res.status, body: await res.clone().json() };
+  return res;
 }
 
 async function hashOf(request: Request): Promise<string> {

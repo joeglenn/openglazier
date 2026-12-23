@@ -77,14 +77,15 @@ interface FetchOptions<T> {
   /** JSON-serialised, or sent as-is when FormData. */
   body?: unknown;
   schema?: z.ZodType<T>;
+  headers?: Record<string, string>;
 }
 
 /** The one way the SPA talks to `/api`. Without a schema it resolves to undefined (204 routes). */
 export async function apiFetch<T = undefined>(
   path: string,
-  { method = 'GET', body, schema }: FetchOptions<T> = {},
+  { method = 'GET', body, schema, headers: extra }: FetchOptions<T> = {},
 ): Promise<T> {
-  const headers = new Headers({ accept: 'application/json, application/problem+json' });
+  const headers = new Headers({ ...extra, accept: 'application/json, application/problem+json' });
   if (method !== 'GET' && !PRE_SESSION.has(path)) {
     const token = csrfToken();
     if (token !== undefined) headers.set('x-csrf-token', token);

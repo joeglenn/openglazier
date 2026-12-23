@@ -1,11 +1,21 @@
 import {
   jobStatus,
   type Acceptance,
+  type BillingSettings,
+  type Integrations,
+  type InvoiceKind,
+  type InvoiceLine,
+  type InvoiceSnapshot,
+  type Message,
+  type MessageTemplate,
+  type Payment,
+  type RemindersSettings,
   type Contact,
   type CustomStatus,
   type BlockedTime,
   type CrewMember,
   type Customer,
+  type DocumentTotals,
   type DashboardSettings,
   type DiaryEntry,
   type FieldDevice,
@@ -92,10 +102,38 @@ export type StoredVisit = Pick<
   /** Phase 8; missing on visits stored before it. */
   doneAt?: string | null;
 };
+/** Phase 9: an invoice or credit note; amounts and status are derived on read like the api's views. */
+export interface StoredInvoice {
+  id: string;
+  version: number;
+  jobId: string;
+  kind: InvoiceKind;
+  number: string | null;
+  issuedOn: string | null;
+  dueOn: string | null;
+  quoteNumber: string | null;
+  creditedInvoiceId: string | null;
+  presentation: Presentation;
+  terms: string;
+  notes: string;
+  lines: Omit<InvoiceLine, 'amount'>[];
+  /** Both frozen at issue. */
+  snapshot: InvoiceSnapshot | null;
+  totals: DocumentTotals | null;
+  issuedAt: string | null;
+  /** The instant the local day after `dueOn` begins. */
+  overdueAt: string | null;
+  createdAt: string;
+}
+/** Append-only like the api's rows: refunds are kept on their payment. */
+export type StoredPayment = Omit<Payment, 'refunded' | 'refundedSurcharge'> & {
+  refunds: { amount: string; surcharge: string }[];
+  at: string;
+};
 /** Mock-only: the device token is stored raw (the api stores its sha256). */
 export type StoredDevice = FieldDevice & { token: string; csrf: string };
 export interface WorkDb {
-  seq: { job: number; quote: number; wo: number; po: number };
+  seq: { job: number; quote: number; wo: number; po: number; invoice: number; credit: number };
   customers: Customer[];
   contacts: Contact[];
   sites: Site[];
@@ -129,6 +167,16 @@ export interface WorkDb {
   signOffs: Record<string, { name: string; at: string; signatureUrl: string | null }>;
   /** Namespaced key → the request hash and the stored 2xx answer. */
   idempotency: Record<string, { hash: string; status: number; body: unknown }>;
+  invoices: StoredInvoice[];
+  payments: StoredPayment[];
+  invoiceTokens: { token: string; invoiceId: string; expiresAt: string; revoked: boolean }[];
+  billing: BillingSettings | null;
+  messages: (Message & { jobId: string })[];
+  /** The owner's overrides only; defaults live in comms-handlers.ts. */
+  templates: Omit<MessageTemplate, 'isDefault'>[];
+  reminders: RemindersSettings | null;
+  /** Mock-only: what the api reads from its env (SMTP, Stripe, Twilio, LLM). */
+  integrations: Integrations;
 }
 
 export const MOCK_WORK_KEY = 'og-mock-work';
@@ -147,7 +195,7 @@ export const SYNTHETIC_QUOTING: QuotingSettings = {
 
 function freshWork(): WorkDb {
   return {
-    seq: { job: 0, quote: 0, wo: 0, po: 0 },
+    seq: { job: 0, quote: 0, wo: 0, po: 0, invoice: 0, credit: 0 },
     customers: [],
     contacts: [],
     sites: [],
@@ -178,6 +226,15 @@ function freshWork(): WorkDb {
     fieldSettings: null,
     signOffs: {},
     idempotency: {},
+    invoices: [],
+    payments: [],
+    invoiceTokens: [],
+    billing: null,
+    messages: [],
+    templates: [],
+    reminders: null,
+    // The mock pays with a fake Payment Element (mocks/stripe-mock.ts); the real api has no keys yet.
+    integrations: { mail: 'log', stripe: 'test', sms: false, llm: false },
     categories: [
       {
         id: crypto.randomUUID(),
@@ -204,6 +261,19 @@ export function loadWork(): WorkDb {
 
 export function saveWork(db: WorkDb): void {
   localStorage.setItem(MOCK_WORK_KEY, JSON.stringify(db));
+}
+
+const cents = (m: { cents: string }) => BigInt(m.cents);
+/** `v_invoice_balance` in signed cents: the frozen total, Σ payments − Σ refunds, Σ |issued credit notes|. */
+export function invoiceBalance(db: WorkDb, inv: StoredInvoice) {
+  const total = inv.snapshot ? cents(inv.snapshot.total) : 0n;
+  const paid = db.payments
+    .filter((p) => p.invoiceId === inv.id)
+    .reduce((n, p) => p.refunds.reduce((r, x) => r - BigInt(x.amount), n + cents(p.amount)), 0n);
+  const credited = db.invoices
+    .filter((c) => c.creditedInvoiceId === inv.id && c.snapshot !== null)
+    .reduce((n, c) => n - (c.snapshot ? cents(c.snapshot.total) : 0n), 0n);
+  return { total, paid, credited, balance: total - paid - credited };
 }
 
 const latest = (ts: readonly (string | null)[]) =>
@@ -241,9 +311,31 @@ export function jobProgress(db: WorkDb, job: WorkDb['jobs'][number]): JobProgres
       (p) => p.receivedAt,
     ),
     installedAt: latest(wos('install')),
-    invoicedAt: null,
-    paidAt: null,
-    invoiceOverdueSince: null,
+    ...billingProgress(db, job.id),
+  };
+}
+
+/** v_job_progress's billing columns (migration 0010). */
+function billingProgress(db: WorkDb, jobId: string) {
+  const issued = db.invoices
+    .filter((i) => i.jobId === jobId && i.kind !== 'credit' && i.issuedAt !== null)
+    .map((i) => ({ i, ...invoiceBalance(db, i) }));
+  const owing = issued.reduce((n, b) => n + b.balance, 0n);
+  const ids = new Set(issued.map((b) => b.i.id));
+  return {
+    invoicedAt: earliest(issued.map((b) => b.i.issuedAt)),
+    paidAt:
+      issued.some((b) => b.i.kind === 'final') && owing <= 0n
+        ? latest(db.payments.filter((p) => ids.has(p.invoiceId)).map((p) => p.at))
+        : null,
+    invoiceOverdueSince: earliest(
+      issued
+        .filter(
+          (b) =>
+            b.balance > 0n && b.i.overdueAt !== null && Date.parse(b.i.overdueAt) <= Date.now(),
+        )
+        .map((b) => b.i.overdueAt),
+    ),
   };
 }
 
