@@ -1,7 +1,8 @@
 /** Layering rules from plan §2.1. */
 
 const PURE_PACKAGES = '^packages/(core|pricing)/';
-const API_DOMAIN = '^apps/api/src/modules/[^/]+/domain/';
+// Full layering only in these contexts; CRUD contexts are routes.ts + service.ts (spec §2.1).
+const API_DOMAIN = '^apps/api/src/modules/(sales|billing|procurement|design)/domain/';
 
 /**
  * Restricts which workspace packages a package may import.
@@ -107,6 +108,13 @@ module.exports = {
       severity: 'error',
       from: { path: API_DOMAIN },
       to: { dependencyTypes: ['core'] },
+    },
+    {
+      name: 'routes-no-solve',
+      comment: 'routes and interface code never import design modules; solving runs in the CpuPool',
+      severity: 'error',
+      from: { path: '^apps/api/src/modules/[^/]+/([^/]*routes\\.ts$|interface/)' },
+      to: { path: '^packages/core/src/design-modules/' },
     },
     {
       name: 'api-contexts-isolated',
