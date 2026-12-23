@@ -38,3 +38,4 @@ export type {
   SolveContext,
   Template,
 } from './spi.js';
+export { MeasurePathError, measureFields, withMeasures, type MeasureField } from './measures.js';
