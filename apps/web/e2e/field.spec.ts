@@ -174,7 +174,8 @@ test('today → visit → outcome (unsuccessful needs a note) → photo → cloc
     await page.mouse.move(box.x + x, box.y + y, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByLabel('Finish the work order')).toBeChecked();
-  await shot(page, 'field-signature');
+  await page.getByRole('button', { name: 'Mark visit done' }).scrollIntoViewIfNeeded();
+  await shot(page, 'field-signature', 'mock', false); // full-page capture tiles badly once scrolled
   await page.getByRole('button', { name: 'Mark visit done' }).click();
   await expect(page.getByText('This visit is done.')).toBeVisible();
   await status(page, 'All synced');
