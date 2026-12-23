@@ -92,6 +92,12 @@ function view(d: Stored): Design {
   return { ...rest, price: price(d.result, catalog) };
 }
 
+/** A saved design as GET /designs/:id answers it; the sales mock prices job items with it. */
+export const designById = (id: string): Design | undefined => {
+  const d = load()[id];
+  return d && view(d);
+};
+
 const withParity = (d: Stored, clientHash: string | undefined): Design =>
   clientHash === undefined
     ? view(d)

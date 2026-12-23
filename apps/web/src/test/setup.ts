@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { resetMockDb } from '../mocks/db.js';
+import { MOCK_WORK_KEY } from '../mocks/work-db.js';
 import { server } from './server.js';
 
 // CI runners are slower than the dev box; the 1 s default made findBy* flaky.
@@ -32,6 +33,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   resetMockDb();
+  localStorage.removeItem(MOCK_WORK_KEY);
 });
 afterEach(() => {
   cleanup();

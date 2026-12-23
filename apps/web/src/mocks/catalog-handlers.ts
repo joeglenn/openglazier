@@ -41,6 +41,7 @@ const TITLES: Readonly<Record<number, string>> = {
   409: 'Conflict',
   413: 'Content Too Large',
   422: 'Unprocessable Content',
+  503: 'Service Unavailable',
 };
 
 export function problem(status: number, code: string, detail: string, errors: object[] = []) {
