@@ -16,14 +16,20 @@ const STYLE =
   '.glass{stroke:#0b3d4f;stroke-width:6}.swing{fill:none;stroke:#555;stroke-dasharray:6 4}' +
   '.cut{fill:#dff3ea;stroke:black}';
 
-function svg(points: readonly Vec2[], els: readonly string[]): string {
+function extent(points: readonly Vec2[]) {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
-  const [minX, maxX, minY, maxY] = xs.length
-    ? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-    : [0, 0, 0, 0];
+  return xs.length
+    ? { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+    : { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+}
+
+function svg(points: readonly Vec2[], els: readonly string[]): string {
+  const { minX, maxX, minY, maxY } = extent(points);
+  const [w, h] = [num(maxX - minX + 2 * MARGIN), num(maxY - minY + 2 * MARGIN)];
+  // width/height give the drawing an intrinsic aspect ratio, so an <img> scales it whole.
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X(minX - MARGIN)} ${Y(maxY + MARGIN)} ${num(maxX - minX + 2 * MARGIN)} ${num(maxY - minY + 2 * MARGIN)}" font-size="40">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X(minX - MARGIN)} ${Y(maxY + MARGIN)} ${w} ${h}" width="${w}" height="${h}" font-size="40">`,
     `  <style>${STYLE}</style>`,
     ...els.map((e) => `  ${e}`),
     '</svg>',
@@ -49,11 +55,13 @@ export function drawPlanSvg(r: DesignResult): string {
     const deg = h.swingDeg ?? 90;
     const a = (deg * Math.PI) / 180;
     const [vx, vy] = [free.x - pivot.x, free.y - pivot.y];
-    const open = {
-      x: pivot.x + vx * Math.cos(a) - vy * Math.sin(a),
-      y: pivot.y + vx * Math.sin(a) + vy * Math.cos(a),
-    };
-    points.push(open);
+    const turn = (t: number) => ({
+      x: pivot.x + vx * Math.cos(t) - vy * Math.sin(t),
+      y: pivot.y + vx * Math.sin(t) + vy * Math.cos(t),
+    });
+    const open = turn(a);
+    // Points along the sweep, so the view holds the arc's bulge as well as its ends.
+    for (let k = 1; k <= 8; k++) points.push(turn((a * k) / 8));
     // The y flip turns a counter-clockwise swing into SVG's negative sweep.
     els.push(
       `<line class="swing" x1="${X(pivot.x)}" y1="${Y(pivot.y)}" x2="${X(open.x)}" y2="${Y(open.y)}"/>`,
@@ -68,6 +76,7 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
   const transforms = new Map(r.scene.panels.map((s) => [s.panelId, s.transform]));
   const points: Vec2[] = [];
   const els: string[] = [];
+  const labels: { x: number; y: number; w: number; h: number; lines: [string, string] }[] = [];
   for (const p of r.panels) {
     const m = transforms.get(p.id);
     if (!m) continue;
@@ -83,9 +92,29 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
     if (Math.abs(m0) < 0.5) continue; // seen edge-on: no room for a label
     const xs = pts.map((v) => v.x);
     const ys = pts.map((v) => v.y);
-    const size = `${formatCut(p.cutSize.widthTicks, 16, opts.units)} × ${formatCut(p.cutSize.heightTicks, 16, opts.units)}`;
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    labels.push({
+      x: (x0 + x1) / 2,
+      y: (y0 + y1) / 2,
+      w: x1 - x0,
+      h: y1 - y0,
+      lines: [
+        formatCut(p.cutSize.widthTicks, 16, opts.units),
+        `× ${formatCut(p.cutSize.heightTicks, 16, opts.units)}`,
+      ],
+    });
+  }
+  // Text scales with the drawing (1/16 of its larger side), shrunk only to fit its panel: two
+  // lines at ~0.6 em per character.
+  const e = extent(points);
+  const big = Math.max(e.maxX - e.minX, e.maxY - e.minY) / 16;
+  for (const l of labels) {
+    const chars = Math.max(...l.lines.map((t) => t.length));
+    const fs = Math.min(big, (0.9 * l.w) / (0.6 * chars), l.h / 2.6);
+    const [x, size] = [X(l.x), num(fs)];
     els.push(
-      `<text class="dim" x="${X((Math.min(...xs) + Math.max(...xs)) / 2)}" y="${Y((Math.min(...ys) + Math.max(...ys)) / 2)}" text-anchor="middle">${esc(size)}</text>`,
+      `<text class="dim" x="${x}" y="${Y(l.y)}" font-size="${size}" text-anchor="middle">` +
+        `<tspan x="${x}" dy="-0.2em">${esc(l.lines[0])}</tspan><tspan x="${x}" dy="1.2em">${esc(l.lines[1])}</tspan></text>`,
     );
   }
   return svg(points, els);

@@ -50,7 +50,7 @@ test('template → change the width → cut sizes, drawing and 3D follow; fits a
     await page.getByLabel(label, { exact: true }).fill('64');
   }
   await expect(row(page, 'p1 (fixed)')).toContainText('39 1/4"72"');
-  await expect.poll(() => drawing(page, 'Front elevation')).toContain('39 1/4" × 72"');
+  await expect.poll(() => drawing(page, 'Front elevation')).toContain('>39 1/4"<');
   expect(await drawing(page, 'Plan view')).toContain('class="swing"');
 });
 
@@ -82,6 +82,38 @@ test('3D leads; elevation and plan sit side by side on a desktop, one view at a 
     expect(v.height).toBeGreaterThan(500);
     expect([e.y > v.y + v.height, Math.abs(e.y - p.y) < 40, p.x > e.x]).toEqual([true, true, true]);
   }
+});
+
+test('the drawings show the whole shower, with cut sizes readable at this width', async ({
+  page,
+}) => {
+  await open(page, 'door-panel-return-90');
+  for (const [alt, view] of [
+    ['Front elevation', 'Elevation'],
+    ['Plan view', 'Plan'],
+  ] as const) {
+    if (phone(page)) await page.getByRole('radiogroup', { name: 'View' }).getByText(view).click();
+    const img = page.getByAltText(alt);
+    await expect(img).toBeVisible();
+    const m = await img.evaluate((el: HTMLImageElement) => {
+      const svg = decodeURIComponent(el.src.slice(el.src.indexOf(',') + 1));
+      const [, , w = 1, h = 1] = (/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').split(' ').map(Number);
+      const sizes = [...svg.matchAll(/font-size="([\d.]+)" text-anchor/g)].map((x) => Number(x[1]));
+      const scale = Math.min(el.clientWidth / w, el.clientHeight / h);
+      return {
+        natural: el.naturalWidth / el.naturalHeight,
+        shown: el.clientWidth / el.clientHeight,
+        drawn: w / h,
+        contain: getComputedStyle(el).objectFit === 'contain',
+        textPx: sizes.length ? Math.min(...sizes) * scale : null,
+      };
+    });
+    // The image's own ratio is the drawing's, and the box shows all of it (no crop).
+    expect(Math.abs(m.natural - m.drawn)).toBeLessThan(0.01);
+    expect(m.contain || Math.abs(m.shown - m.drawn) < 0.02).toBe(true);
+    if (alt === 'Front elevation') expect(m.textPx).toBeGreaterThanOrEqual(12);
+  }
+  await shot(page, 'shower-drawings');
 });
 
 test('optional measures say what a blank does; the hash is behind Details; no empty Length column', async ({

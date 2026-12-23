@@ -66,15 +66,107 @@ describe('drawElevationSvg', () => {
   it('a corner: every panel outlined, cut sizes under the panels that face the front', () => {
     const svg = drawElevationSvg(solve('door-panel-return-90'), { units: 'imperial' });
     expect(count(svg, /<path class="cut"/g)).toBe(3);
-    expect(svg).toContain('>24" × 71 1/2"<');
-    expect(svg).toContain('>35 1/4" × 72"<');
+    expect(svg).toMatch(/>24"<\/tspan><tspan[^>]*>× 71 1\/2"</);
+    expect(svg).toMatch(/>35 1\/4"<\/tspan><tspan[^>]*>× 72"</);
     expect(count(svg, /class="dim"/g)).toBe(2); // the return is seen edge-on
   });
 
   it('a transom sits above the door and panel', () => {
     const svg = drawElevationSvg(solve('steam-transom'), { units: 'metric' });
-    expect(svg).toContain('>1511 mm × 304.5 mm<');
+    expect(svg).toMatch(/>1511 mm<\/tspan><tspan[^>]*>× 304.5 mm</);
     // 72" up, in SVG y (down) units of 1/16".
     expect(svg).toMatch(/<path class="cut" d="M[^"]* 4 -1152[ Z]/);
+  });
+});
+
+// The owner saw a plan with one corner showing and labels too small to read; these pin both down.
+const viewBox = (svg: string) => {
+  const m = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg);
+  const [x = 0, y = 0, w = 0, h = 0] = (m?.slice(1) ?? []).map(Number);
+  return { x, y, w, h };
+};
+const inside = (svg: string, p: { x: number; y: number }) => {
+  const b = viewBox(svg);
+  return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+};
+/** Every coordinate pair in line attributes and path data, in SVG units. */
+const coords = (svg: string) => [
+  ...[...svg.matchAll(/x(\d)="([-\d.]+)" y\1="([-\d.]+)"/g)].map((m) => ({
+    x: Number(m[2]),
+    y: Number(m[3]),
+  })),
+  ...[...svg.matchAll(/ d="([^"]+)"/g)].flatMap((m) =>
+    [...(m[1] ?? '').matchAll(/(?:[ML]|A [\d.]+ [\d.]+ \d \d \d) ([-\d.]+) ([-\d.]+)/g)].map(
+      (p) => ({
+        x: Number(p[1]),
+        y: Number(p[2]),
+      }),
+    ),
+  ),
+];
+const TEMPLATES = DESIGN_MODULES.shower.templates().map((t) => t.id);
+
+describe('drawings fit their viewBox', () => {
+  it.each(TEMPLATES)(
+    '%s: every plan and elevation point is in view, with a matching size',
+    (id) => {
+      for (const svg of [
+        drawPlanSvg(solve(id)),
+        drawElevationSvg(solve(id), { units: 'imperial' }),
+      ]) {
+        const pts = coords(svg);
+        expect(pts.length).toBeGreaterThan(1);
+        expect(pts.filter((p) => !inside(svg, p))).toEqual([]);
+        // width/height give every engine the drawing's aspect ratio, so an <img> never crops it.
+        const { w, h } = viewBox(svg);
+        expect(svg).toContain(`width="${String(w)}" height="${String(h)}"`);
+      }
+    },
+  );
+
+  it('a door that swings 180° keeps its whole arc in view', () => {
+    const r = solve('door-panel');
+    const wide = {
+      ...r,
+      scene: {
+        panels: r.scene.panels.map((p) =>
+          p.hinge ? { ...p, hinge: { ...p.hinge, swingDeg: -180 } } : p,
+        ),
+      },
+    };
+    const svg = drawPlanSvg(wide);
+    // d1 hinges at x = 4; its 384-unit leaf sweeps out to y = 384 halfway round.
+    expect(inside(svg, { x: 4, y: 384 })).toBe(true);
+    expect(inside(svg, { x: -380, y: 0 })).toBe(true);
+  });
+});
+
+describe('elevation labels scale with the drawing', () => {
+  it.each(TEMPLATES)('%s: each cut size is large for the drawing and fits its panel', (id) => {
+    const svg = drawElevationSvg(solve(id), { units: 'imperial' });
+    const { w, h } = viewBox(svg);
+    const labels = [
+      ...svg.matchAll(
+        /<text class="dim" x="([-\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>(.*?)<\/text>/g,
+      ),
+    ];
+    expect(labels.length).toBeGreaterThan(0);
+    for (const [, , size, body = ''] of labels) {
+      const lines = [...body.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1] ?? '');
+      expect(lines).toHaveLength(2);
+      const fs = Number(size);
+      // At least 1/30 of the drawing: ~12 px when a 72" shower is drawn 360 px tall.
+      const longest = Math.max(...lines.map((l) => l.length));
+      expect(fs >= Math.max(w, h) / 30 || fs * 0.6 * longest >= 0.8 * w).toBe(true);
+    }
+  });
+
+  it('a narrow door still fits its label inside the glass', () => {
+    const svg = drawElevationSvg(solve('door-panel'), { units: 'imperial' });
+    // d1 is 24" = 384 units wide; the widest line is `× 71 1/2"` (9 characters at ~0.6 em).
+    const [, size] =
+      /<text class="dim"[^>]*font-size="([\d.]+)"[^>]*><tspan[^>]*>24"<\/tspan>/.exec(svg) ?? [];
+    expect(Number(size) * 0.6 * 9).toBeLessThanOrEqual(384);
+    expect(Number(size)).toBeGreaterThanOrEqual(48);
   });
 });
