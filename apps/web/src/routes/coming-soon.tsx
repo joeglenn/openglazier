@@ -7,7 +7,6 @@ export const SECTIONS: Readonly<Record<string, { label: string; phase: number }>
   quotes: { label: 'Quotes', phase: 5 },
   schedule: { label: 'Schedule', phase: 7 },
   designs: { label: 'Designs', phase: 3 },
-  catalog: { label: 'Catalog', phase: 2 },
   reports: { label: 'Reports', phase: 10 },
 };
 

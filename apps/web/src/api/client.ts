@@ -73,7 +73,7 @@ async function toApiError(res: Response): Promise<ApiError> {
 }
 
 interface FetchOptions<T> {
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   /** JSON-serialised, or sent as-is when FormData. */
   body?: unknown;
   schema?: z.ZodType<T>;

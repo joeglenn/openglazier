@@ -1,0 +1,81 @@
+import { Badge, Select, Stack, Table, Text, Title } from '@mantine/core';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { priceBookQuery, priceBooksQuery, suppliersQuery } from './api.js';
+import { lineLabel, priceLabel } from './format.js';
+
+/** One supplier's price-book versions and the lines of the one picked (the active one first). */
+export function PriceBooksPage() {
+  const { data: suppliers } = useSuspenseQuery(suppliersQuery);
+  const { data: books } = useSuspenseQuery(priceBooksQuery);
+  const withBooks = suppliers.filter((s) => books.some((b) => b.supplierId === s.id));
+  const [supplierId, setSupplierId] = useState(withBooks[0]?.id ?? null);
+  const versions = books.filter((b) => b.supplierId === supplierId);
+  const [picked, setPicked] = useState<string | null>(null);
+  const bookId =
+    versions.find((b) => b.id === picked)?.id ??
+    versions.find((b) => b.status === 'active')?.id ??
+    versions[0]?.id;
+  const book = useQuery({ ...priceBookQuery(bookId ?? ''), enabled: bookId !== undefined });
+
+  if (withBooks.length === 0) {
+    return <Text>No price books yet. Import a supplier&apos;s price sheet to make one.</Text>;
+  }
+  return (
+    <Stack>
+      <Select
+        label="Supplier"
+        data={withBooks.map((s) => ({ value: s.id, label: s.name }))}
+        value={supplierId}
+        onChange={(v) => {
+          setSupplierId(v);
+          setPicked(null);
+        }}
+        allowDeselect={false}
+        maw={420}
+      />
+      <Select
+        label="Version"
+        data={versions.map((b) => ({ value: b.id, label: `Version ${b.version} (${b.status})` }))}
+        value={bookId ?? null}
+        onChange={setPicked}
+        allowDeselect={false}
+        maw={420}
+      />
+      {book.data && (
+        <>
+          <Title order={3}>
+            Version {book.data.version} {book.data.status}{' '}
+            <Badge variant="light">{book.data.lineCount} prices</Badge>
+          </Title>
+          {book.data.minBillable && (
+            <Text size="sm">
+              Minimum billable area {book.data.minBillable.minSqftQuarters / 4} sq ft per lite,
+              rounded {book.data.minBillable.roundUpToQuarter ? 'up' : 'to the nearest'} ¼ sq ft.
+            </Text>
+          )}
+          <Table.ScrollContainer minWidth={420}>
+            <Table striped aria-label="Prices">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Kind</Table.Th>
+                  <Table.Th>Item</Table.Th>
+                  <Table.Th>Cost</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {book.data.lines.map((l) => (
+                  <Table.Tr key={`${l.targetKind}:${l.targetKey}`}>
+                    <Table.Td>{l.targetKind}</Table.Td>
+                    <Table.Td>{lineLabel(l.targetKind, l.targetKey)}</Table.Td>
+                    <Table.Td>{priceLabel(l)}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </>
+      )}
+    </Stack>
+  );
+}

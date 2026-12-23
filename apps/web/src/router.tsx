@@ -1,4 +1,5 @@
 import { AuthErrorCode } from '@openglazier/contracts';
+import { Loader } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import {
@@ -10,9 +11,12 @@ import {
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
+import { Suspense } from 'react';
 import { ApiError, errorMessage, shouldRetry } from './api/client.js';
 import { meQuery, setupStatusQuery } from './api/endpoints.js';
 import { NotFound, RouteError } from './ErrorBoundary.js';
+import { CatalogPage, isCatalogTab } from './features/catalog/CatalogPage.js';
+import { ImportWizard } from './features/catalog/import/ImportWizard.js';
 import { RootLayout, Shell } from './Shell.js';
 import { ComingSoon } from './routes/coming-soon.js';
 import { Dashboard } from './routes/dashboard.js';
@@ -131,6 +135,27 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'TestPanelPage',
     ),
   });
+  const catalogRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'catalog',
+    validateSearch: (search: Record<string, unknown>) => ({
+      tab: isCatalogTab(search['tab']) ? search['tab'] : 'price-books',
+    }),
+    component: function Catalog() {
+      return <CatalogPage tab={catalogRoute.useSearch().tab} />;
+    },
+  });
+  const importRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'catalog/import',
+    component: function Import() {
+      return (
+        <Suspense fallback={<Loader aria-label="Loading" />}>
+          <ImportWizard />
+        </Suspense>
+      );
+    },
+  });
   const sectionRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '$section',
@@ -142,7 +167,14 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const routeTree = rootRoute.addChildren([
     setupRoute,
     loginRoute,
-    appRoute.addChildren([dashboardRoute, settingsRoute, testPanelRoute, sectionRoute]),
+    appRoute.addChildren([
+      dashboardRoute,
+      settingsRoute,
+      testPanelRoute,
+      catalogRoute,
+      importRoute,
+      sectionRoute,
+    ]),
   ]);
   const router = createRouter({
     routeTree,

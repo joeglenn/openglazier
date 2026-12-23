@@ -102,6 +102,13 @@ export function Shell() {
           />
         ))}
         <RouterNavLink
+          to="/catalog"
+          search={{ tab: 'price-books' }}
+          label="Catalog"
+          active={pathname.startsWith('/catalog')}
+          onClick={close}
+        />
+        <RouterNavLink
           to="/settings"
           search={{ tab: 'company' }}
           label="Settings"
