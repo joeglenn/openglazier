@@ -16,6 +16,7 @@ import { createSetupService } from './modules/account/setup.service.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
 import { registerErrorHandler } from './shared/http/error-handler.js';
+import { filesRoutes } from './shared/storage/files.routes.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
 
 export interface AppDeps {
@@ -59,6 +60,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   const settings = createSettingsService(prisma, storage, deps.dns, config.serverPublicIps);
   void app.register(healthRoutes, { settings, storage, prisma });
+  void app.register(filesRoutes, { storage });
   void app.register(setupRoutes, { setup, config });
   void app.register(authRoutes, {
     auth: createAuthService(prisma, sessions, clock, config.encryptionKey),
