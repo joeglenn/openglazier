@@ -76,7 +76,7 @@ describe('drawPanelSvg', () => {
     expect(archedSvg.match(/class="cut"/g)).toHaveLength(2);
     expect(drawPanelSvg(arched, opts)).not.toMatch(/ A /);
     expect(svg).toContain('<circle class="hole"');
-    expect(svg).toContain('>⌀1/2" @ 3", 3"<'); // top-left corner of a 20" × 30" panel
+    expect(svg).toContain('>Hole 1: ⌀1/2" @ 3", 3"<'); // top-left corner of a 20" × 30" panel
     expect(svg).toContain('class="cutout"');
     expect(svg).toContain('>Edge 1: flat-polish<');
     expect(svg).toContain('>Edge 3: pencil<');
@@ -118,10 +118,11 @@ const viewBox = (svg: string) => {
 const fontSize = (svg: string) => Number(/<svg [^>]*font-size="([\d.]+)"/.exec(svg)?.[1]);
 /** Every text's box at ~0.6 em a character, ascent 0.8 em, descent 0.2 em; rotate(-90) turns it. */
 const textBoxes = (svg: string) => {
-  const fs = fontSize(svg);
+  const root = fontSize(svg);
   return [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"([^>]*)>([^<]*)<\/text>/g)].map(
     ([, xs, ys, attrs = '', body = '']) => {
       const [x, y] = [Number(xs), Number(ys)];
+      const fs = Number(/font-size="([\d.]+)"/.exec(attrs)?.[1] ?? root);
       const len = 0.6 * fs * body.replace(/&[a-z]+;/g, '_').length;
       const shift = /text-anchor="(\w+)"/.exec(attrs)?.[1];
       const [a, b] =
@@ -164,6 +165,8 @@ describe('drawPanelSvg fits its labels', () => {
     expect(out.map((t) => t.body)).toEqual([]);
     // width/height give every engine the drawing's aspect ratio, so an <img> never crops it.
     expect(svg).toContain(`width="${String(vb.w)}" height="${String(vb.h)}"`);
+    // Dimension lines are stroked; their text is filled, not outlined.
+    expect(svg).toContain('line.dim{fill:none');
   });
 
   it.each(CASES)('%s: the text is large for the drawing', (_, p) => {

@@ -6,7 +6,7 @@ import { seed, shot } from './helpers.js';
 test.beforeEach(async ({ page }) => {
   await seed(page, seededOwner());
   await page.goto('/designs/_test-panel');
-  await expect(page.getByTestId('viewer3d').locator('canvas')).toBeVisible();
+  await expect(page.getByTestId('viewer3d').locator('canvas')).toBeVisible({ timeout: 30_000 }); // cold worker
 });
 
 const drawingText = async (page: Page) =>

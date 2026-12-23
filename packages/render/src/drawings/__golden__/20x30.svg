@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-62.4 -525.6 692 592.8" width="692" height="592.8" font-size="24">
-  <style>.cut,.hole,.cutout,.dim{fill:none;stroke:black}</style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-62.4 -520.8 692 588" width="692" height="588" font-size="24">
+  <style>.cut,.hole,.cutout,line.dim{fill:none;stroke:black;stroke-width:1.5}</style>
   <path class="cut" d="M 0 0 L 320 0 L 320 -480 L 0 -480 Z"/>
   <line class="dim" x1="0" y1="24" x2="320" y2="24"/>
   <text x="160" y="50.4" class="dim" text-anchor="middle">20"</text>
   <line class="dim" x1="-24" y1="0" x2="-24" y2="-480"/>
   <text x="-31.2" y="-240" class="dim" text-anchor="middle" transform="rotate(-90 -31.2 -240)">30"</text>
-  <text x="0" y="-494.4" class="title">Panel p1</text>
+  <text x="0" y="-489.6" class="title">Panel p1</text>
   <text x="344" y="-451.2" class="legend">Edge 1: flat-polish</text>
   <text x="344" y="-422.4" class="legend">Edge 2: flat-polish</text>
   <text x="344" y="-393.6" class="legend">Edge 3: flat-polish</text>
