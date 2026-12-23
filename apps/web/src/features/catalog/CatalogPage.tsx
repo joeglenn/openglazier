@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { GlassPage } from './GlassPage.js';
 import { HardwarePage } from './HardwarePage.js';
+import { ItemCategoriesPage } from './ItemCategoriesPage.js';
 import { PriceBooksPage } from './PriceBooksPage.js';
 import { ProfilesPage } from './ProfilesPage.js';
 import { SuppliersPage } from './SuppliersPage.js';
@@ -13,6 +14,7 @@ const TABS = {
   glass: { label: 'Glass', panel: GlassPage },
   hardware: { label: 'Hardware', panel: HardwarePage },
   profiles: { label: 'Import profiles', panel: ProfilesPage },
+  'item-categories': { label: 'Item categories', panel: ItemCategoriesPage },
 } as const;
 type CatalogTab = keyof typeof TABS;
 

@@ -171,6 +171,66 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'SavedShowerPage',
     ),
   });
+  // Phase 5a: crm, jobs, quotes and the diary, each code-split like the catalogue.
+  const workRoutes = [
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'customers',
+      component: lazyRouteComponent(
+        () => import('./features/crm/CustomersPage.js'),
+        'CustomersPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'customers/$id',
+      component: lazyRouteComponent(() => import('./features/crm/CustomerPage.js'), 'CustomerPage'),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'leads',
+      component: lazyRouteComponent(() => import('./features/crm/LeadsPage.js'), 'LeadsPage'),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'jobs',
+      component: lazyRouteComponent(() => import('./features/jobs/JobsPage.js'), 'JobsPage'),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'jobs/$id',
+      component: lazyRouteComponent(() => import('./features/jobs/JobPage.js'), 'JobPage'),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'diary',
+      component: lazyRouteComponent(
+        () => import('./features/jobs/DiarySearchPage.js'),
+        'DiarySearchPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'quotes',
+      component: lazyRouteComponent(() => import('./features/quotes/QuotesPage.js'), 'QuotesPage'),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'quotes/$id',
+      component: lazyRouteComponent(() => import('./features/quotes/QuotePage.js'), 'QuotePage'),
+    }),
+  ] as const;
+  // Public pages: no app chrome and no session check.
+  const enquireRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: 'enquire',
+    component: lazyRouteComponent(() => import('./features/crm/EnquiryPage.js'), 'EnquiryPage'),
+  });
+  const portalRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: 'p/$token',
+    component: lazyRouteComponent(() => import('./features/portal/PortalPage.js'), 'PortalPage'),
+  });
   const sectionRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '$section',
@@ -182,6 +242,8 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const routeTree = rootRoute.addChildren([
     setupRoute,
     loginRoute,
+    enquireRoute,
+    portalRoute,
     appRoute.addChildren([
       dashboardRoute,
       settingsRoute,
@@ -191,6 +253,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       designsRoute,
       showerRoute,
       savedShowerRoute,
+      ...workRoutes,
       sectionRoute,
     ]),
   ]);

@@ -16,6 +16,7 @@ import { Outlet, createLink, useLocation, useNavigate } from '@tanstack/react-ro
 import type { ComponentPropsWithRef } from 'react';
 import { api } from './api/endpoints.js';
 import { SECTIONS } from './routes/coming-soon.js';
+import { Shortcuts } from './Shortcuts.js';
 
 const MOCK_API = import.meta.env.DEV && import.meta.env.VITE_API_MOCK === '1';
 
@@ -40,6 +41,14 @@ export function RootLayout() {
     </>
   );
 }
+
+const WORK_NAV = [
+  ['/jobs', 'Jobs'],
+  ['/quotes', 'Quotes'],
+  ['/customers', 'Customers'],
+  ['/leads', 'Leads'],
+  ['/diary', 'Diary'],
+] as const;
 
 const RouterNavLink = createLink((props: NavLinkProps & ComponentPropsWithRef<'a'>) => (
   <NavLink component="a" {...props} />
@@ -91,6 +100,15 @@ export function Shell() {
       </AppShell.Header>
       <AppShell.Navbar p="xs" component="nav" aria-label="Main">
         <RouterNavLink to="/" label="Dashboard" active={pathname === '/'} onClick={close} />
+        {WORK_NAV.map(([to, label]) => (
+          <RouterNavLink
+            key={to}
+            to={to}
+            label={label}
+            active={pathname.startsWith(to)}
+            onClick={close}
+          />
+        ))}
         {Object.entries(SECTIONS).map(([section, { label }]) => (
           <RouterNavLink
             key={section}
@@ -119,6 +137,7 @@ export function Shell() {
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>
+      <Shortcuts />
     </AppShell>
   );
 }

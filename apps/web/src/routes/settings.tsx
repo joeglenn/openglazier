@@ -1,6 +1,6 @@
 import { Loader, Stack, Tabs, Title } from '@mantine/core';
 import { useNavigate } from '@tanstack/react-router';
-import { Suspense } from 'react';
+import { Suspense, lazy } from 'react';
 import { CompanyPanel, UnitsPanel } from './settings-company.js';
 import { DomainPanel } from './settings-domain.js';
 import { SecurityPanel } from './settings-security.js';
@@ -10,6 +10,15 @@ const TABS = {
   domain: { label: 'Domain', panel: DomainPanel },
   security: { label: 'Security', panel: SecurityPanel },
   units: { label: 'Units', panel: UnitsPanel },
+  // Code-split with the quote editor's pricing code.
+  quoting: {
+    label: 'Quoting',
+    panel: lazy(() =>
+      import('../features/quotes/QuotingSettings.js').then((m) => ({
+        default: m.QuotingSettingsPanel,
+      })),
+    ),
+  },
 } as const;
 export type SettingsTab = keyof typeof TABS;
 
