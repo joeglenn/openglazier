@@ -41,6 +41,9 @@ jobs:
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
 
+      - name: DXF audit (ezdxf, an independent reader)
+        run: python3 -m venv /tmp/ezdxf && /tmp/ezdxf/bin/pip install -q ezdxf==1.4.5 && /tmp/ezdxf/bin/python scripts/dxf/audit.py
+
       - name: Dependency rules
         run: pnpm -w depcheck
 

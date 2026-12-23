@@ -77,6 +77,8 @@ describe('writeDxf', () => {
     const dxf = writeDxf([panel20x30WithArch], { includeCutouts: true });
     expect(dxf).toMatch(/\$INSUNITS\n70\n1\n/);
     expect(dxf).toMatch(/\$ACADVER\n1\nAC1015\n/);
+    // ezdxf's audit repairs a LAYER table head without a handle (fix 110).
+    expect(dxf).toMatch(/0\nTABLE\n2\nLAYER\n5\n\w+\n/);
     for (const layer of ['CUT', 'HOLES', 'CUTOUTS', 'DIMS', 'TEXT'])
       expect(dxf).toContain(`LAYER\n2\n${layer}\n`);
   });

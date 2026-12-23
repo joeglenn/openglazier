@@ -66,8 +66,9 @@ function panelEntities(p: Panel, dx: number, opts: DxfOptions): string[] {
 
 /**
  * DXF R2000 in inches, finished size only (O9 shortcut). Panels sit side by side along x.
- * shortcut: no handles, CLASSES or OBJECTS sections and nothing on DIMS yet; add them if a CAM
- * package rejects the file.
+ * Only the LAYER table head has a handle, which is all ezdxf's audit asks for (readers assign the
+ * rest). shortcut: no entity handles, CLASSES or OBJECTS sections and nothing on DIMS yet; add them
+ * if a CAM package rejects the file.
  */
 export function writeDxf(panels: readonly Panel[], opts: DxfOptions): string {
   let x = 0;
@@ -82,7 +83,7 @@ export function writeDxf(panels: readonly Panel[], opts: DxfOptions): string {
   // prettier-ignore
   return `${pairs(
     0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1015', 9, '$INSUNITS', 70, 1, 0, 'ENDSEC',
-    0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, LAYERS.length, ...layers, 0, 'ENDTAB', 0, 'ENDSEC',
+    0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 5, 2, 70, LAYERS.length, ...layers, 0, 'ENDTAB', 0, 'ENDSEC',
     0, 'SECTION', 2, 'ENTITIES', ...entities, 0, 'ENDSEC',
     0, 'EOF',
   )}\n`;
