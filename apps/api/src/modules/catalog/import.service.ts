@@ -223,7 +223,9 @@ export function createImportService(
           const diff = PriceDiffSchema.parse(run.diff);
           const unchanged =
             diff.added.length + diff.removed.length + diff.changed.length === 0 &&
-            JSON.stringify(run.minBillable) === JSON.stringify(active?.minBillable ?? null);
+            JSON.stringify(run.minBillable) === JSON.stringify(active?.minBillable ?? null) &&
+            (effectiveFrom === undefined ||
+              effectiveFrom.getTime() === active?.effectiveFrom.getTime());
           if (active && unchanged) {
             return { result: { priceBookId: active.id, version: active.version }, created: false };
           }

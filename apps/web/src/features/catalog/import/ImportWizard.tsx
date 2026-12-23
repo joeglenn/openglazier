@@ -81,6 +81,7 @@ function ImportWizard() {
   const reset = () => {
     setRun(null);
     setFile(null);
+    setListDate('');
     void queryClient.invalidateQueries({ queryKey: ['catalog'] });
   };
   const commit = useMutation({

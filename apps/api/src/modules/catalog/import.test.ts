@@ -152,6 +152,10 @@ describe('price-sheet import over HTTP', () => {
       '2022-02-28T00:00:00.000Z',
     ]);
     expect((await commit(bow.id, { effectiveFrom: '28/02/2022' })).status).toBe(400);
+    // The same prices with a corrected list date: a new version carries the date.
+    const redated = await preview('SYNTHETIC – Bow River metric book', SHEETS.bowRiver);
+    expect((await commit(redated.id, { effectiveFrom: '2022-03-01' })).status).toBe(201);
+    expect((await activeBook(bow.supplierId))?.effectiveFrom).toBe('2022-03-01T00:00:00.000Z');
 
     const chinook = await preview('SYNTHETIC – Chinook dealer net PDF', SHEETS.chinook);
     expect(chinook.summary).toEqual({ lines: 39, errors: 0 });
