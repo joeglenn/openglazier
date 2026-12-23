@@ -9,7 +9,6 @@ import {
 import {
   Button,
   Card,
-  Grid,
   Group,
   SegmentedControl,
   Stack,
@@ -311,86 +310,81 @@ export function SchedulePage() {
         }}
       />
       <VisuallyHidden role="status">{said}</VisuallyHidden>
-      <Grid>
-        <Grid.Col span={{ base: 12, md: 9 }}>
-          {view === 'month' ? (
-            <MonthGrid
-              dates={dates}
-              month={date.slice(0, 7)}
-              visits={visits}
-              tz={tz}
-              crew={crew}
-              events={events}
-              onDrop={(d) => {
-                // A month cell keeps the visit's local time (a work order lands at the day start).
-                const t =
-                  drag.current?.kind === 'visit'
-                    ? zonedParts(drag.current.v.startsAt, tz).time
-                    : `${String(settings.dayStartHour).padStart(2, '0')}:00`;
-                land(zonedToUtc(d, t, tz), undefined);
+      <Card withBorder component="section" aria-label="To schedule" p="xs">
+        <Title order={3} size="h6" mb={4}>
+          To schedule
+        </Title>
+        {unscheduled.length === 0 && (
+          <Text c="dimmed" size="sm">
+            Every open work order has a visit.
+          </Text>
+        )}
+        <Group gap={6}>
+          {unscheduled.map((wo) => (
+            <UnstyledButton
+              key={wo.id}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData('text/plain', wo.id);
+                drag.current = { kind: 'wo', wo };
               }}
-            />
-          ) : (
-            <TimeGrid
-              columns={columns}
-              visits={visits}
-              blocks={blocks}
-              hours={[settings.dayStartHour, settings.dayEndHour]}
-              tz={tz}
-              crew={crew}
-              events={events}
-              onDrop={(c, y) => {
-                land(
-                  dropToStart(
-                    c.date,
-                    y - (drag.current?.kind === 'visit' ? drag.current.grab : 0),
-                    PX_PER_MIN,
-                    settings.dayStartHour,
-                    tz,
-                  ),
-                  c.crewId,
-                );
+              onClick={() => {
+                setBooking(wo);
               }}
-              onBlock={setBlock}
-            />
-          )}
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 3 }}>
-          <Card withBorder component="section" aria-label="To schedule">
-            <Title order={3} size="h5" mb="xs">
-              To schedule
-            </Title>
-            {unscheduled.length === 0 && (
-              <Text c="dimmed" size="sm">
-                Every open work order has a visit.
-              </Text>
-            )}
-            <Stack gap={4}>
-              {unscheduled.map((wo) => (
-                <UnstyledButton
-                  key={wo.id}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/plain', wo.id);
-                    drag.current = { kind: 'wo', wo };
-                  }}
-                  onClick={() => {
-                    setBooking(wo);
-                  }}
-                  style={{
-                    padding: 6,
-                    borderRadius: 4,
-                    boxShadow: '0 0 0 1px var(--mantine-color-gray-4)',
-                  }}
-                >
-                  <Text size="sm" fw={500}>{`${KIND[wo.kind]} · ${wo.number}`}</Text>
-                  <Text size="xs" c="dimmed">{`${wo.jobNumber} · ${wo.customerName}`}</Text>
-                </UnstyledButton>
-              ))}
-            </Stack>
-          </Card>
-        </Grid.Col>
-      </Grid>
+              title="Drag onto the calendar, or click to pick a time"
+              style={{
+                padding: 6,
+                borderRadius: 4,
+                boxShadow: '0 0 0 1px var(--mantine-color-gray-4)',
+              }}
+            >
+              <Text size="sm" fw={500}>{`${KIND[wo.kind]} · ${wo.number}`}</Text>
+              <Text size="xs" c="dimmed">{`${wo.jobNumber} · ${wo.customerName}`}</Text>
+            </UnstyledButton>
+          ))}
+        </Group>
+      </Card>
+      {view === 'month' ? (
+        <MonthGrid
+          dates={dates}
+          month={date.slice(0, 7)}
+          visits={visits}
+          tz={tz}
+          crew={crew}
+          events={events}
+          onDrop={(d) => {
+            // A month cell keeps the visit's local time (a work order lands at the day start).
+            const t =
+              drag.current?.kind === 'visit'
+                ? zonedParts(drag.current.v.startsAt, tz).time
+                : `${String(settings.dayStartHour).padStart(2, '0')}:00`;
+            land(zonedToUtc(d, t, tz), undefined);
+          }}
+        />
+      ) : (
+        <TimeGrid
+          columns={columns}
+          visits={visits}
+          blocks={blocks}
+          hours={[settings.dayStartHour, settings.dayEndHour]}
+          tz={tz}
+          crew={crew}
+          events={events}
+          onDrop={(c, y) => {
+            land(
+              dropToStart(
+                c.date,
+                y - (drag.current?.kind === 'visit' ? drag.current.grab : 0),
+                PX_PER_MIN,
+                settings.dayStartHour,
+                tz,
+              ),
+              c.crewId,
+            );
+          }}
+          onBlock={setBlock}
+        />
+      )}
       {opened.data && search.visit !== undefined && (
         <VisitDialog
           key={opened.data.id}

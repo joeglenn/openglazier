@@ -44,6 +44,7 @@ export function VisitCard({
   crew,
   style,
   compact = false,
+  lane,
   events,
 }: {
   v: Visit;
@@ -51,10 +52,14 @@ export function VisitCard({
   crew: ReadonlyMap<string, CrewMember>;
   style?: CSSProperties;
   compact?: boolean;
+  /** In a crew lane the bar takes that member's colour. */
+  lane?: string | null | undefined;
   events: CardEvents;
 }) {
   const descId = useId();
-  const members = v.crewMemberIds.flatMap((id) => crew.get(id) ?? []);
+  const members = v.crewMemberIds
+    .toSorted((a, b) => Number(b === lane) - Number(a === lane))
+    .flatMap((id) => crew.get(id) ?? []);
   const status = STATUS[v.status];
   const n = v.conflicts.length;
   const describe = [
@@ -66,9 +71,16 @@ export function VisitCard({
     <>
       <Tooltip
         multiline
-        maw={280}
-        disabled={n === 0}
-        label={v.conflicts.map((c) => c.message).join('\n')}
+        maw={300}
+        transitionProps={{ duration: 0 }}
+        label={[
+          `${KIND[v.kind]} · ${v.workOrderNumber} · ${v.customerName}`,
+          timeRange(v.startsAt, v.endsAt, tz),
+          v.highlight,
+          ...v.conflicts.map((c) => `⚠ ${c.message}`),
+        ]
+          .filter(Boolean)
+          .join('\n')}
         style={{ whiteSpace: 'pre-line' }}
       >
         <UnstyledButton
@@ -302,6 +314,7 @@ export function TimeGrid({
                     v={v}
                     tz={tz}
                     crew={crew}
+                    lane={c.crewId}
                     events={{
                       ...events,
                       onPick: (x, grab) => {
@@ -312,9 +325,11 @@ export function TimeGrid({
                       position: 'absolute',
                       top: at.top,
                       height: at.height - 2,
+                      // Overlaps cascade: each runs to the right edge, later columns on top, so
+                      // an earlier card keeps its full width above the overlap.
                       left: `calc(${String((p.col / p.cols) * 100)}% + 2px)`,
-                      width: `calc(${String(100 / p.cols)}% - 4px)`,
-                      zIndex: 1,
+                      right: 2,
+                      zIndex: 1 + p.col,
                     }}
                   />
                 );
