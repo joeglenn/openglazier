@@ -24,6 +24,19 @@ describe('transition', () => {
     }
   });
 
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+    'treats the inherited key %j as an unknown event',
+    (ev) => {
+      expect(() => transition(LIGHT, 'RED', ev as LightEvent)).toThrow(IllegalTransitionError);
+    },
+  );
+
+  it('treats an unknown state (e.g. a renamed DB status) as illegal, not a TypeError', () => {
+    expect(() => transition(LIGHT, 'ARCHIVED' as Light, 'go')).toThrow(IllegalTransitionError);
+    expect(() => transition(LIGHT, '__proto__' as Light, 'go')).toThrow(IllegalTransitionError);
+    expect(toProblemDetails(new IllegalTransitionError('ARCHIVED', 'go'), 't').status).toBe(409);
+  });
+
   it('maps to a 409 problem', () => {
     const problem = toProblemDetails(new IllegalTransitionError('RED', 'stop'), 't');
     expect(problem).toMatchObject({

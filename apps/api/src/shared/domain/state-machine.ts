@@ -19,7 +19,9 @@ export function transition<S extends string, E extends string>(
   from: S,
   ev: E,
 ): S {
-  const to = t[from][ev];
+  // hasOwn: `from`/`ev` may come from a request or a DB row, and plain lookup walks the prototype.
+  const row = Object.hasOwn(t, from) ? t[from] : undefined;
+  const to = row !== undefined && Object.hasOwn(row, ev) ? row[ev] : undefined;
   if (to === undefined) throw new IllegalTransitionError(from, ev);
   return to;
 }
