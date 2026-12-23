@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { shot as saveShot } from '../e2e/helpers.js';
+import { dayLabel, shot as saveShot } from '../e2e/helpers.js';
 import { OWNER_STATE } from './owner.js';
 
 /**
@@ -29,19 +29,6 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
 
 const stranger = async (browser: Browser) =>
   (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
-
-/** A day column's label, formatted by the page's own Intl (as the calendar formats it). */
-const dayLabel = (page: Page, date: string) =>
-  page.evaluate(
-    (d) =>
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'UTC',
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-      }).format(new Date(`${d}T12:00:00Z`)),
-    date,
-  );
 
 interface Row {
   id: string;

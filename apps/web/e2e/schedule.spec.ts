@@ -1,7 +1,7 @@
 import { zonedToUtc } from '@openglazier/contracts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seededOwner } from '../src/mocks/db.js';
-import { seed, shot } from './helpers.js';
+import { dayLabel, seed, shot } from './helpers.js';
 
 // America/Regina has kept UTC−6 for decades, so Node (which seeds) and Chromium (which renders)
 // agree on every instant whatever tzdata each ships.
@@ -41,20 +41,8 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
   );
 }
 
-/** A day column's label, formatted by the page's own Intl. */
-const label = (page: Page, date: string) =>
-  page.evaluate(
-    (d) =>
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'UTC',
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-      }).format(new Date(`${d}T12:00:00Z`)),
-    date,
-  );
 const column = async (page: Page, date: string) =>
-  page.getByRole('group', { name: await label(page, date) });
+  page.getByRole('group', { name: await dayLabel(page, date) });
 
 async function workOrder(page: Page, customer: string, kind: string) {
   const c = await api<Row>(page, 'POST', '/customers', { name: customer, type: 'residential' });

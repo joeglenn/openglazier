@@ -124,9 +124,11 @@ export function Viewer3D({
     controls.addEventListener('change', render);
     const fit = () => {
       const { clientWidth: w, clientHeight: h } = el;
+      // Hidden (0×0) keeps the last aspect: an aspect of 0 would frame from infinitely far away.
+      if (w === 0 || h === 0) return;
       renderer.setSize(w, h);
       labels.setSize(w, h);
-      camera.aspect = w / (h || 1);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
       render();
     };

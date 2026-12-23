@@ -21,3 +21,16 @@ export async function shot(page: Page, name: string, label = 'mock'): Promise<vo
   const width = page.viewportSize()?.width ?? 0;
   await page.screenshot({ path: join(dir, `${label}-${width}-${name}.png`), fullPage: true });
 }
+
+/** A calendar day column's label, formatted by the page's own Intl as the schedule formats it. */
+export const dayLabel = (page: Page, date: string): Promise<string> =>
+  page.evaluate(
+    (d) =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'UTC',
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      }).format(new Date(`${d}T12:00:00Z`)),
+    date,
+  );
