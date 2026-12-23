@@ -3,7 +3,8 @@ import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 const SOURCE_CONDITION = '@openglazier/source';
-const NON_CODE_PACKAGES = new Set(['tsconfig', 'eslint-config']);
+// apps/web has its own vitest.config.ts (jsdom, React).
+const NON_CODE_PACKAGES = new Set(['tsconfig', 'eslint-config', 'web']);
 
 const workspaces = ['apps', 'packages'].flatMap((group) =>
   readdirSync(group, { withFileTypes: true })
@@ -18,10 +19,13 @@ export default defineConfig({
   ssr: { resolve: { conditions: [SOURCE_CONDITION, ...defaultServerConditions] } },
   test: {
     maxWorkers: 8,
-    projects: workspaces.map(({ name, root }) => ({
-      extends: true,
-      test: { name, root, include: ['src/**/*.test.ts'] },
-    })),
+    projects: [
+      ...workspaces.map(({ name, root }) => ({
+        extends: true,
+        test: { name, root, include: ['src/**/*.test.ts'] },
+      })),
+      'apps/web',
+    ],
     coverage: {
       provider: 'v8',
       include: ['apps/*/src/**/*.ts', 'packages/*/src/**/*.ts'],

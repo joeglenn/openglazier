@@ -4,23 +4,44 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "exports": {
-    ".": {
-      "@openglazier/source": "./src/index.ts",
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json"
+    "dev": "vite",
+    "dev:mock": "VITE_API_MOCK=1 vite",
+    "build": "vite build && node scripts/assert-no-msw.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "playwright test",
+    "e2e:docker": "docker run --rm --ipc=host --user \"$(id -u):$(id -g)\" -e HOME=/tmp -e CI -e OG_SHOTS -v \"$(cd ../.. && pwd)\":/work -v \"${OG_SHOTS:-/tmp}\":\"${OG_SHOTS:-/tmp}\" -w /work/apps/web mcr.microsoft.com/playwright:v1.66.1-noble ./node_modules/.bin/playwright test"
   },
   "dependencies": {
-    "@openglazier/contracts": "workspace:*"
+    "@mantine/core": "^9.9.1",
+    "@mantine/form": "^9.9.1",
+    "@mantine/hooks": "^9.9.1",
+    "@mantine/notifications": "^9.9.1",
+    "@openglazier/contracts": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.171.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vitejs/plugin-react": "~6.3.1",
+    "jsdom": "^31.3.0",
+    "msw": "^3.0.13",
     "typescript": "catalog:",
-    "@types/node": "catalog:"
+    "vite": "catalog:",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "catalog:"
   }
 }

@@ -85,7 +85,7 @@ module.exports = {
       comment:
         'every npm import must be declared in the importing package.json (tests may use root dev tools)',
       severity: 'error',
-      from: { pathNot: '\\.test\\.ts$' },
+      from: { pathNot: '\\.test\\.tsx?$' },
       to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
     },
     {
@@ -135,7 +135,7 @@ module.exports = {
       exportsFields: ['exports'],
       conditionNames: ['@openglazier/source', 'import', 'types', 'default'],
       mainFields: ['module', 'main', 'types'],
-      extensions: ['.ts', '.js', '.json'],
+      extensions: ['.ts', '.tsx', '.js', '.json'],
     },
     reporterOptions: { text: { highlightFocused: true } },
   },

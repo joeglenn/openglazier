@@ -1,0 +1,48 @@
+import { Loader, Stack, Tabs, Title } from '@mantine/core';
+import { useNavigate } from '@tanstack/react-router';
+import { Suspense } from 'react';
+import { CompanyPanel, UnitsPanel } from './settings-company.js';
+import { DomainPanel } from './settings-domain.js';
+import { SecurityPanel } from './settings-security.js';
+
+const TABS = {
+  company: { label: 'Company', panel: CompanyPanel },
+  domain: { label: 'Domain', panel: DomainPanel },
+  security: { label: 'Security', panel: SecurityPanel },
+  units: { label: 'Units', panel: UnitsPanel },
+} as const;
+export type SettingsTab = keyof typeof TABS;
+
+export function isSettingsTab(value: unknown): value is SettingsTab {
+  return typeof value === 'string' && Object.hasOwn(TABS, value);
+}
+
+export function SettingsPage({ tab }: { tab: SettingsTab }) {
+  const navigate = useNavigate();
+  const Panel = TABS[tab].panel;
+  return (
+    <Stack>
+      <Title order={2}>Settings</Title>
+      <Tabs
+        value={tab}
+        keepMounted={false}
+        onChange={(next) => {
+          if (isSettingsTab(next)) void navigate({ to: '/settings', search: { tab: next } });
+        }}
+      >
+        <Tabs.List>
+          {Object.entries(TABS).map(([value, { label }]) => (
+            <Tabs.Tab key={value} value={value}>
+              {label}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        <Tabs.Panel value={tab} pt="md" maw={640}>
+          <Suspense fallback={<Loader aria-label="Loading" />}>
+            <Panel />
+          </Suspense>
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}
