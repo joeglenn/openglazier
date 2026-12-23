@@ -2,6 +2,7 @@ import {
   addDays,
   zonedParts,
   zonedToUtc,
+  type BlockedTime,
   type UnscheduledWorkOrder,
   type Visit,
 } from '@openglazier/contracts';
@@ -29,9 +30,11 @@ import {
   runSheetUrl,
   schedulingSettingsQuery,
   unscheduledQuery,
+  visitQuery,
   visitsApi,
   visitsQuery,
 } from './api.js';
+import { BlockDialog, VisitDialog } from './VisitDialog.js';
 import {
   bookedLabel,
   bookedMinutes,
@@ -93,6 +96,12 @@ export function SchedulePage() {
   const crew = new Map(crewList.map((c) => [c.id, c]));
   const drag = useRef<Drag | null>(null);
   const [said, say] = useState('');
+  const [booking, setBooking] = useState<UnscheduledWorkOrder | null>(null);
+  const [block, setBlock] = useState<BlockedTime | 'new' | null>(null);
+  const opened = useQuery({
+    ...visitQuery(search.visit ?? ''),
+    enabled: search.visit !== undefined,
+  });
 
   const go = (next: { view?: ScheduleView; date?: string; visit?: string }) =>
     void navigate({ to: '/schedule', search: { view, date, ...next } });
@@ -274,6 +283,14 @@ export function SchedulePage() {
             </Button>
           </Button.Group>
           <Button
+            variant="default"
+            onClick={() => {
+              setBlock('new');
+            }}
+          >
+            Block time
+          </Button>
+          <Button
             component="a"
             variant="default"
             href={runSheetUrl(date)}
@@ -334,7 +351,7 @@ export function SchedulePage() {
                   c.crewId,
                 );
               }}
-              onBlock={() => undefined}
+              onBlock={setBlock}
             />
           )}
         </Grid.Col>
@@ -357,6 +374,9 @@ export function SchedulePage() {
                     e.dataTransfer.setData('text/plain', wo.id);
                     drag.current = { kind: 'wo', wo };
                   }}
+                  onClick={() => {
+                    setBooking(wo);
+                  }}
                   style={{
                     padding: 6,
                     borderRadius: 4,
@@ -371,6 +391,35 @@ export function SchedulePage() {
           </Card>
         </Grid.Col>
       </Grid>
+      {opened.data && search.visit !== undefined && (
+        <VisitDialog
+          key={opened.data.id}
+          visit={opened.data}
+          onClose={() => {
+            go({});
+          }}
+        />
+      )}
+      {booking && (
+        <VisitDialog
+          wo={booking}
+          onClose={() => {
+            setBooking(null);
+          }}
+        />
+      )}
+      {block && (
+        <BlockDialog
+          date={date}
+          tz={tz}
+          hours={[settings.dayStartHour, settings.dayEndHour]}
+          crew={crewList}
+          onClose={() => {
+            setBlock(null);
+          }}
+          {...(block === 'new' ? {} : { block })}
+        />
+      )}
     </Stack>
   );
 }

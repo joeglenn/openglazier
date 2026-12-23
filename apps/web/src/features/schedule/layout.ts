@@ -84,6 +84,13 @@ export function shift(startsAt: string, tz: string, days: number, minutes: numbe
   return new Date(zonedToUtc(addDays(p.date, days), p.time, tz).getTime() + minutes * 60_000);
 }
 
+/** The next Monday–Friday after `date`. */
+export function nextWeekday(date: string): string {
+  let d = addDays(date, 1);
+  while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = addDays(d, 1);
+  return d;
+}
+
 export function weekStart(date: string, startsOn: 'monday' | 'sunday'): string {
   const wd = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 Sunday
   return addDays(date, -(startsOn === 'monday' ? (wd + 6) % 7 : wd));

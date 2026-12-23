@@ -27,6 +27,14 @@ const TABS = {
       })),
     ),
   },
+  scheduling: {
+    label: 'Scheduling',
+    panel: lazy(() =>
+      import('../features/schedule/SchedulingSettings.js').then((m) => ({
+        default: m.SchedulingSettingsPanel,
+      })),
+    ),
+  },
 } as const;
 export type SettingsTab = keyof typeof TABS;
 
