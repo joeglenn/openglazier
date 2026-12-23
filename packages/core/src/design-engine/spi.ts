@@ -46,11 +46,26 @@ export interface LabourLine {
   readonly minutes: number;
 }
 
+/** A fitting drawn in 3D, in panel-local ticks (x along the panel, y up). */
+export interface SceneFitting {
+  readonly role: 'hinge' | 'clamp' | 'handle';
+  readonly at: Vec2;
+}
+
 export interface SceneGraph {
   readonly panels: readonly {
     readonly panelId: string;
     readonly transform: readonly number[]; // 4×4 column-major, inches
-    readonly hinge?: { readonly axis: readonly [Vec2, Vec2] };
+    /** `swingDeg`: the turn about axis a→b (right-hand rule) when fully open; default 90. */
+    readonly hinge?: { readonly axis: readonly [Vec2, Vec2]; readonly swingDeg?: number };
+    readonly fittings?: readonly SceneFitting[];
+  }[];
+  /** Headers and tracks: plan points in ticks (as in PlanView), `heightTicks` above the curb. */
+  readonly rails?: readonly {
+    readonly role: 'header' | 'track';
+    readonly from: Vec2;
+    readonly to: Vec2;
+    readonly heightTicks: number;
   }[];
 }
 

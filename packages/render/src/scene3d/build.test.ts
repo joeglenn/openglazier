@@ -90,6 +90,42 @@ describe('buildScene', () => {
     );
   });
 
+  it('fittings and rails become metal primitives at their solved positions', () => {
+    const [placed] = result20x30.scene.panels;
+    if (!placed) throw new Error('no scene panel');
+    const fitted: DesignResult = {
+      ...result20x30,
+      scene: {
+        panels: [
+          {
+            ...placed,
+            fittings: [
+              { role: 'clamp', at: { x: 4 * IN, y: 0 } },
+              { role: 'handle', at: { x: 20 * IN, y: 15 * IN } },
+            ],
+          },
+        ],
+        rails: [
+          { role: 'track', from: { x: 0, y: 0 }, to: { x: 0, y: 40 * IN }, heightTicks: 30 * IN },
+        ],
+      },
+    };
+    const g = buildScene(fitted, 'colour');
+    g.updateMatrixWorld(true);
+    const centre = (name: string) => {
+      const o = g.getObjectByName(name);
+      if (!o) throw new Error(`no ${name}`);
+      return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+    };
+    expect(centre('fitting:clamp:p1:0').x).toBeCloseTo(4, 6);
+    expect(centre('fitting:handle:p1:1').y).toBeCloseTo(15, 6);
+    const rail = g.getObjectByName('rail:track:0');
+    if (!rail) throw new Error('no rail');
+    const size = new THREE.Box3().setFromObject(rail).getSize(new THREE.Vector3());
+    expect(size.z).toBeCloseTo(40, 6); // plan y runs back = world −z
+    expect(centre('rail:track:0').z).toBeCloseTo(-20, 6);
+  });
+
   it('a hinge axis becomes a hardware cylinder along it', () => {
     const [placed] = result20x30.scene.panels;
     if (!placed) throw new Error('no scene panel');

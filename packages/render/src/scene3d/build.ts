@@ -1,4 +1,9 @@
-import type { DesignResult, Panel } from '@openglazier/core/design-engine';
+import type {
+  DesignResult,
+  Panel,
+  SceneFitting,
+  SceneGraph,
+} from '@openglazier/core/design-engine';
 import {
   applyFeatures,
   bbox,
@@ -9,6 +14,8 @@ import {
 } from '@openglazier/core/geometry';
 import { TICKS_PER_INCH, formatCut, type UnitSystem } from '@openglazier/core/units';
 import * as THREE from 'three';
+
+export { setDoorSwing } from './animate.js';
 
 /** Dimension lines live on their own layer so a viewer toggles them with `camera.layers`. */
 export const DIMENSION_LAYER = 1;
@@ -23,6 +30,9 @@ export interface SceneOptions {
 
 const DIM_OFFSET_IN = 2;
 const HINGE_RADIUS_IN = 0.375;
+/** Simple stand-ins for the fittings, width × height in inches (SYNTHETIC look, not catalog sizes). */
+const FITTING_IN = { hinge: [2.5, 3.5], clamp: [2, 2], handle: [0.75, 8] } as const;
+const RAIL_IN = { height: 1.5, depth: 1 };
 const inches = (ticks: number) => ticks / TICKS_PER_INCH;
 const points = (r: Ring) => tessellate(r).map((v) => new THREE.Vector2(inches(v.x), inches(v.y)));
 
@@ -54,9 +64,41 @@ function hinge(id: string, [a, b]: readonly [Vec2, Vec2], mat: THREE.Material): 
   return mesh;
 }
 
+function fitting(f: SceneFitting, name: string, thicknessIn: number, mat: THREE.Material) {
+  const [w, h] = FITTING_IN[f.role];
+  // A pull stands off the room-side face; hinges and clamps grip both faces.
+  const depth = f.role === 'handle' ? 0.75 : thicknessIn + 1;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mat);
+  mesh.name = name;
+  const z = f.role === 'handle' ? thicknessIn + 1.5 : thicknessIn / 2;
+  mesh.position.set(inches(f.at.x), inches(f.at.y), z);
+  return mesh;
+}
+
+function rail(r: NonNullable<SceneGraph['rails']>[number], name: string, mat: THREE.Material) {
+  const dx = inches(r.to.x - r.from.x);
+  const dy = inches(r.to.y - r.from.y);
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(Math.hypot(dx, dy), RAIL_IN.height, RAIL_IN.depth),
+    mat,
+  );
+  mesh.name = name;
+  // Plan y runs back into the shower, which is world −z.
+  mesh.position.set(
+    inches(r.from.x) + dx / 2,
+    inches(r.heightTicks) + RAIL_IN.height / 2,
+    -(inches(r.from.y) + dy / 2),
+  );
+  mesh.rotation.y = Math.atan2(dy, dx);
+  return mesh;
+}
+
 /**
  * One object per panel, named `panel:<id>`, in inches: an extruded glass mesh (`colour`) or its edges
- * (`outline`). Materials are shared across panels; the caller disposes geometries and materials.
+ * (`outline`). A hinged panel sits in a `door:<id>` group carrying its placement, so
+ * `setDoorSwing` turns it in place. Fittings (`fitting:<role>:<panel>:<i>`) and rails
+ * (`rail:<role>:<i>`) are metal boxes. Materials are shared across panels; the caller disposes
+ * geometries and materials.
  */
 export function buildScene(
   r: DesignResult,
@@ -92,10 +134,15 @@ export function buildScene(
     if (obj instanceof THREE.LineSegments) solid.dispose();
     obj.name = `panel:${p.id}`;
     const placed = transforms.get(p.id);
+    const node = placed?.hinge ? new THREE.Group() : obj;
+    if (node !== obj) {
+      node.name = `door:${p.id}`;
+      node.add(obj);
+    }
     if (placed)
       new THREE.Matrix4()
         .fromArray(placed.transform)
-        .decompose(obj.position, obj.quaternion, obj.scale);
+        .decompose(node.position, node.quaternion, node.scale);
 
     const b = bbox(p.shape);
     const [x0, x1, y0, y1] = [b.minX, b.maxX, b.minY, b.maxY].map(inches) as [
@@ -119,7 +166,15 @@ export function buildScene(
       ),
     );
     if (placed?.hinge) obj.add(hinge(p.id, placed.hinge.axis, metal));
-    group.add(obj);
+    placed?.fittings?.forEach((f, i) => {
+      obj.add(
+        fitting(f, `fitting:${f.role}:${p.id}:${String(i)}`, inches(p.glass.thicknessTicks), metal),
+      );
+    });
+    group.add(node);
   }
+  r.scene.rails?.forEach((x, i) => {
+    group.add(rail(x, `rail:${x.role}:${String(i)}`, metal));
+  });
   return group;
 }

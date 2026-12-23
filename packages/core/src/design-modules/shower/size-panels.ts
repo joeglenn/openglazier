@@ -8,7 +8,7 @@ import { runOf, type Junction, type Topology } from './topology.js';
 export interface SizedPanel {
   readonly id: string;
   readonly role: Panel['role'];
-  /** Left edge, from the start of its run (the left wall for the front run). */
+  /** Where the panel's local x = 0 sits, from the start of its run (the left wall for the front run). */
   readonly xTicks: number;
   readonly widthTicks: number;
   readonly heightTicks: number;

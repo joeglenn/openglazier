@@ -1,5 +1,5 @@
 import type { Diagnostic } from '../../design-engine/diagnostics.js';
-import type { BomLine, HardwareSpec, SolveContext } from '../../design-engine/spi.js';
+import type { BomLine, HardwareSpec, SceneFitting, SolveContext } from '../../design-engine/spi.js';
 import type { Panel } from '../../design-engine/validation.js';
 import { applyFeatures, type Feature } from '../../geometry/features.js';
 import type { Vec2 } from '../../geometry/types.js';
@@ -57,6 +57,8 @@ export function placeHardware(
   readonly bom: readonly BomLine[];
   readonly panels: readonly Panel[];
   readonly ratings: ReadonlyMap<string, number | undefined>;
+  /** panelId → where each fitting sits, for the 3D scene. */
+  readonly fittings: ReadonlyMap<string, readonly SceneFitting[]>;
   readonly diagnostics: readonly Diagnostic[];
 } {
   const diagnostics: Diagnostic[] = [];
@@ -82,6 +84,7 @@ export function placeHardware(
   };
 
   const cutouts = new Map<string, Feature[]>();
+  const fittings = new Map<string, SceneFitting[]>();
   /** Fits `role` along an edge; returns how many. */
   const fit = (p: Panel, role: 'hinge' | 'clamp' | 'handle', edge: Edge): number => {
     const spec = specFor(role);
@@ -94,11 +97,13 @@ export function placeHardware(
     if (!spec) return n;
     const key = `${p.id}|${spec.sku}`;
     qty.set(key, { sku: spec.sku, panelId: p.id, qty: (qty.get(key)?.qty ?? 0) + n });
+    const points = positions(p, edge, n, rule.edgeOffsetTicks);
+    fittings.set(p.id, [...(fittings.get(p.id) ?? []), ...points.map((at) => ({ role, at }))]);
     const { cutoutDefId } = spec;
     if (cutoutDefId !== undefined) {
       const list = cutouts.get(p.id) ?? [];
       const prior = list.filter((f) => f.id.startsWith(`${role}-`)).length;
-      positions(p, edge, n, rule.edgeOffsetTicks).forEach((at, i) => {
+      points.forEach((at, i) => {
         list.push({
           kind: 'cutout',
           id: `${role}-${String(prior + i + 1)}`,
@@ -141,5 +146,5 @@ export function placeHardware(
     }
     return { ...p, features };
   });
-  return { bom: [...qty.values()], panels: out, ratings, diagnostics };
+  return { bom: [...qty.values()], panels: out, ratings, fittings, diagnostics };
 }

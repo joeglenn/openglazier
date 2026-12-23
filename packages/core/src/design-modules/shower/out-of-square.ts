@@ -120,6 +120,7 @@ export function fitToOpening(
     }
     return {
       ...p,
+      xTicks: x0,
       widthTicks: wMax,
       heightTicks: top - Math.min(yl, yr),
       shape: {

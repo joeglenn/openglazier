@@ -28,6 +28,7 @@ export type {
   LabourLine,
   ModuleId,
   PlanView,
+  SceneFitting,
   SceneGraph,
   SolveContext,
   Template,
