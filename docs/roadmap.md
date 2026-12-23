@@ -2,7 +2,7 @@
 
 **Spec:** [`spec.md`](spec.md). Row ids (D1, Q6b …) are the feature-inventory rows in spec §1.
 
-**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–8. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
+**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–9. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
 
 **Estimates** are agent-hours of build, test and debug time, reviews included. They are not human developer-weeks.
 
