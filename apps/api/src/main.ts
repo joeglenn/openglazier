@@ -1,5 +1,4 @@
 import { PgBoss } from 'pg-boss';
-import { pino } from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
@@ -11,6 +10,7 @@ import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
+import { createLogger } from './shared/log.js';
 import { createJobQueue, createQueues } from './shared/jobs/job-queue.js';
 import { startWorkers } from './shared/jobs/workers.js';
 import { createChromiumPdfRenderer } from './shared/pdf/chromium.js';
@@ -20,23 +20,7 @@ import { shutdown } from './shutdown.js';
 
 /** Composition root: every dependency is built here, by hand, and nowhere else. */
 const config = loadConfig(process.env);
-const log = pino({
-  level: config.logLevel,
-  redact: {
-    paths: [
-      'req.headers.cookie',
-      'req.headers["x-csrf-token"]',
-      'res.headers["set-cookie"]',
-      '*.password',
-      '*.currentPassword',
-      '*.newPassword',
-      '*.setupToken',
-      '*.totp',
-      '*.secret',
-    ],
-    censor: '[redacted]',
-  },
-});
+const log = createLogger(config.logLevel);
 const clock = () => new Date();
 const prisma = createPrisma(config.databaseUrl);
 const boss = new PgBoss({ connectionString: config.databaseUrl, max: 4 });

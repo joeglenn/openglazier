@@ -61,6 +61,10 @@ import {
   QuoteSnapshotSchema,
   SendResultSchema,
   VersionSchema,
+  PortalAcceptSchema,
+  PortalDeclineSchema,
+  PortalQuestionSchema,
+  PortalQuoteSchema,
 } from '@openglazier/contracts';
 import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -75,7 +79,7 @@ import { startTestDb, type TestDb } from './shared/db/test-db.js';
 import { OWNER, authOf, buildDbTestApp, type Auth, type DbTestApp } from './test-app.js';
 
 /**
- * docs/contracts/auth-setup.md v1.3, catalog.md v1 and design.md v1.1 against the real api: every request is built with the
+ * docs/contracts/auth-setup.md v1.3, catalog.md v1.1, design.md v1.1 and sales.md v1 against the real api: every request is built with the
  * contract's request schema and every answer is parsed with its response schema.
  */
 let db: TestDb;
@@ -985,6 +989,99 @@ describe('auth-setup contract v1.3', () => {
     expect(lost.code).toBe('ILLEGAL_TRANSITION'); // a draft is cancelled, not lost
     const cancelled = await ok(post('cancel', { version: revised.version }), 200, QuoteSchema);
     expect(cancelled.status).toBe('CANCELLED');
+  });
+
+  it('sales v1: the public portal', async () => {
+    const customer = await db.prisma.customer.create({
+      data: { name: 'Portal Customer', type: 'residential' },
+    });
+    const job = await db.prisma.job.create({
+      data: { number: 'J-CONTRACT-3', customerId: customer.id, title: 'Mirror' },
+    });
+    const sendOne = async () => {
+      const q = await ok(
+        { method: 'POST', url: `/api/jobs/${job.id}/quotes`, route: '/api/jobs/:id/quotes', auth },
+        201,
+        QuoteSchema,
+      );
+      const withLine = await ok(
+        {
+          method: 'POST',
+          url: `/api/quote-options/${q.revision.options[0]?.id ?? ''}/lines`,
+          route: '/api/quote-options/:id/lines',
+          payload: {
+            version: q.version,
+            line: { kind: 'manual', description: 'Mirror', qty: 1, unitPrice: { cents: '9900' } },
+          },
+          auth,
+        },
+        201,
+        QuoteSchema,
+      );
+      const sent = await ok(
+        {
+          method: 'POST',
+          url: `/api/quotes/${q.id}/send`,
+          route: '/api/quotes/:id/send',
+          payload: { version: withLine.version },
+          auth,
+        },
+        200,
+        SendResultSchema,
+      );
+      return {
+        token: sent.portalUrl.split('/p/')[1] ?? '',
+        optionId: q.revision.options[0]?.id ?? '',
+      };
+    };
+    const { token, optionId } = await sendOne();
+    const at = (suffix = '') => ({
+      url: `/api/portal/${token}${suffix}`,
+      route: `/api/portal/:token${suffix}`,
+    });
+    expect((await ok(at(), 200, PortalQuoteSchema)).status).toBe('VIEWED');
+    await problem({ url: '/api/portal/nope', route: '/api/portal/:token' }, 404, 'NOT_FOUND');
+    expect((await call(at('/pdf'))).headers['content-type']).toBe('application/pdf');
+    await noContent({
+      method: 'POST',
+      ...at('/question'),
+      payload: PortalQuestionSchema.parse({ message: 'When?' }),
+    });
+    await problem(
+      { method: 'POST', ...at('/accept'), payload: { optionId, name: 'J' } },
+      400,
+      'VALIDATION_FAILED',
+    );
+    const accepted = await ok(
+      {
+        method: 'POST',
+        ...at('/accept'),
+        payload: PortalAcceptSchema.parse({ optionId, name: 'Jo Smith' }),
+      },
+      200,
+      PortalQuoteSchema,
+    );
+    expect(accepted.status).toBe('ACCEPTED');
+    await problem(
+      { method: 'POST', ...at('/decline'), payload: PortalDeclineSchema.parse({}) },
+      409,
+      'ILLEGAL_TRANSITION',
+    );
+    const other = await sendOne();
+    expect(
+      (
+        await ok(
+          {
+            method: 'POST',
+            url: `/api/portal/${other.token}/decline`,
+            route: '/api/portal/:token/decline',
+            payload: { reason: 'No' },
+          },
+          200,
+          PortalQuoteSchema,
+        )
+      ).status,
+    ).toBe('LOST');
   });
 
   it('covers every route the api registers', () => {

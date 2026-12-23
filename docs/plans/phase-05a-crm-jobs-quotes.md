@@ -766,6 +766,13 @@ it('a site from another customer is 400 on siteId', async () => {
 - [ ] **Step 4: Run tests to verify they pass** — same command + contract + route-table tests → PASS. Turn on Task 7's convert test if it was `it.todo`.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(sales): jobs and job items; item categories without a designer (D20)"`
 
+**Deviations (as built):**
+
+- `createJob` checks the customer (`404`) and the site (`400 siteId`) itself, so lead conversion gets the same checks. `createJobService(prisma, quoteSummaries)` takes the quote list that fills `JobDetail.quotes`.
+- `GET /jobs` orders by `number` desc (gapless and zero-padded, so creation order); `q` matches the title, number or customer name. A `length` field must be a positive safe integer.
+- `createCatalogService(prisma, storage)`; `catalogRoutes` registers multipart (2 MiB) for the image upload.
+- `GET /api/files/:key` now sends `content-security-policy: default-src 'none'; sandbox` (not on PDFs: Chrome refuses to show a sandboxed PDF).
+
 ---
 
 ### Task 10: Quote drafts: options, lines, design pricing, totals, quoting settings, flags — lane C
@@ -854,6 +861,16 @@ it('MARGIN_BELOW_MIN shows when cost leaves less than minMarginBp', async () => 
 - [ ] **Step 4: Run tests to verify they pass** — same command + contract + route-table tests → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(sales): quote drafts with options, item/manual lines, pinned design pricing, GST totals, margin warning, flags"`
 
+**Deviations (as built):**
+
+- No `catalog/index.ts`: sales takes `activeBooks` (the existing `CatalogService.activeBooks()`, whose books carry `version`).
+- A design line is priced with `compareVendors(toPricingInput(result, mergeBooks(books)), books, opts)[0]` (`toPricingInput` needs a book for lin-ft hardware). `shortcut:` one supplier's book prices the whole design.
+- Line `warnings` are de-duplicated codes (`MISSING_PRICE`, `MARGIN_BELOW_MIN`, `DESIGN_HAS_ERRORS`). An item line must be an item of the quote's job (`400 line.jobItemId`).
+- `quoteEmpty()`, `designHasErrors()`, `noPriceBook()` are factories returning `DomainError`; `ConflictError` gains the codes `REVISION_LOCKED` and `QUOTE_EXPIRED`.
+- The quoting settings price designs too: `DesignDeps.priceOptions` is async and reads `instance_settings.quoting`, replacing the `PRICE_OPTIONS` shortcut in `app.ts`. `PUT /settings/quoting` audits `settings.quoting.update`.
+- `QUOTE_STATUSES` lives only in contracts; `quote-status.ts` re-exports it, so the equality test is gone.
+- `stale` is computed only on a draft revision; a sent revision shows the totals frozen at send.
+
 ---
 
 ### Task 11: Send, revise, duplicate, lose, cancel, links, PDF, expiry — lane C
@@ -940,6 +957,13 @@ it('revoke: every live token of the quote stops working', async () => {
 - [ ] **Step 3: Implement**; contract describe for send/revise/duplicate/lose/cancel/links/revisions/pdf.
 - [ ] **Step 4: Run tests to verify they pass** — same command + contract + route-table tests → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(sales): send freezes an immutable snapshot, revisions, duplicate, lose/cancel, portal links, quote PDF, expiry sweep"`
+
+**Deviations (as built):**
+
+- Tokens, `portalUrl`, `baseUrl` and `companyBranding` live in `application/links.ts`: `portal.ts` uses `markLost` from `quotes.ts`, and the split avoids an import cycle.
+- `quote_revisions.totals` is `{ [optionId]: OptionTotals }`; a sent revision's view reads it.
+- Diary texts: `Quote Q-000001-R1 sent`, `Quote Q-000001: revision R2 started`, `Quote Q-000001 lost: <reason>`, `Quote Q-000001 cancelled`, `Quote Q-000001 expired`. `duplicate` writes no diary entry or audit row.
+- A draft PDF is issued "now" (its dates are today and today + `validDays`).
 
 ---
 
@@ -1040,6 +1064,14 @@ it('a portal request never logs the raw token', async () => {
 - [ ] **Step 3: Implement**; contract describe for the portal routes (each answered with `PortalQuoteSchema` or problem).
 - [ ] **Step 4: Run tests to verify they pass** — same command + `pnpm exec vitest run apps/api` → PASS (route table: the portal routes are public and listed).
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(sales): customer portal by hashed token: view sets VIEWED, accept/decline/question in one transaction with diary, audit and email job; tokens masked in logs"`
+
+**Deviations (as built):**
+
+- Limits per client IP: `GET` portal routes 60 per minute, `POST` 10 per minute.
+- The first customer view bumps the quote's `version` (the status changed).
+- `decline` and `accept` lock the quote row (`FOR UPDATE`) before the transition; `decline` with no reason stores `Declined online`. A question's body is `<name or "The customer"> asked: <message>`.
+- `createLogger`'s `req` serializer logs Fastify's fields (`method`, the masked `url`, `host`, `remoteAddress`).
+- The accept tests run on a real pg-boss, so the recording job queue in `test-app.ts` keeps its tx-blind shortcut.
 
 ---
 

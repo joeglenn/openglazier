@@ -21,7 +21,9 @@ import { catalogRoutes } from './modules/catalog/routes.js';
 import { createCatalogService } from './modules/catalog/service.js';
 import {
   createJobService,
+  createPortalService,
   createQuoteService,
+  portalRoutes,
   readQuotingSettings,
   salesRoutes,
   toPriceOptions,
@@ -121,6 +123,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     jobs: createJobService(prisma, (jobId) => quotes.list({ jobId })),
     quotes,
     config,
+  });
+  void app.register(portalRoutes, {
+    portal: createPortalService({ prisma, storage, pdf: deps.pdf, jobs: deps.jobs, clock }),
+    sessions,
+    config,
+    clock,
   });
   return app;
 }

@@ -4,3 +4,5 @@ export { createQuoteService, expireQuotes, type QuoteService } from './applicati
 export { toPriceOptions } from './domain/quote.js';
 export { readSettings as readQuotingSettings } from './infrastructure/quote.repo.js';
 export { salesRoutes } from './interface/routes.js';
+export { createPortalService } from './application/portal.js';
+export { portalRoutes } from './interface/portal.routes.js';

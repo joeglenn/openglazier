@@ -25,7 +25,7 @@ const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() }
 const revParams = z.object({ id: z.uuid(), revNo: z.coerce.number().int().positive() });
 
 /** The owner's own origin, for portal links before a public domain is set. */
-const originOf = (req: FastifyRequest, config: Config) =>
+export const originOf = (req: FastifyRequest, config: Config): string =>
   `${clientOf(req, config).https ? 'https' : 'http'}://${req.headers.host ?? 'localhost'}`;
 
 /** docs/contracts/sales.md v1: the owner's routes. */

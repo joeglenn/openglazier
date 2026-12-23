@@ -49,7 +49,7 @@ import {
   type QuoteRow,
   type RevisionRow,
 } from '../infrastructure/quote.repo.js';
-import { baseUrl, companyBranding, mintToken, portalUrl } from './portal.js';
+import { baseUrl, companyBranding, mintToken, portalUrl } from './links.js';
 
 export interface QuoteDeps {
   readonly prisma: PrismaClient;

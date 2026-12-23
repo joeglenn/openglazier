@@ -26,6 +26,12 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/files/:key',
   'GET /api/setup/status',
   ...PRE_SESSION,
+  // Customer portal: the link's token is the credential (sales.md, portal).
+  'GET /api/portal/:token',
+  'GET /api/portal/:token/pdf',
+  'POST /api/portal/:token/accept',
+  'POST /api/portal/:token/decline',
+  'POST /api/portal/:token/question',
 ]);
 
 export interface AuthDeps {

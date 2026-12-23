@@ -1,0 +1,41 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startTestDb, type TestDb } from './db/test-db.js';
+import { buildDbTestApp } from '../test-app.js';
+import { createLogger, maskUrl } from './log.js';
+
+let db: TestDb;
+beforeAll(async () => {
+  db = await startTestDb();
+});
+afterAll(() => db.stop());
+
+describe('createLogger', () => {
+  it('masks the portal token in a URL, up to the next / or ?', () => {
+    expect(maskUrl('/api/portal/abc_DEF-123/pdf?x=1')).toBe('/api/portal/[token]/pdf?x=1');
+    expect(maskUrl('/api/portal/abc?x=1')).toBe('/api/portal/[token]?x=1');
+    expect(maskUrl('/api/quotes/1')).toBe('/api/quotes/1');
+  });
+
+  it('a portal request never logs the raw token', async () => {
+    const lines: string[] = [];
+    const token = 'T'.repeat(43);
+    const t = await buildDbTestApp(db, {
+      log: createLogger('info', { write: (l: string) => void lines.push(l) }),
+    });
+    try {
+      await t.app.inject({ url: `/api/portal/${token}` });
+      await t.app.inject({ url: `/api/portal/${token}/nope` });
+    } finally {
+      await t.close();
+    }
+    expect(lines.join('\n')).not.toContain(token);
+    expect(lines.join('\n')).toContain('/api/portal/[token]');
+  });
+
+  it('keeps redacting secrets', () => {
+    const lines: string[] = [];
+    const log = createLogger('info', { write: (l: string) => void lines.push(l) });
+    log.info({ body: { password: 'hunter2' } }, 'x');
+    expect(lines.join('')).not.toContain('hunter2');
+  });
+});
