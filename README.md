@@ -18,7 +18,7 @@ send quotes the customer accepts online, order the glass, and run the job — on
 </div>
 
 > [!WARNING]
-> **Early development — not ready for real jobs yet.** Phases 0–6 of the [roadmap](docs/roadmap.md) are built and tested; scheduling, the railing designer, the field app, invoicing/payments, reporting and QuickBooks are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+> **Early development — not ready for real jobs yet.** Phases 0–6 of the [roadmap](docs/roadmap.md) are built and tested; scheduling, the railing designer, the field app, invoicing/payments, reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
 
 ---
 
@@ -75,7 +75,7 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 
 ### 🚧 Still to come
 
-Scheduling and crew calendar with customer confirmation and iCal feed · field PWA for phones · invoicing, Stripe payments, email and reminders · reporting · QuickBooks Online sync and stock · single-image deploy.
+Scheduling and crew calendar with customer confirmation and iCal feed · field PWA for phones · invoicing, Stripe payments, email and reminders · reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
 
 ## Screenshots
 

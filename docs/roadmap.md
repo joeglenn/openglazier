@@ -19,9 +19,9 @@
 | 8     | Field PWA                                                      | 7       | just in time                                                                                                     |
 | 9     | Invoicing, payments, messages, reminders                       | 8       | just in time                                                                                                     |
 | 10    | Reporting                                                      | 3       | just in time                                                                                                     |
-| 11    | QuickBooks Online and stock                                    | 5       | just in time                                                                                                     |
+| 11    | Accountant export and stock                                    | 3       | just in time                                                                                                     |
 | 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                                     |
-|       | **Subtotal to go-live**                                        | **91**  |                                                                                                                  |
+|       | **Subtotal to go-live**                                        | **89**  |                                                                                                                  |
 | 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                                                     |
 |       | **Total**                                                      | **95**  |                                                                                                                  |
 | 12    | Deferred, only on request                                      | —       | not estimated                                                                                                    |
@@ -153,18 +153,18 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
   - Every report and list exports to CSV.
   - Gate green.
 
-## Phase 11: QuickBooks Online and stock
+## Phase 11: Accountant export and stock
 
-- **Goal:** the books stay in sync without re-keying, and hardware stock warns before it runs out.
-- **Scope:** I8, A8.
+- **Goal:** the accountant gets everything for a period without re-keying, and hardware stock warns before it runs out. QuickBooks Online sync (I8) moved to Phase 12 by owner decision.
+- **Scope:** I13, A8.
 - **Exit criteria:**
-  - Sandbox: an invoice is pushed exactly once even after a retry, with one tax amount per code.
+  - For a chosen period the export gives a GST summary (collected, by code), invoices, payments, credit notes and receivables aging as CSV and PDF; each total ties to the ledger, and a void or credit note in the period is reflected exactly once.
   - Receiving a PO adds stock, "used on job" subtracts it, and the below-reorder card lists the item.
   - Gate green.
 
 ## Phase 12: Deferred (only on request)
 
-D10, G8, I9, I12, F4 (geofence), S9 (Google two-way), A3 (generic automation engine), A5 (inbound email), A10.
+D10, G8, I8 (QuickBooks Online), I9, I12, F4 (geofence), S9 (Google two-way), A3 (generic automation engine), A5 (inbound email), A10.
 
 ## Phase 13: Package as a single image + go-live on DO
 

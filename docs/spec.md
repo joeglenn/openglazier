@@ -41,7 +41,7 @@ Every table keeps `created_by` (and the audit log keeps `actor_id`). If a crew i
 - Deployment is **one Docker container** (ADR-012).
 - Build and test on a LAN/tailnet **dev box** first. The DigitalOcean VPS (`tor1`, 4 vCPU / 8 GB / 160 GB) comes last, in Phase 13.
 - Imperial (fractional inches) is the default, with a per-install metric toggle.
-- QuickBooks Online is the accounting integration. Stripe is the payment gateway.
+- **No accounting integration before go-live** (owner decision, 2026-12-23). OpenGlazier keeps invoices, payments and GST itself and exports what the accountant needs (I13). QuickBooks Online sync (I8) is deferred; the `AccountingSync` port stays so it can be added later. Stripe is the payment gateway.
 - The domain and company name are set **after** install (§2.7).
 - **All four designers ship before go-live, each with interactive 3D,** in this order: shower, flat-glass (glass walls, mirror walls and backsplashes are a flat-glass layout mode), entrance & partition (covers frameless storefront), railing. The DXF importer (O11) follows flat-glass. Framed storefront (D10) stays deferred; item categories (D20) cover it.
 - Supplier price sheets and past jobs are pending from the owner. Until they arrive, fixtures are SYNTHETIC and marked `TODO(real-data)`.
@@ -180,20 +180,21 @@ Disposition codes: **B** = build. **R** = build an open or self-hosted replaceme
 
 ### 1.8 Invoicing, payments, accounting
 
-| #   | Feature                                                                                   | Disp. | Reason / note                                                             | Phase |
-| --- | ----------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------- | ----- |
-| I1  | **Quote → invoice in one click:** deposits, progress, final; credit notes; receipts       | B     |                                                                           | 9     |
-| I2  | Branded **templates** (itemised/summary; show labour/hardware/glass or totals)            | B     |                                                                           | 9     |
-| I3  | **Online invoice viewer** with customer-tagged Before/After photos                        | B     | Only `show_customer` photos appear                                        | 9     |
-| I4  | **Online payments:** card, saved card, deposits, pay now or later, optional **surcharge** | R     | Stripe. Surcharge rules in §6 item 6                                      | 9     |
-| I5  | Payments matched to the job; automatic receipts                                           | B     |                                                                           | 9     |
-| I6  | Invoice status, **aging 30/60/90**, credit limits, account terms                          | B     | Credit limit is a warning only                                            | 9     |
-| I7  | **Automated payment reminders** (email/SMS)                                               | B     | A fixed reminder job (due+1, due+7), see §4                               | 9     |
-| I8  | **QuickBooks Online** sync (customers, invoices, payments, credits)                       | R     | `AccountingSync` port                                                     | 11    |
-| I9  | Xero adapter                                                                              | D     | Same port, only if the owner moves to Xero                                | 12    |
-| I10 | MYOB, SAP, Sage, Navision                                                                 | X     | Not used in Canada by an installer                                        | —     |
-| I11 | Taxes: GST 5% (Alberta) default, configurable tax codes, per-code amounts on invoices     | B     | Half-up rounding per CRA (§2.5). Tax maths exists; tax-code settings in 2 | 2     |
-| I12 | Card-present point of sale                                                                | D     | Payment links on a phone cover it. Stripe Terminal if wanted              | 12    |
+| #   | Feature                                                                                                                               | Disp. | Reason / note                                                             | Phase |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------- | ----- |
+| I1  | **Quote → invoice in one click:** deposits, progress, final; credit notes; receipts                                                   | B     |                                                                           | 9     |
+| I2  | Branded **templates** (itemised/summary; show labour/hardware/glass or totals)                                                        | B     |                                                                           | 9     |
+| I3  | **Online invoice viewer** with customer-tagged Before/After photos                                                                    | B     | Only `show_customer` photos appear                                        | 9     |
+| I4  | **Online payments:** card, saved card, deposits, pay now or later, optional **surcharge**                                             | R     | Stripe. Surcharge rules in §6 item 6                                      | 9     |
+| I5  | Payments matched to the job; automatic receipts                                                                                       | B     |                                                                           | 9     |
+| I6  | Invoice status, **aging 30/60/90**, credit limits, account terms                                                                      | B     | Credit limit is a warning only                                            | 9     |
+| I7  | **Automated payment reminders** (email/SMS)                                                                                           | B     | A fixed reminder job (due+1, due+7), see §4                               | 9     |
+| I8  | **QuickBooks Online** sync (customers, invoices, payments, credits)                                                                   | D     | `AccountingSync` port; deferred in favour of I13                          | 12    |
+| I9  | Xero adapter                                                                                                                          | D     | Same port, only if the owner moves to Xero                                | 12    |
+| I10 | MYOB, SAP, Sage, Navision                                                                                                             | X     | Not used in Canada by an installer                                        | —     |
+| I11 | Taxes: GST 5% (Alberta) default, configurable tax codes, per-code amounts on invoices                                                 | B     | Half-up rounding per CRA (§2.5). Tax maths exists; tax-code settings in 2 | 2     |
+| I12 | Card-present point of sale                                                                                                            | D     | Payment links on a phone cover it. Stripe Terminal if wanted              | 12    |
+| I13 | **Accountant export** for a chosen period: GST return summary, sales/invoice list, payments received, credit notes, receivables aging | B     | CSV + PDF, totals tie to the ledger; replaces I8 before go-live           | 11    |
 
 ### 1.9 Reporting
 
@@ -538,9 +539,9 @@ Every job handler is idempotent (delivery is at-least-once). If `send({ db })` c
 - **Property tests** (fast-check): `area(rect(w, h))` is exact for w, h ≤ 120"; sell ≥ cost under cost-plus; deductions never produce negative panel sizes; parse → format round-trips.
 - **Golden tests:** each designer template stores its solve JSON, SVG and DXF. Changing a golden requires bumping `module.version`, which a test asserts.
 - **Real-world fixtures:** 10 of the owner's past jobs (measures, the sizes his fabricator cut, the invoice total) become acceptance tests within ±1/32". `TODO(real-data)` until they arrive.
-- **Integration:** Testcontainers Postgres 16. Stripe, Twilio, QBO, OpenRouteService and the PDF renderer sit behind ports with in-memory fakes; one contract test per adapter runs nightly against sandbox or test mode.
+- **Integration:** Testcontainers Postgres 16. Stripe, Twilio, OpenRouteService and the PDF renderer sit behind ports with in-memory fakes; one contract test per adapter runs nightly against sandbox or test mode.
 - **E2E** (Playwright):
-  1. Design a shower → quote → send → portal accept → deposit (Stripe test card) → PO → receive → schedule install → field completes tasks with photos → final invoice → paid → QBO sync.
+  1. Design a shower → quote → send → portal accept → deposit (Stripe test card) → PO → receive → schedule install → field completes tasks with photos → final invoice → paid → the accountant export lists it.
   2. Offline field sync: note + photo + clock-out queued offline sync exactly once on reconnect.
   3. Transport: login over plain HTTP from a tailnet address → `GET /api/auth/me` 200; the same over HTTPS sets a `Secure` cookie; `curl -I http://<domain>` from a public address → 308.
   - Performance check inside the suite: design save p95 < 300 ms with the seeded catalogue (no load test; there is one user).
