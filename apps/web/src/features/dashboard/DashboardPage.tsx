@@ -1,6 +1,7 @@
 import {
   type Dashboard,
   type DashboardCardId,
+  type DashboardItem,
   type DashboardSettings,
 } from '@openglazier/contracts';
 import { Alert, Badge, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
@@ -24,8 +25,15 @@ const LABEL: Readonly<Record<DashboardCardId, string>> = {
 const EMPTY: Partial<Record<DashboardCardId, string>> = {
   'overdue-invoices': 'Invoices arrive in a later phase.',
 };
-/** `since` is a timestamp, or a `YYYY-MM-DD` due/expected date shown as is. */
-const sinceText = (s: string) => `since ${s.length === 10 ? s : day(s)}`;
+/** `since` is a timestamp, or a task's due / a PO's expected `YYYY-MM-DD` date. */
+const SINCE: Readonly<Record<DashboardItem['kind'], string>> = {
+  job: 'since',
+  quote: 'sent',
+  po: 'expected',
+  task: 'due',
+};
+const sinceText = (i: DashboardItem, s: string) =>
+  `${SINCE[i.kind]} ${s.length === 10 ? s : day(s)}`;
 
 function DashboardCard({ card }: { card: Dashboard['cards'][number] }) {
   return (
@@ -56,7 +64,7 @@ function DashboardCard({ card }: { card: Dashboard['cards'][number] }) {
                 </Text>
                 {i.since && (
                   <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                    {sinceText(i.since)}
+                    {sinceText(i, i.since)}
                   </Text>
                 )}
               </Group>

@@ -1,5 +1,6 @@
 import type { SelfCheck as Check } from '@openglazier/contracts';
 import { Checkbox, Stack, Title } from '@mantine/core';
+import { useState } from 'react';
 
 /** SYNTHETIC wording (spec O2). TODO(real-data): the owner's own checklist. */
 const BOXES: readonly [keyof Check, string][] = [
@@ -15,7 +16,10 @@ const NONE: Check = {
 
 export const selfCheckDone = (c: Check | null) => BOXES.every(([k]) => c?.[k] === true);
 
-/** The three boxes before sending; the server clears them on any later edit of the draft. */
+/**
+ * The three boxes before sending; the server clears them on any later edit of the draft. Ticks
+ * show at once; key it by the PO's version so the server's answer replaces them.
+ */
 export function SelfCheck({
   value,
   disabled,
@@ -25,7 +29,7 @@ export function SelfCheck({
   disabled: boolean;
   onChange: (next: Check) => void;
 }) {
-  const check = value ?? NONE;
+  const [check, setCheck] = useState(value ?? NONE);
   return (
     <Stack gap="xs" component="section" aria-label="Self-check">
       <Title order={4}>Before sending</Title>
@@ -36,7 +40,9 @@ export function SelfCheck({
           checked={check[key]}
           disabled={disabled}
           onChange={(e) => {
-            onChange({ ...check, [key]: e.currentTarget.checked });
+            const next = { ...check, [key]: e.currentTarget.checked };
+            setCheck(next);
+            onChange(next);
           }}
         />
       ))}

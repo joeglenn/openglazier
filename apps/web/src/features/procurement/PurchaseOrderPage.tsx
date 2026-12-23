@@ -386,6 +386,7 @@ export function PurchaseOrderPage() {
       {draft && (
         <Card withBorder>
           <SelfCheck
+            key={po.version}
             value={po.selfCheck}
             disabled={write.isPending}
             onChange={(check) => {
