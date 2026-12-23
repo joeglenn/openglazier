@@ -49,7 +49,7 @@ export function drawPlanSvg(r: DesignResult): string {
       `<line class="glass" x1="${X(s.from.x)}" y1="${Y(s.from.y)}" x2="${X(s.to.x)}" y2="${Y(s.to.y)}"/>`,
     );
     const h = hinges.get(s.panelId);
-    if (!h) continue;
+    if (!h || h.axis[0].x !== h.axis[1].x) continue; // a top-hung transom swings out of the plan
     const len = Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y);
     // The hinge axis is in panel-local x; local 0 is the segment's `from` end.
     const [pivot, free] = h.axis[0].x <= len / 2 ? [s.from, s.to] : [s.to, s.from];

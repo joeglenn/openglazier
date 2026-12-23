@@ -17,10 +17,10 @@ export interface HardwareStyle {
   readonly byRole: Readonly<Partial<Record<Role, string>>>;
 }
 
-type Edge = 'left' | 'right' | 'bottom';
-const ROTATION = { left: 0, right: 180, bottom: 90 } as const;
+type Edge = 'left' | 'right' | 'bottom' | 'top';
+const ROTATION = { left: 0, right: 180, bottom: 90, top: 270 } as const;
 /** The outline edge each side is: [bl, br, tr, tl] runs bottom 0, right 1, top 2, left 3. */
-const EDGE_INDEX = { bottom: 0, right: 1, left: 3 } as const;
+const EDGE_INDEX = { bottom: 0, right: 1, top: 2, left: 3 } as const;
 const inches = (t: number) => `${(t / 8128).toFixed(3)}"`;
 
 /** Edge end points of the [bottom-left, bottom-right, top-right, top-left] outline. */
@@ -29,6 +29,7 @@ function ends(p: Panel, edge: Edge): readonly [Vec2, Vec2] {
   const o = { x: 0, y: 0 };
   if (edge === 'left') return [bl ?? o, tl ?? o];
   if (edge === 'right') return [br ?? o, tr ?? o];
+  if (edge === 'top') return [tl ?? o, tr ?? o];
   return [bl ?? o, br ?? o];
 }
 
@@ -75,7 +76,7 @@ function positions(
   start: number,
   end: number,
 ): Vec2[] {
-  const span = edge === 'bottom' ? b.x - a.x : b.y - a.y;
+  const span = edge === 'bottom' || edge === 'top' ? b.x - a.x : b.y - a.y;
   const at = (s: number): Vec2 => ({
     x: toTicks(a.x + ((b.x - a.x) * s) / span, 'nearest'),
     y: toTicks(a.y + ((b.y - a.y) * s) / span, 'nearest'),
@@ -174,7 +175,7 @@ export function placeHardware(
     const seg = standing(p, edge);
     if (!seg) return 0;
     const [a, b] = seg;
-    const length = edge === 'bottom' ? b.x - a.x : b.y - a.y;
+    const length = edge === 'bottom' || edge === 'top' ? b.x - a.x : b.y - a.y;
     const n =
       (rule.bands.find((band) => length <= band.upToTicks) ?? rule.bands.at(-1))?.count ?? 0;
     if (!spec) return n;
@@ -241,7 +242,8 @@ export function placeHardware(
       if (left === 'wall-glass' || left?.startsWith('glass-glass')) fit(p, 'clamp', 'left');
       if (right === 'wall-glass') fit(p, 'clamp', 'right');
     }
-    // shortcut: no fittings for sliders and transoms here (sliders.ts adds the track); add per job type.
+    if (element?.kind === 'transom' && element.operable) fit(p, 'hinge', 'top');
+    // shortcut: no fittings for sliders or fixed transoms here (sliders.ts adds the track); add per job type.
   }
 
   for (const o of overrides) {

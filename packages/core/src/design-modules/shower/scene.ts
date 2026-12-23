@@ -104,18 +104,29 @@ export function showerScene(
     const at = transom ? { origin: { x: p.xTicks, y: 0 }, ...headingOf(0) } : placed.get(p.id);
     if (!at) continue;
     const { origin, cos: c, sin: s } = at;
-    const y = transom ? top : 0;
+    // A stacked transom's top is flush with the run's; a full-width one sits on top of it.
+    const y = transom ? (element.overId === undefined ? top : top - p.heightTicks) : 0;
     const v = p.shape.outer.vertices;
-    const [a, b] =
-      element?.kind === 'door' && element.hingeSide === 'right' ? [v[1], v[2]] : [v[0], v[3]];
+    const hung = element?.kind === 'transom' && element.operable === true;
+    const [a, b] = hung
+      ? [v[3], v[2]]
+      : element?.kind === 'door' && element.hingeSide === 'right'
+        ? [v[1], v[2]]
+        : [v[0], v[3]];
+    // Out, toward the room: a door about its side, a top-hung transom's bottom tipping out.
+    const swingDeg = hung
+      ? -30
+      : element?.kind === 'door' && element.hingeSide === 'right'
+        ? 90
+        : -90;
     const hinge =
-      element?.kind === 'door' && a && b
+      (element?.kind === 'door' || hung) && a && b
         ? {
             axis: [
               { x: a.x, y: a.y },
               { x: b.x, y: b.y },
             ] as const,
-            swingDeg: element.hingeSide === 'left' ? -90 : 90, // out, toward the room
+            swingDeg,
           }
         : undefined;
     const fitted = fittings.get(p.id);

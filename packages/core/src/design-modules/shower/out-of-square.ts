@@ -92,6 +92,13 @@ export function fitToOpening(
   const moving = new Set(
     input.elements.filter((e) => e.kind === 'door' || e.kind === 'slider').map((e) => e.id),
   );
+  // A door with a transom stacked over it stops the head gap + the transom's height lower.
+  const drop = new Map<string, number>();
+  for (const e of input.elements) {
+    if (e.kind !== 'transom' || e.overId === undefined) continue;
+    const headGap = paramTicks(rules, 'shower.transomHeadGapTicks', diagnostics);
+    drop.set(e.overId, headGap + e.height.valueTicks);
+  }
 
   const shaped = panels.map((p): ShapedPanel | undefined => {
     if (!front.has(p.id)) return { ...p, shape: rect(p.widthTicks, p.heightTicks) };
@@ -109,7 +116,8 @@ export function fitToOpening(
     const highest = Math.max(rise(x0 + bl), rise(x0 + br));
     const yl = base + (door ? highest : rise(x0 + bl));
     const yr = base + (door ? highest : rise(x0 + br));
-    if (Math.max(yl, yr) >= top || Math.min(wTop, wBottom) <= 0) {
+    const ptop = top - (drop.get(p.id) ?? 0);
+    if (Math.max(yl, yr) >= ptop || Math.min(wTop, wBottom) <= 0) {
       diagnostics.push({
         severity: 'error',
         code: 'PANEL_TOO_SMALL',
@@ -122,14 +130,14 @@ export function fitToOpening(
       ...p,
       xTicks: x0,
       widthTicks: wMax,
-      heightTicks: top - Math.min(yl, yr),
+      heightTicks: ptop - Math.min(yl, yr),
       shape: {
         outer: {
           vertices: [
             { x: bl, y: yl, bulge: 0 },
             { x: br, y: yr, bulge: 0 },
-            { x: tr, y: top, bulge: 0 },
-            { x: tl, y: top, bulge: 0 },
+            { x: tr, y: ptop, bulge: 0 },
+            { x: tl, y: ptop, bulge: 0 },
           ],
         },
         holes: [],

@@ -47,9 +47,9 @@ describe('shower module', () => {
     expect(resultHash(r)).toBe(hashes[id]);
   });
 
-  it('the golden file pins exactly the eight templates, at the module version', () => {
+  it('the golden file pins exactly the nine templates, at the module version', () => {
     expect(Object.keys(hashes).sort()).toEqual(SHOWER_TEMPLATES.map((t) => t.id).sort());
-    expect(SHOWER_TEMPLATES).toHaveLength(8);
+    expect(SHOWER_TEMPLATES).toHaveLength(9);
     expect(DESIGN_MODULES.shower.version).toBe(GOLDEN.version);
     expect(DESIGN_MODULES.shower.templates()).toBe(SHOWER_TEMPLATES);
   });
@@ -172,5 +172,59 @@ describe('shower module', () => {
     expect(errors({ ...template('door-panel'), finish: 'gold-leaf' }).map((d) => d.code)).toEqual([
       'INPUT_INVALID',
     ]);
+  });
+
+  it('stacked operable transom over the door, by hand', () => {
+    // 60" × 72" frameless. The door stays 24" wide at x = 1/4" (the hinge-wall gap); its top drops
+    // by the 1/4" head gap + the 12" transom: 72 − 12 1/4 − 1/2 under the door = 59 1/4" tall. The
+    // transom is the door's width and sits flush with the 72" top, 1/4" above the door.
+    const r = solveById('shower', template('steam-transom-operable'), ctx);
+    expect(r.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    expect(r.panels.map((p) => [p.id, p.cutSize])).toEqual([
+      ['d1', { widthTicks: 24 * IN, heightTicks: 59.25 * IN }],
+      ['p1', { widthTicks: 35.25 * IN, heightTicks: 72 * IN }],
+      ['t1', { widthTicks: 24 * IN, heightTicks: 12 * IN }],
+    ]);
+    expect(r.hardware).toEqual([
+      { sku: 'GENERIC-HINGE', panelId: 'd1', qty: 2 },
+      { sku: 'GENERIC-PULL', panelId: 'd1', qty: 1 },
+      { sku: 'GENERIC-CLAMP', panelId: 'p1', qty: 6 },
+      { sku: 'GENERIC-HINGE', panelId: 't1', qty: 2 },
+    ]);
+    const scene = (id: string) => r.scene.panels.find((p) => p.panelId === id);
+    // Transom origin: x = 1/4", y = 72 − 12 = 60" (inches in the transform).
+    expect(scene('t1')?.transform.slice(12, 14)).toEqual([0.25, 60]);
+    // Top-hung: the hinge line is its top edge, the bottom swinging out to the room.
+    expect(scene('t1')?.hinge).toEqual({
+      axis: [
+        { x: 0, y: 12 * IN },
+        { x: 24 * IN, y: 12 * IN },
+      ],
+      swingDeg: -30,
+    });
+    expect(scene('t1')?.fittings?.map((f) => f.at)).toEqual([
+      { x: 7 * IN, y: 12 * IN },
+      { x: 17 * IN, y: 12 * IN },
+    ]);
+    expect(
+      scene('d1')
+        ?.fittings?.filter((f) => f.role === 'hinge')
+        .map((f) => f.at.y),
+    ).toEqual([7.5 * IN, 52.75 * IN]);
+  });
+
+  it('a stacked transom names a door; one too tall leaves no door', () => {
+    const t = template('steam-transom-operable');
+    const over = (overId: string, inches = 12) => ({
+      ...t,
+      elements: t.elements.map((e) =>
+        e.kind === 'transom' ? { ...e, overId, height: m(inches * IN) } : e,
+      ),
+    });
+    expect(errors(over('p1')).map((d) => d.code)).toEqual(['TRANSOM_NOT_OVER_A_DOOR']);
+    expect(errors(over('d1', 72)).map((d) => d.code)).toEqual(['PANEL_TOO_SMALL']);
+    const rules = { ...SHOWER_DEFAULT_RULES, params: { ...SHOWER_DEFAULT_RULES.params } };
+    delete rules.params['shower.transomHeadGapTicks'];
+    expect(errors(t, { ...ctx, rules }).map((d) => d.code)).toEqual(['RULE_MISSING']);
   });
 });

@@ -50,6 +50,8 @@ export const SHOWER_DEFAULT_RULES: RuleSet = {
     'shower.sliderOverlapTicks': 2 * IN,
     'shower.kneeWallGapTicks': IN / 4,
     'shower.notchRadiusTicks': (3 * IN) / 16,
+    /** Between a door and the transom stacked over it. TODO(real-data): the owner's gap. */
+    'shower.transomHeadGapTicks': IN / 4,
   },
 };
 

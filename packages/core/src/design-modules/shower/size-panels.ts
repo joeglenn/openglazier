@@ -128,6 +128,20 @@ export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): 
   if (width !== undefined) {
     for (const e of topo.elements) {
       if (e.kind !== 'transom') continue;
+      if (e.overId !== undefined) {
+        const door = panels.find((p) => p.id === e.overId && p.role === 'door');
+        if (door) {
+          keep({ ...door, id: e.id, role: 'transom', heightTicks: e.height.valueTicks });
+        } else {
+          diagnostics.push({
+            severity: 'error',
+            code: 'TRANSOM_NOT_OVER_A_DOOR',
+            message: `Transom ${e.id} is stacked over ${e.overId}, which is not a door in this shower`,
+            target: { panelId: e.id },
+          });
+        }
+        continue;
+      }
       const wallGap = gap('wall-glass');
       keep({
         id: e.id,

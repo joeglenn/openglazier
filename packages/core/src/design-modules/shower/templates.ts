@@ -104,4 +104,16 @@ export const SHOWER_TEMPLATES: readonly Template<ShowerInput>[] = [
       elements: [DOOR_LEFT, PANEL, { kind: 'transom', id: 't1', height: m(12) }],
     },
   },
+  {
+    id: 'steam-transom-operable',
+    name: 'Steam shower (hinged transom over the door)',
+    input: {
+      ...BASE,
+      elements: [
+        DOOR_LEFT,
+        PANEL,
+        { kind: 'transom', id: 't1', height: m(12), overId: 'd1', operable: true },
+      ],
+    },
+  },
 ];

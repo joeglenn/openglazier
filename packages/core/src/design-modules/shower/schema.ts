@@ -28,7 +28,16 @@ export const ShowerElement = z.discriminatedUnion('kind', [
     angleDeg: z.number().gt(0).lt(180).default(90),
   }),
   z.object({ kind: z.literal('slider'), id }),
-  z.object({ kind: z.literal('transom'), id, height: MeasureInput }),
+  z.object({
+    kind: z.literal('transom'),
+    id,
+    /** Glass height. */
+    height: MeasureInput,
+    /** Stacked over this door, its width, flush with the top; omitted = full width over the run. */
+    overId: id.optional(),
+    /** Hung from hinges on its top edge, to vent steam. */
+    operable: z.boolean().optional(),
+  }),
 ]);
 export type ShowerElement = z.infer<typeof ShowerElement>;
 
