@@ -429,7 +429,7 @@ describe('auth-setup contract v1.3', () => {
       'VALIDATION_FAILED',
     );
     await problem(
-      { method: 'POST', url: '/api/designs', payload: { moduleId: 'railing', input }, auth },
+      { method: 'POST', url: '/api/designs', payload: { moduleId: 'not-a-designer', input }, auth },
       400,
       'VALIDATION_FAILED',
     );

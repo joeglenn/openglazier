@@ -66,12 +66,7 @@ const store = (d: Stored) => {
   localStorage.setItem(KEY, JSON.stringify({ ...load(), [d.id]: d }));
 };
 
-// shortcut: the contract names designers before core registers them (railing, Phase 7 Task 17).
-const registered = (id: Design['moduleId']): id is keyof typeof DESIGN_MODULES =>
-  id in DESIGN_MODULES;
-
 function solve(moduleId: Design['moduleId'], input: Design['input'], rules: Design['rules']) {
-  if (!registered(moduleId)) throw new Error(`No ${moduleId} module: POST /api/designs refuses it`);
   const ctx = {
     rules: RuleSet.parse(rules),
     catalog: GENERIC_SHOWER_CATALOG,
@@ -165,14 +160,6 @@ export const designHandlers: HttpHandler[] = [
     if (refused) return refused;
     const b = await body(request, DesignCreateSchema);
     if (!b.ok) return b.res;
-    if (!registered(b.data.moduleId))
-      return problem(400, 'VALIDATION_FAILED', 'Request validation failed', [
-        {
-          path: 'moduleId',
-          message: `The ${b.data.moduleId} designer is not available yet`,
-          code: 'custom',
-        },
-      ]);
     const rules = DESIGN_DEFAULT_RULES; // the seeded active rules, as in apps/api
     const at = now();
     const d: Stored = {

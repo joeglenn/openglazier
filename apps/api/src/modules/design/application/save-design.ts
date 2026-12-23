@@ -5,12 +5,12 @@ import type {
   PriceSummary,
 } from '@openglazier/contracts';
 import type { CatalogSnapshot, RuleSet } from '@openglazier/core/design-engine';
-import { DESIGN_MODULES, GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
+import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
 import type { MoneyJSON, UnitSystem } from '@openglazier/core/units';
 import { priceSummary, snapshotOf, type PriceBook, type PriceOptions } from '@openglazier/pricing';
 import type { Logger } from 'pino';
 import { CpuTimeoutError, type CpuPool } from '../../../shared/cpu/cpu-pool.js';
-import { fieldError, NotFoundError } from '../../../shared/errors.js';
+import { NotFoundError } from '../../../shared/errors.js';
 import {
   DesignTimeoutError,
   staleDesign,
@@ -58,8 +58,6 @@ export interface DesignService {
 // (beside its price books) once styles come from the catalogue.
 const CATALOG: CatalogSnapshot = GENERIC_SHOWER_CATALOG;
 
-const registered = (id: DesignModuleId): id is keyof typeof DESIGN_MODULES => id in DESIGN_MODULES;
-
 export function createDesignService(deps: DesignDeps): DesignService {
   const { repo, cpu, log } = deps;
 
@@ -74,9 +72,6 @@ export function createDesignService(deps: DesignDeps): DesignService {
     input: Design['input'],
     rules: RuleSet,
   ): Promise<DesignWrite> {
-    // shortcut: the contract names designers before core registers them (railing, Phase 7 Task 17).
-    if (!registered(moduleId))
-      throw fieldError('moduleId', `The ${moduleId} designer is not available yet`);
     try {
       const ctx = { rules, catalog: CATALOG, units: await deps.units() };
       const out = await cpu.run('design.solve', { moduleId, input, ctx });
