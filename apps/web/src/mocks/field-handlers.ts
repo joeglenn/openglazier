@@ -437,8 +437,8 @@ export const fieldHandlers: HttpHandler[] = [
       const t = c.db.visitTasks.find((x) => x.id === c.id);
       const v = t && visitFor(c, t.visitId);
       if (!t || !v) return notVisible();
-      if (v.status === 'DONE' || v.status === 'CANCELLED')
-        return illegal('This visit is done or cancelled.');
+      if (v.status === 'DONE') return illegal('This visit is already done.');
+      if (v.status === 'CANCELLED') return illegal('The office cancelled this visit.');
       Object.assign(t, { outcome: b.data.outcome, outcomeNote: b.data.note });
       t.version += 1;
       return HttpResponse.json(t);

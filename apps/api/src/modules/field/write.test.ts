@@ -291,7 +291,11 @@ describe('field task outcomes and Done', () => {
     const outcome = await send(anaPhone, 'PUT', `/api/field/visit-tasks/${task.id}/outcome`, {
       outcome: 'complete',
     });
-    expect([outcome.statusCode, codeOf(outcome)]).toEqual([409, 'ILLEGAL_TRANSITION']);
+    expect([
+      outcome.statusCode,
+      codeOf(outcome),
+      outcome.json<{ detail: string }>().detail,
+    ]).toEqual([409, 'ILLEGAL_TRANSITION', 'This visit is already done.']);
     // The office cannot move or cancel a done visit (scheduling.md v1.2).
     const current = await f.api.get<Visit>(`/api/visits/${visit.id}`);
     const put = await f.api.raw('PUT', `/api/visits/${visit.id}`, {
@@ -353,9 +357,18 @@ describe('field task outcomes and Done', () => {
     const outcome = await send(anaPhone, 'PUT', `/api/field/visit-tasks/${task.id}/outcome`, {
       outcome: 'complete',
     });
-    expect([outcome.statusCode, codeOf(outcome)]).toEqual([409, 'ILLEGAL_TRANSITION']);
+    const detail = (r: { json: <T>() => T }) => r.json<{ detail: string }>().detail;
+    expect([outcome.statusCode, codeOf(outcome), detail(outcome)]).toEqual([
+      409,
+      'ILLEGAL_TRANSITION',
+      'The office cancelled this visit.',
+    ]);
     const done = await send(anaPhone, 'POST', `/api/field/visits/${visit.id}/done`, { at: at(0) });
-    expect([done.statusCode, codeOf(done)]).toEqual([409, 'ILLEGAL_TRANSITION']);
+    expect([done.statusCode, codeOf(done), detail(done)]).toEqual([
+      409,
+      'ILLEGAL_TRANSITION',
+      'The office cancelled this visit.',
+    ]);
   });
 });
 

@@ -142,14 +142,34 @@ describe('field capture and sync', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
     );
     expect(
-      await screen.findByText('The office cancelled this visit; your notes and photos were kept'),
+      await screen.findByText('The office cancelled this visit. Your notes and photos were kept.'),
     ).toBeInTheDocument();
     await waitFor(async () => {
       expect(await items()).toEqual([]);
     });
     expect(
-      screen.getAllByText('The office cancelled this visit; your notes and photos were kept'),
+      screen.getAllByText('The office cancelled this visit. Your notes and photos were kept.'),
     ).toHaveLength(1);
+  });
+
+  it('an outcome refused because the visit is already done says so, not "cancelled"', async () => {
+    const f = await openVisit();
+    const bundle = (await (
+      await fetch(new URL(`/api/field/visits/${f.visit.id}`, location.origin))
+    ).json()) as {
+      tasks: { id: string }[];
+    };
+    for (const t of bundle.tasks)
+      await send('PUT', `/field/visit-tasks/${t.id}/outcome`, { outcome: 'complete' });
+    await send('POST', `/field/visits/${f.visit.id}/done`, { at: new Date().toISOString() });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Set outcome: Ensuite shower' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
+    );
+    expect(
+      await screen.findByText('This visit is already done. Your notes and photos were kept.'),
+    ).toBeInTheDocument();
   });
 
   it('storage full: the photo is refused before queueing and the message says so', async () => {

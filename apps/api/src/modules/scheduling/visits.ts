@@ -16,7 +16,7 @@ import {
 } from '@openglazier/contracts';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { Tx } from '../../shared/db/prisma.js';
-import { transition, type Transitions } from '../../shared/domain/state-machine.js';
+import { IllegalTransitionError, transition, type Transitions } from '../../shared/domain/state-machine.js';
 import { ConflictError, DomainError, NotFoundError, fieldError } from '../../shared/errors.js';
 import type { JobQueue } from '../../shared/jobs/job-queue.js';
 import { addEntry } from '../diary/index.js';
@@ -125,6 +125,9 @@ export async function markDone(
   const v = await tx.visit.findUnique({ where: { id: visitId } });
   if (v === null) throw new NotFoundError('Visit', visitId);
   if (v.status === 'DONE') return 'already-done';
+  if (v.status === 'CANCELLED') {
+    throw new IllegalTransitionError('CANCELLED', 'complete', 'The office cancelled this visit.');
+  }
   const status = transition(VISIT_FLOW, v.status as VisitStatus, 'complete');
   if ((await tx.visitTask.count({ where: { visitId, outcome: 'pending' } })) > 0) {
     throw new DomainError('VISIT_TASKS_PENDING', 'Give every task an outcome first.');

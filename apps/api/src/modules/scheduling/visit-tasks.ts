@@ -70,8 +70,11 @@ export async function setOutcome(tx: Tx, taskId: string, o: VisitTaskOutcome): P
   const [visit] = await tx.$queryRaw<{ status: string }[]>`
     SELECT status FROM visits WHERE id = ${task.visitId}::uuid FOR UPDATE`;
   if (visit === undefined) throw new NotFoundError('Visit task', taskId);
-  if (visit.status === 'DONE' || visit.status === 'CANCELLED') {
-    throw new IllegalTransitionError(visit.status, 'outcome');
+  // The field app shows the detail when it drops a queued outcome.
+  if (visit.status === 'DONE')
+    throw new IllegalTransitionError('DONE', 'outcome', 'This visit is already done.');
+  if (visit.status === 'CANCELLED') {
+    throw new IllegalTransitionError('CANCELLED', 'outcome', 'The office cancelled this visit.');
   }
   return toVisitTask(
     await tx.visitTask.update({

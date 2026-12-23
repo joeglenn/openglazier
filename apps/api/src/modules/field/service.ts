@@ -263,7 +263,10 @@ export function createFieldService(deps: {
       if (result === 'done') {
         const wo = r.workOrder;
         if (d.completeWorkOrder) {
-          if (wo.status !== 'ISSUED') throw new IllegalTransitionError(wo.status, 'complete');
+          if (wo.status !== 'ISSUED') {
+            const why = 'Only an issued work order can be finished.';
+            throw new IllegalTransitionError(wo.status, 'complete', why);
+          }
           const actor: Actor = { actorId: p.kind === 'owner' ? p.userId : null, ip };
           await completeWorkOrderInTx(tx, wo.id, actor, clock());
         }

@@ -1,7 +1,8 @@
 import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import { zonedToUtc } from '@openglazier/contracts';
 import { expect, test, type Page } from '@playwright/test';
-import { seededOwner } from '../src/mocks/db.js';
+import { MOCK_DB_KEY, seededOwner } from '../src/mocks/db.js';
+import { MOCK_WORK_KEY } from '../src/mocks/work-db.js';
 import { seed, shot } from './helpers.js';
 
 // America/Regina has kept UTC−6 for decades, so Node and Chromium agree on every instant.
@@ -38,10 +39,10 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
 }
 
 /** SYNTHETIC: a shower job at a site, an issued install work order and a visit today 09:00–12:00. */
-async function visitToday(page: Page) {
+async function visitToday(page: Page, customer = 'Jo Smith', crewMemberIds: string[] = []) {
   const input = DESIGN_MODULES.shower.templates().find((t) => t.id === 'door-panel')?.input;
   const c = await api<Row>(page, 'POST', '/customers', {
-    name: 'Jo Smith',
+    name: customer,
     type: 'residential',
     phone: '+14035550123',
   });
@@ -73,6 +74,7 @@ async function visitToday(page: Page) {
     startsAt: zonedToUtc(today, '09:00', TZ).toISOString(),
     endsAt: zonedToUtc(today, '12:00', TZ).toISOString(),
     highlight: 'Bring the suction cups',
+    crewMemberIds,
   });
   return today;
 }
@@ -183,4 +185,46 @@ test('today → visit → outcome (unsuccessful needs a note) → photo → cloc
 
   await page.goto(`/schedule?view=day&date=${today}`);
   await expect(page.getByText('Done', { exact: true }).first()).toBeVisible();
+});
+
+test('pairing link in a fresh context: crew sees only their visit; the office URL /jobs goes to the login page', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const sam = await api<Row>(page, 'POST', '/crew-members', { name: 'Sam Lee', color: '#1c7ed6' });
+  const kim = await api<Row>(page, 'POST', '/crew-members', { name: 'Kim Ng', color: '#e8590c' });
+  await visitToday(page, 'Jo Smith', [sam.id]);
+  await visitToday(page, 'Al Brown', [kim.id]);
+  const { url } = await api<{ url: string }>(page, 'POST', `/crew-members/${sam.id}/devices`, {});
+
+  // The mock api lives in localStorage: the phone gets a copy of the data, but no owner session.
+  const [auth, work] = await page.evaluate(
+    ([a, w]) => [localStorage.getItem(a) ?? '{}', localStorage.getItem(w) ?? '{}'],
+    [MOCK_DB_KEY, MOCK_WORK_KEY] as const,
+  );
+  const crew = await browser.newContext(baseURL === undefined ? {} : { baseURL });
+  await crew.addInitScript(
+    ([entries]) => {
+      for (const [k, v] of entries)
+        if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+    },
+    [
+      [
+        [MOCK_DB_KEY, JSON.stringify({ ...(JSON.parse(auth) as object), session: false })],
+        [MOCK_WORK_KEY, work],
+      ],
+    ] as const,
+  );
+  const phone = await crew.newPage();
+  await phone.goto(new URL(url).pathname + new URL(url).hash);
+  await expect(phone.getByText('Paired as Sam Lee')).toBeVisible();
+  await phone.getByRole('link', { name: 'Open today’s visits' }).click();
+  await expect(phone.getByRole('link', { name: /Jo Smith/ })).toBeVisible();
+  await expect(phone.getByRole('link', { name: /Al Brown/ })).toHaveCount(0);
+  await phone.goto('/jobs');
+  await expect(phone).toHaveURL(/\/login$/);
+  await crew.close();
 });

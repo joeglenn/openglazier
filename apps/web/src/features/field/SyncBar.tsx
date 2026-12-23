@@ -108,7 +108,7 @@ export function SyncBar({ me }: { me: FieldMe }) {
       clearInterval(t);
     };
   }, [due]);
-  // The server won (the office cancelled the visit): say so once, then drop the item.
+  // The server won (the visit was cancelled or is already done): say why once, then drop it.
   const shown = useRef(new Set<string>());
   useEffect(() => {
     for (const i of items.filter((x) => x.status === 'dropped' && !shown.current.has(x.id))) {
@@ -116,7 +116,7 @@ export function SyncBar({ me }: { me: FieldMe }) {
       notifications.show({
         color: 'orange',
         title: `${i.label} was not sent`,
-        message: 'The office cancelled this visit; your notes and photos were kept',
+        message: `${i.error?.detail ?? ''} Your notes and photos were kept.`,
         autoClose: false,
       });
       void discard(i.id).then(() => syncNow());

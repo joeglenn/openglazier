@@ -9,8 +9,9 @@ export class IllegalTransitionError extends DomainError {
   constructor(
     readonly from: string,
     readonly event: string,
+    detail = `Cannot ${event} from ${from}`,
   ) {
-    super('ILLEGAL_TRANSITION', `Cannot ${event} from ${from}`, { from, event });
+    super('ILLEGAL_TRANSITION', detail, { from, event });
   }
 }
 
