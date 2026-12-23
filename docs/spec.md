@@ -405,7 +405,7 @@ users(email uniq, password_hash, totp_secret_enc?, totp_enabled, totp_last_step?
 sessions(id_hash uniq, user_id, created_at, last_seen_at, expires_at, ip, user_agent)                                             -- no version/created_by
 login_attempts(key /* ip or email */, window_start, count)                                                                        -- lockout counters
 company_profile(name?, logo_key?, address?, phone?, email?, gst_number?, default_terms, units='imperial', timezone='America/Edmonton')
-instance_settings(public_base_url?, domain?, setup_completed_at?, setup_token_hash, dashboard jsonb, reminders jsonb, surcharge jsonb, billing jsonb)
+instance_settings(public_base_url?, domain?, setup_completed_at?, setup_token_hash, dashboard jsonb, reminders jsonb, billing jsonb)
 numbering_sequences(kind uniq, prefix, next)                                                                                      -- next(tx, kind), gapless
 tax_codes(code uniq, name, rate_bp, active)
 audit_log(actor_id?, action, entity, entity_id, diff jsonb, ip, at)                                                               -- money and documents only (G4)

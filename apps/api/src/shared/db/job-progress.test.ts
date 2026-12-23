@@ -148,3 +148,110 @@ describe('v_job_progress + jobStatus', () => {
     expect(all.size).toBe(await db.prisma.job.count());
   });
 });
+
+describe('v_job_progress billing milestones (0010)', () => {
+  async function invoice(
+    jobId: string,
+    kind: string,
+    totalCents: bigint,
+    issuedAt: Date,
+    overdueAt: Date,
+  ) {
+    const { customerId } = await db.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
+    return db.prisma.invoice.create({
+      data: {
+        jobId,
+        customerId,
+        kind,
+        presentation: {},
+        subtotalCents: totalCents,
+        totalCents,
+        number: `INV-P${String(++seq)}`,
+        issuedOn: issuedAt,
+        dueOn: issuedAt,
+        overdueAt,
+        snapshot: {},
+        issuedAt,
+      },
+    });
+  }
+  const pay = (invoiceId: string, amountCents: bigint, receivedAt: Date) =>
+    db.prisma.payment.create({
+      data: {
+        invoiceId,
+        provider: 'manual',
+        method: 'cash',
+        amountCents,
+        receivedAt,
+        receivedOn: receivedAt,
+      },
+    });
+  const later = new Date('2999-01-01T00:00:00Z');
+
+  it('INVOICED after a deposit is issued; PAID only when a final invoice exists and the job balance is ≤ 0', async () => {
+    const job = await seedJob();
+    await workOrder(job, 'install', day(8));
+    const deposit = await invoice(job, 'deposit', 75311n, day(10), later);
+    expect(await status(job)).toEqual({ status: 'INVOICED', since: day(10).toISOString() });
+    await pay(deposit.id, 75311n, day(11));
+    expect((await status(job)).status).toBe('INVOICED'); // a paid deposit alone is not "paid"
+    const final = await invoice(job, 'final', 75311n, day(12), later);
+    expect((await status(job)).status).toBe('INVOICED');
+    await pay(final.id, 75310n, day(13));
+    expect((await status(job)).status).toBe('INVOICED');
+    await pay(final.id, 1n, day(14));
+    expect(await status(job)).toEqual({ status: 'PAID', since: day(14).toISOString() });
+  });
+
+  it('a draft invoice or a credit note alone does not make a job INVOICED', async () => {
+    const job = await seedJob();
+    const { customerId } = await db.prisma.job.findUniqueOrThrow({ where: { id: job } });
+    await db.prisma.invoice.create({
+      data: { jobId: job, customerId, kind: 'deposit', presentation: {} },
+    });
+    expect((await status(job)).status).toBe('NEW');
+  });
+
+  it('INVOICE_OVERDUE once overdue_at has passed and a balance remains; not before', async () => {
+    const past = await seedJob();
+    const overdueAt = new Date(Date.now() - 60_000);
+    const inv = await invoice(past, 'deposit', 75311n, day(10), overdueAt);
+    expect(await status(past)).toEqual({
+      status: 'INVOICE_OVERDUE',
+      since: overdueAt.toISOString(),
+    });
+    await pay(inv.id, 75311n, day(11));
+    expect((await status(past)).status).toBe('INVOICED');
+    const future = await seedJob();
+    await invoice(future, 'deposit', 75311n, day(10), new Date(Date.now() + 60_000));
+    expect((await status(future)).status).toBe('INVOICED');
+  });
+
+  it('a refund reopens the balance; an issued credit note closes it', async () => {
+    const job = await seedJob();
+    const final = await invoice(job, 'final', 30125n, day(10), later);
+    const p = await pay(final.id, 30125n, day(11));
+    expect((await status(job)).status).toBe('PAID');
+    await db.prisma.refund.create({
+      data: { paymentId: p.id, amountCents: 125n, refundedAt: day(12), refundedOn: day(12) },
+    });
+    expect((await status(job)).status).toBe('INVOICED');
+    const { customerId } = await db.prisma.job.findUniqueOrThrow({ where: { id: job } });
+    await db.prisma.invoice.create({
+      data: {
+        jobId: job,
+        customerId,
+        kind: 'credit',
+        creditedInvoiceId: final.id,
+        presentation: {},
+        subtotalCents: -125n,
+        totalCents: -125n,
+        number: `CN-P${String(++seq)}`,
+        issuedOn: day(13),
+        snapshot: {},
+        issuedAt: day(13),
+      },
+    });
+    expect((await status(job)).status).toBe('PAID');
+  });
+});

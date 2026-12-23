@@ -682,6 +682,15 @@ it('INVOICE_OVERDUE once overdue_at has passed and a balance remains; not before
 - [ ] **Step 4: Run** the same command, then the gate → PASS. `jobStatus` fixtures in `phase6.test.ts` are unchanged.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(api): 0010_billing_comms: invoices, payments, refunds, messages, reminders; immutability triggers; ledger views; job progress"`
 
+**Deviations (as built):**
+
+- `instance_settings.surcharge` (an unused `{}` column from `0001`) is **dropped**: `BillingSettings`, surcharge included, lives in the new `billing` column, so there is one place to read it. `reminders` (also `{}` from `0001`) holds `RemindersSettings` as planned.
+- Prisma needs both sides of every relation, so `JobItem.invoiceLines`, `QuoteRevision.invoices` and `TaxCode.invoiceTaxLines` are added beside the planned back-relations; the two invoice self-relations are named `CreditNotes` and `LessLines`. `webhook_events` and `reminders_sent` have a uuid `id` primary key (Prisma needs one) and no version/created_by. `option_id` has no FK, as planned.
+- Extra CHECKs beyond the plan's: `invoices_kind_check`, `invoices_percent_bp_check`, `invoice_lines_qty_check`, `payments_{provider,method,card_funding,amount,surcharge_cents}_check`, `refunds_{amount,surcharge_cents}_check`, `messages_{direction,channel,status}_check`, `message_templates_channel_check`. The plan's CHECKs are named `invoices_credit_check`, `invoices_issued_check`, `invoices_due_check`, `invoices_credit_total_check`, `invoices_total_check`, `invoice_lines_amount_check`, `payments_provider_ref_check` and `payments_surcharge_check`.
+- `invoice_issued_immutable` lets row bookkeeping (`version`, `updated_at`, `created_by`) change on an issued document, so an optimistic-lock bump never fails; every document column raises. The children trigger is one function (`invoice_child_immutable`) on both `invoice_lines` and `invoice_tax_lines`.
+- `v_billing_documents.customer_name` and `v_billing_payments.customer_name` come from the frozen snapshot (`snapshot->'customer'->>'name'`), so renaming a customer never rewrites the ledger. The ledger views' columns: documents `id, number, kind, issued_on, due_on, job_number, customer_name, credited_number, subtotal_cents, tax_cents, total_cents`; tax lines `document_id, number, issued_on, tax_code, name, rate_bp, taxable_cents, tax_cents`; payments `id, kind, on, invoice_number, customer_name, method, amount_cents, surcharge_cents, provider_ref` (refunds negative). `v_invoice_balance`'s sums are `numeric`; cast in the repo.
+- Extra tests: the line amount CHECK, the issued CHECK, `reminders_sent` `ON CONFLICT DO NOTHING` + `webhook_events` uniqueness, the new customer/settings columns (and `surcharge` gone), the payments ledger view summing a surcharged payment and its refund (77118 − 30720 → 45311 + 1087), a draft invoice not making a job `INVOICED`, and a refund reopening the job balance until a credit note closes it.
+
 ---
 
 ## Lane A: pure billing

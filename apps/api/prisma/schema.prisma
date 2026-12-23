@@ -86,13 +86,14 @@ model InstanceSettings {
   setupTokenExpiresAt DateTime? @map("setup_token_expires_at") @db.Timestamptz
   dashboard           Json      @default("{}")
   reminders           Json      @default("{}")
-  surcharge           Json      @default("{}")
   /// QuotingSettings (sales); `{}` means the SYNTHETIC defaults.
   quoting             Json      @default("{}")
   /// SchedulingSettings; `{}` means the SYNTHETIC defaults.
   scheduling          Json      @default("{}")
   /// FieldSettings; `{}` means the defaults.
   field               Json      @default("{}")
+  /// BillingSettings (incl. the surcharge); `{}` means the SYNTHETIC defaults.
+  billing             Json      @default("{}")
   /// The owner's hardware profile (docs/contracts/hardware-profile.md); null = the generic hardware.
   hardwareProfile     Json?     @map("hardware_profile")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -118,15 +119,16 @@ model NumberingSequence {
 }
 
 model TaxCode {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  code      String   @unique
-  name      String
-  rateBp    Int      @map("rate_bp")
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  version   Int      @default(0)
-  createdBy String?  @map("created_by") @db.Uuid
+  id              String           @id @default(uuid(7)) @db.Uuid
+  code            String           @unique
+  name            String
+  rateBp          Int              @map("rate_bp")
+  active          Boolean          @default(true)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  version         Int              @default(0)
+  createdBy       String?          @map("created_by") @db.Uuid
+  invoiceTaxLines InvoiceTaxLine[]
 
   @@map("tax_codes")
 }
@@ -451,6 +453,9 @@ model Customer {
   creditLimitCents BigInt?      @map("credit_limit_cents")
   priceLevelBp     Int?         @map("price_level_bp")
   notes            String       @default("")
+  stripeCustomerId String?      @unique @map("stripe_customer_id")
+  /// STOP by SMS or the owner's tick: no reminders (documents sent on purpose still go).
+  remindersOptOut  Boolean      @default(false) @map("reminders_opt_out")
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz
   version          Int          @default(0)
@@ -459,6 +464,8 @@ model Customer {
   sites            Site[]
   leads            Lead[]
   jobs             Job[]
+  invoices         Invoice[]
+  messages         Message[]
 
   @@index([name])
   @@map("customers")
@@ -558,31 +565,34 @@ model Job {
   tasks          Task[]
   workOrders     WorkOrder[]
   purchaseOrders PurchaseOrder[]
+  invoices       Invoice[]
+  messages       Message[]
 
   @@index([customerId])
   @@map("jobs")
 }
 
 model JobItem {
-  id          String        @id @default(uuid(7)) @db.Uuid
-  jobId       String        @map("job_id") @db.Uuid
-  job         Job           @relation(fields: [jobId], references: [id], onDelete: Restrict)
-  designId    String?       @map("design_id") @db.Uuid
-  design      Design?       @relation(fields: [designId], references: [id], onDelete: Restrict)
-  categoryId  String?       @map("category_id") @db.Uuid
-  category    ItemCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  description String
-  qty         Int           @default(1)
-  fields      Json          @default("{}")
-  sort        Int           @default(0)
-  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
-  version     Int           @default(0)
-  createdBy   String?       @map("created_by") @db.Uuid
-  lineItems   LineItem[]
-  tasks       Task[]
-  poLines     PoLine[]
-  visitTasks  VisitTask[]
+  id           String        @id @default(uuid(7)) @db.Uuid
+  jobId        String        @map("job_id") @db.Uuid
+  job          Job           @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  designId     String?       @map("design_id") @db.Uuid
+  design       Design?       @relation(fields: [designId], references: [id], onDelete: Restrict)
+  categoryId   String?       @map("category_id") @db.Uuid
+  category     ItemCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  description  String
+  qty          Int           @default(1)
+  fields       Json          @default("{}")
+  sort         Int           @default(0)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int           @default(0)
+  createdBy    String?       @map("created_by") @db.Uuid
+  lineItems    LineItem[]
+  tasks        Task[]
+  poLines      PoLine[]
+  visitTasks   VisitTask[]
+  invoiceLines InvoiceLine[]
 
   @@index([jobId])
   @@map("job_items")
@@ -631,6 +641,7 @@ model QuoteRevision {
   createdBy         String?       @map("created_by") @db.Uuid
   options           QuoteOption[]
   acceptances       Acceptance[]
+  invoices          Invoice[]
 
   @@unique([quoteId, revNo])
   @@map("quote_revisions")
@@ -1097,4 +1108,212 @@ model FieldDevice {
 
   @@index([crewMemberId])
   @@map("field_devices")
+}
+
+// ── billing + comms (0010_billing_comms) ── keep this block contiguous for easy merges.
+
+/// Invoices and credit notes (`kind = 'credit'`, negative amounts, `credited_invoice_id`).
+/// Frozen once `issued_at` is set (trigger `invoice_issued_immutable`); status and balances are
+/// derived in `v_invoice_balance`, never stored.
+model Invoice {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  jobId             String           @map("job_id") @db.Uuid
+  job               Job              @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  customerId        String           @map("customer_id") @db.Uuid
+  customer          Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  kind              String
+  number            String?          @unique
+  quoteRevisionId   String?          @map("quote_revision_id") @db.Uuid
+  quoteRevision     QuoteRevision?   @relation(fields: [quoteRevisionId], references: [id], onDelete: Restrict)
+  optionId          String?          @map("option_id") @db.Uuid
+  percentBp         Int?             @map("percent_bp")
+  creditedInvoiceId String?          @map("credited_invoice_id") @db.Uuid
+  creditedInvoice   Invoice?         @relation("CreditNotes", fields: [creditedInvoiceId], references: [id], onDelete: Restrict)
+  creditNotes       Invoice[]        @relation("CreditNotes")
+  presentation      Json
+  terms             String           @default("")
+  notes             String           @default("")
+  dueOn             DateTime?        @map("due_on") @db.Date
+  issuedOn          DateTime?        @map("issued_on") @db.Date
+  /// The instant the company-local day after `due_on` begins.
+  overdueAt         DateTime?        @map("overdue_at") @db.Timestamptz
+  issuedAt          DateTime?        @map("issued_at") @db.Timestamptz
+  /// The customer-facing InvoiceSnapshot, frozen at issue.
+  snapshot          Json?
+  subtotalCents     BigInt           @default(0) @map("subtotal_cents")
+  taxCents          BigInt           @default(0) @map("tax_cents")
+  totalCents        BigInt           @default(0) @map("total_cents")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  version           Int              @default(0)
+  createdBy         String?          @map("created_by") @db.Uuid
+  lines             InvoiceLine[]
+  lessLines         InvoiceLine[]    @relation("LessLines")
+  taxLines          InvoiceTaxLine[]
+  payments          Payment[]
+
+  @@index([jobId])
+  @@index([customerId])
+  @@index([creditedInvoiceId])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  invoiceId       String   @map("invoice_id") @db.Uuid
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  sort            Int      @default(0)
+  description     String
+  qty             Int
+  unitPriceCents  BigInt   @map("unit_price_cents")
+  amountCents     BigInt   @map("amount_cents")
+  taxCodeIds      String[] @default([]) @map("tax_code_ids") @db.Uuid
+  /// The deposit/progress invoice a "Less …" line on a final invoice subtracts.
+  sourceInvoiceId String?  @map("source_invoice_id") @db.Uuid
+  sourceInvoice   Invoice? @relation("LessLines", fields: [sourceInvoiceId], references: [id], onDelete: Restrict)
+  jobItemId       String?  @map("job_item_id") @db.Uuid
+  jobItem         JobItem? @relation(fields: [jobItemId], references: [id], onDelete: Restrict)
+  dimensions      Json     @default("[]")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version         Int      @default(0)
+  createdBy       String?  @map("created_by") @db.Uuid
+
+  @@index([invoiceId])
+  @@map("invoice_lines")
+}
+
+/// Written only at issue: per tax code, the document's own `computeTax` result.
+model InvoiceTaxLine {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  invoiceId    String   @map("invoice_id") @db.Uuid
+  invoice      Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  taxCodeId    String   @map("tax_code_id") @db.Uuid
+  taxCode      TaxCode  @relation(fields: [taxCodeId], references: [id], onDelete: Restrict)
+  code         String
+  name         String
+  rateBp       Int      @map("rate_bp")
+  taxableCents BigInt   @map("taxable_cents")
+  taxCents     BigInt   @map("tax_cents")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int      @default(0)
+  createdBy    String?  @map("created_by") @db.Uuid
+
+  @@unique([invoiceId, taxCodeId])
+  @@map("invoice_tax_lines")
+}
+
+/// Append-only (trigger). `provider_ref` is the PaymentIntent id; the surcharge is not taxed.
+model Payment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  invoiceId      String   @map("invoice_id") @db.Uuid
+  invoice        Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  provider       String
+  providerRef    String?  @unique @map("provider_ref")
+  method         String
+  amountCents    BigInt   @map("amount_cents")
+  surchargeCents BigInt   @default(0) @map("surcharge_cents")
+  cardBrand      String?  @map("card_brand")
+  cardLast4      String?  @map("card_last4")
+  cardFunding    String?  @map("card_funding")
+  receivedAt     DateTime @map("received_at") @db.Timestamptz
+  receivedOn     DateTime @map("received_on") @db.Date
+  reference      String   @default("")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version        Int      @default(0)
+  createdBy      String?  @map("created_by") @db.Uuid
+  refunds        Refund[]
+
+  @@index([invoiceId])
+  @@map("payments")
+}
+
+/// Append-only (trigger). `amount_cents` is the invoice part, `surcharge_cents` its share.
+model Refund {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  paymentId      String   @map("payment_id") @db.Uuid
+  payment        Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  providerRef    String?  @unique @map("provider_ref")
+  amountCents    BigInt   @map("amount_cents")
+  surchargeCents BigInt   @default(0) @map("surcharge_cents")
+  refundedAt     DateTime @map("refunded_at") @db.Timestamptz
+  refundedOn     DateTime @map("refunded_on") @db.Date
+  reason         String   @default("")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version        Int      @default(0)
+  createdBy      String?  @map("created_by") @db.Uuid
+
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+/// One row per provider event, so a replayed webhook is applied once.
+model WebhookEvent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  provider   String
+  eventId    String   @map("event_id")
+  type       String
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+/// Every customer email and SMS, in and out.
+model Message {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  direction   String
+  channel     String
+  template    String?
+  jobId       String?   @map("job_id") @db.Uuid
+  job         Job?      @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  customerId  String?   @map("customer_id") @db.Uuid
+  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  to          String
+  from        String
+  subject     String?
+  body        String
+  status      String
+  providerRef String?   @map("provider_ref")
+  error       String?
+  queueJobId  String?   @unique @map("queue_job_id") @db.Uuid
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int       @default(0)
+  createdBy   String?   @map("created_by") @db.Uuid
+
+  @@index([jobId, createdAt])
+  @@map("messages")
+}
+
+/// The owner's template overrides only; the defaults live in code.
+model MessageTemplate {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  channel   String
+  key       String
+  subject   String?
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@unique([channel, key])
+  @@map("message_templates")
+}
+
+/// Written with the reminder's job in one transaction, so a reminder is queued once (also after a restore).
+model ReminderSent {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  subjectKind String   @map("subject_kind")
+  subjectId   String   @map("subject_id") @db.Uuid
+  key         String
+  sentAt      DateTime @default(now()) @map("sent_at") @db.Timestamptz
+
+  @@unique([subjectKind, subjectId, key])
+  @@map("reminders_sent")
 }
