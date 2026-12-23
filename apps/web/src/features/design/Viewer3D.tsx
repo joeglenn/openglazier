@@ -1,6 +1,6 @@
 import type { DesignResult } from '@openglazier/core/design-engine';
 import type { UnitSystem } from '@openglazier/core/units';
-import { DIMENSION_LAYER, buildScene, setDoorSwing } from '@openglazier/render/scene3d';
+import { DIMENSION_LAYER, buildScene, setDoorSwing, setSlide } from '@openglazier/render/scene3d';
 import { Alert, Button, Group, SegmentedControl, Stack, Switch } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -47,6 +47,12 @@ function frame(v: View, group: THREE.Group, direction: THREE.Vector3) {
   v.controls.update(); // fires 'change' → render
 }
 
+/** Hinged doors swing and sliders slide, both `t` of the way open. */
+function openTo(group: THREE.Group, r: DesignResult, t: number) {
+  setDoorSwing(group, r.scene, t);
+  setSlide(group, r, t);
+}
+
 /**
  * The design in 3D with orbit controls. Renders on demand (only when the camera or the design
  * changes, or while a door swings), so there is no idle frame loop and nothing is allocated while
@@ -73,7 +79,9 @@ export function Viewer3D({
   const [dims, setDims] = useState(true);
   const [open, setOpen] = useState(false);
   const swing = useRef(0); // 0 closed … 1 open, kept across design changes
-  const doors = result.scene.panels.filter((p) => p.hinge).length;
+  const doors =
+    result.scene.panels.filter((p) => p.hinge).length +
+    result.panels.filter((p) => p.role === 'slider').length;
   const hinged = doors > 0;
   // Rebuilt only when the design changes; the camera moving never touches geometry.
   const group = useMemo(() => buildScene(result, mode, { units }), [result, mode, units]);
@@ -152,7 +160,7 @@ export function Viewer3D({
       o.add(label);
       return [label];
     });
-    setDoorSwing(group, result.scene, swing.current);
+    openTo(group, result, swing.current);
     v.scene.add(group);
     // Refit to the new size but keep the angle the user orbited to.
     const looking = v.camera.position.clone().sub(v.controls.target).normalize();
@@ -166,7 +174,7 @@ export function Viewer3D({
       }
       dispose(group);
     };
-  }, [group, result.scene]);
+  }, [group, result]);
 
   useEffect(() => {
     const v = view.current;
@@ -174,7 +182,7 @@ export function Viewer3D({
     if (v === null || swing.current === target) return;
     if (reducedMotion()) {
       swing.current = target;
-      setDoorSwing(group, result.scene, target);
+      openTo(group, result, target);
       v.render();
       return;
     }
@@ -187,7 +195,7 @@ export function Viewer3D({
         target > swing.current
           ? Math.min(target, swing.current + delta)
           : Math.max(target, swing.current - delta);
-      setDoorSwing(group, result.scene, swing.current);
+      openTo(group, result, swing.current);
       v.render();
       if (swing.current !== target) frame = requestAnimationFrame(step); // stops once there
     };
@@ -195,7 +203,7 @@ export function Viewer3D({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [open, group, result.scene]);
+  }, [open, group, result]);
 
   useEffect(() => {
     const v = view.current;

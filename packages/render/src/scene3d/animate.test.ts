@@ -3,10 +3,16 @@ import {
   type DesignResult,
   type SolveContext,
 } from '@openglazier/core/design-engine';
-import { TEMPLATE_20x30, solveById } from '@openglazier/core/design-modules';
+import {
+  DESIGN_MODULES,
+  GENERIC_SHOWER_CATALOG,
+  SHOWER_DEFAULT_RULES,
+  TEMPLATE_20x30,
+  solveById,
+} from '@openglazier/core/design-modules';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { buildScene, setDoorSwing } from './build.js';
+import { buildScene, setDoorSwing, setSlide } from './build.js';
 
 const IN = 8128;
 const ctx: SolveContext = {
@@ -83,5 +89,42 @@ describe('setDoorSwing', () => {
     const g = buildScene(base, 'colour');
     setDoorSwing(g, base.scene, 1);
     expect(door(g).quaternion.equals(new THREE.Quaternion())).toBe(true);
+  });
+});
+
+describe('setSlide', () => {
+  const shower = (id: string) =>
+    solveById('shower', DESIGN_MODULES.shower.templates().find((t) => t.id === id)?.input, {
+      rules: SHOWER_DEFAULT_RULES,
+      catalog: GENERIC_SHOWER_CATALOG,
+      units: 'imperial',
+    });
+  const x = (g: THREE.Group, id: string) => g.getObjectByName(`panel:${id}`)?.position.x;
+
+  it('bypass: the front panel slides over the back one and home again', () => {
+    const r = shower('sliding-bypass');
+    const g = buildScene(r, 'colour');
+    const [s1, s2] = [x(g, 's1') ?? NaN, x(g, 's2') ?? NaN];
+    expect(s2).toBeGreaterThan(s1);
+    setSlide(g, r, 1);
+    expect([x(g, 's1'), x(g, 's2')]).toEqual([s2, s2]);
+    setSlide(g, r, 0.5);
+    expect(x(g, 's1')).toBeCloseTo((s1 + s2) / 2, 9);
+    setSlide(g, r, 0);
+    expect(x(g, 's1')).toBe(s1);
+  });
+
+  it('barn: the slider clears the opening by its own width; hinged doors are left alone', () => {
+    const r = shower('sliding-barn');
+    const g = buildScene(r, 'colour');
+    const home = x(g, 's1') ?? NaN;
+    setSlide(g, r, 2); // clamped to fully open
+    const width = (r.panels[0]?.cutSize.widthTicks ?? 0) / IN;
+    expect(x(g, 's1')).toBeCloseTo(home - width, 9);
+    const doors = shower('door-panel');
+    const dg = buildScene(doors, 'colour');
+    const before = x(dg, 'p1');
+    setSlide(dg, doors, 1);
+    expect(x(dg, 'p1')).toBe(before);
   });
 });

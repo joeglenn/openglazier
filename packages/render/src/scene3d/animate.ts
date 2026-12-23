@@ -1,4 +1,4 @@
-import type { SceneGraph } from '@openglazier/core/design-engine';
+import type { DesignResult, SceneGraph } from '@openglazier/core/design-engine';
 import { TICKS_PER_INCH } from '@openglazier/core/units';
 import * as THREE from 'three';
 
@@ -24,5 +24,31 @@ export function setDoorSwing(group: THREE.Group, scene: SceneGraph, t: number): 
     door.quaternion.setFromAxisAngle(axis, THREE.MathUtils.degToRad(k * (s.hinge.swingDeg ?? 90)));
     // Turn about the hinge line, not the panel's origin: p' = a + R(p − a).
     door.position.copy(point).sub(turned.copy(point).applyQuaternion(door.quaternion));
+  }
+}
+
+/**
+ * Slides each slider of a `buildScene` group `t` of the way open (clamped to [0, 1]) along its own
+ * x: a bypass's front panels onto the last one, a lone slider by its own width.
+ */
+// shortcut: a lone slider always parks to the left; carry the park side in the scene when an entrance parks right.
+export function setSlide(
+  group: THREE.Group,
+  r: Pick<DesignResult, 'panels' | 'scene'>,
+  t: number,
+): void {
+  const k = t > 0 ? Math.min(1, t) : 0;
+  const sliders = r.panels.flatMap((p) => {
+    const s = p.role === 'slider' ? r.scene.panels.find((x) => x.panelId === p.id) : undefined;
+    return s ? [{ p, m: s.transform }] : [];
+  });
+  const lastX = sliders.at(-1)?.m[12] ?? 0;
+  for (const { p, m } of sliders) {
+    const panel = group.getObjectByName(`panel:${p.id}`);
+    if (!panel) continue;
+    const [ax = 1, ay = 0, az = 0] = m;
+    const [x = 0, y = 0, z = 0] = [m[12], m[13], m[14]];
+    const travel = k * (sliders.length === 1 ? -p.cutSize.widthTicks / TICKS_PER_INCH : lastX - x);
+    panel.position.set(x + ax * travel, y + ay * travel, z + az * travel);
   }
 }

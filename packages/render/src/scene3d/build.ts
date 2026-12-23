@@ -15,7 +15,7 @@ import {
 import { TICKS_PER_INCH, formatCut, type UnitSystem } from '@openglazier/core/units';
 import * as THREE from 'three';
 
-export { setDoorSwing } from './animate.js';
+export { setDoorSwing, setSlide } from './animate.js';
 
 /** Dimension lines live on their own layer so a viewer toggles them with `camera.layers`. */
 export const DIMENSION_LAYER = 1;
