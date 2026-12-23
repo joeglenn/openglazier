@@ -8,6 +8,15 @@ export {
   type TaxableLine,
 } from './tax.js';
 export { billableSqftQuarters, TICKS2_PER_SQFT, TICKS_PER_FOOT } from './area.js';
+export {
+  priceDesign,
+  type Costing,
+  type CostingLine,
+  type GlassPiece,
+  type PriceOptions,
+  type PricingInput,
+  type PricingWarning,
+} from './price-design.js';
 export { applyStrategy, marginBp } from './strategies.js';
 export type {
   MinBillableArea,
