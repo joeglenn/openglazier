@@ -1,0 +1,125 @@
+import type { DesignResult, Panel } from '@openglazier/core/design-engine';
+import {
+  applyFeatures,
+  bbox,
+  tessellate,
+  type CutoutDef,
+  type Ring,
+  type Vec2,
+} from '@openglazier/core/geometry';
+import { TICKS_PER_INCH, formatCut, type UnitSystem } from '@openglazier/core/units';
+import * as THREE from 'three';
+
+/** Dimension lines live on their own layer so a viewer toggles them with `camera.layers`. */
+export const DIMENSION_LAYER = 1;
+
+export interface SceneOptions {
+  readonly units?: UnitSystem;
+  /** Needed to cut catalog cutouts; without a def a cutout is left uncut. */
+  readonly cutouts?: ReadonlyMap<string, CutoutDef>;
+  /** Glass edge tint (seen through the thickness). */
+  readonly tint?: THREE.ColorRepresentation;
+}
+
+const DIM_OFFSET_IN = 2;
+const HINGE_RADIUS_IN = 0.375;
+const inches = (ticks: number) => ticks / TICKS_PER_INCH;
+const points = (r: Ring) => tessellate(r).map((v) => new THREE.Vector2(inches(v.x), inches(v.y)));
+
+/** The finished glass (notches, clips, holes and cutouts cut in) as a three.js shape in inches. */
+function glassShape(p: Panel, cutouts: ReadonlyMap<string, CutoutDef>): THREE.Shape {
+  const cut = applyFeatures(p.shape, p.features, cutouts).shape;
+  const shape = new THREE.Shape(points(cut.outer));
+  shape.holes.push(...cut.holes.map((h) => new THREE.Path(points(h))));
+  return shape;
+}
+
+function dimension(from: THREE.Vector3, to: THREE.Vector3, label: string, mat: THREE.Material) {
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), mat);
+  line.layers.set(DIMENSION_LAYER);
+  line.userData['label'] = label;
+  return line;
+}
+
+function hinge(id: string, [a, b]: readonly [Vec2, Vec2], mat: THREE.Material): THREE.Mesh {
+  const from = new THREE.Vector3(inches(a.x), inches(a.y), 0);
+  const dir = new THREE.Vector3(inches(b.x), inches(b.y), 0).sub(from);
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(HINGE_RADIUS_IN, HINGE_RADIUS_IN, dir.length()),
+    mat,
+  );
+  mesh.name = `hinge:${id}`;
+  mesh.position.copy(from).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return mesh;
+}
+
+/**
+ * One object per panel, named `panel:<id>`, in inches: an extruded glass mesh (`colour`) or its edges
+ * (`outline`). Materials are shared across panels; the caller disposes geometries and materials.
+ */
+export function buildScene(
+  r: DesignResult,
+  mode: 'colour' | 'outline',
+  { units = 'imperial', cutouts = new Map(), tint = 0x9fd8b8 }: SceneOptions = {},
+): THREE.Group {
+  const glass =
+    mode === 'colour'
+      ? new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          transmission: 0.9,
+          roughness: 0.05,
+          thickness: 0.375,
+          attenuationColor: new THREE.Color(tint),
+          attenuationDistance: 0.5,
+          side: THREE.DoubleSide,
+        })
+      : new THREE.LineBasicMaterial({ color: 0x0b3d4f });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xc0c4c8, metalness: 0.9, roughness: 0.3 });
+  const dimMat = new THREE.LineBasicMaterial({ color: 0x222222 });
+  const transforms = new Map(r.scene.panels.map((s) => [s.panelId, s]));
+
+  const group = new THREE.Group();
+  for (const p of r.panels) {
+    const solid = new THREE.ExtrudeGeometry(glassShape(p, cutouts), {
+      depth: inches(p.glass.thicknessTicks),
+      bevelEnabled: false,
+    });
+    const obj =
+      glass instanceof THREE.LineBasicMaterial
+        ? new THREE.LineSegments(new THREE.EdgesGeometry(solid), glass)
+        : new THREE.Mesh(solid, glass);
+    if (obj instanceof THREE.LineSegments) solid.dispose();
+    obj.name = `panel:${p.id}`;
+    const placed = transforms.get(p.id);
+    if (placed)
+      new THREE.Matrix4()
+        .fromArray(placed.transform)
+        .decompose(obj.position, obj.quaternion, obj.scale);
+
+    const b = bbox(p.shape);
+    const [x0, x1, y0, y1] = [b.minX, b.maxX, b.minY, b.maxY].map(inches) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    obj.add(
+      dimension(
+        new THREE.Vector3(x0, y0 - DIM_OFFSET_IN, 0),
+        new THREE.Vector3(x1, y0 - DIM_OFFSET_IN, 0),
+        formatCut(p.cutSize.widthTicks, 16, units),
+        dimMat,
+      ),
+      dimension(
+        new THREE.Vector3(x0 - DIM_OFFSET_IN, y0, 0),
+        new THREE.Vector3(x0 - DIM_OFFSET_IN, y1, 0),
+        formatCut(p.cutSize.heightTicks, 16, units),
+        dimMat,
+      ),
+    );
+    if (placed?.hinge) obj.add(hinge(p.id, placed.hinge.axis, metal));
+    group.add(obj);
+  }
+  return group;
+}

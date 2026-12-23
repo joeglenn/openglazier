@@ -9,6 +9,11 @@
       "@openglazier/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./scene3d": {
+      "@openglazier/source": "./src/scene3d/build.ts",
+      "types": "./dist/scene3d/build.d.ts",
+      "default": "./dist/scene3d/build.js"
     }
   },
   "scripts": {
@@ -16,10 +21,12 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@openglazier/core": "workspace:*"
+    "@openglazier/core": "workspace:*",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",
+    "@types/three": "^0.188.0",
     "dxf-parser": "^1.1.2",
     "typescript": "catalog:"
   }
