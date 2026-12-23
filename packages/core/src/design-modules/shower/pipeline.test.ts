@@ -89,6 +89,7 @@ const showerish = fc
     ),
     elements: fc.array(element, { minLength: 1, maxLength: 5 }),
     widthTop: fc.option(measure, { nil: undefined }),
+    widthMid: fc.option(measure, { nil: undefined }),
     widthBottom: fc.option(measure, { nil: undefined }),
     heightLeft: fc.option(measure, { nil: undefined }),
     heightRight: fc.option(measure, { nil: undefined }),
@@ -104,6 +105,7 @@ const showerish = fc
     const opening = Object.fromEntries(
       Object.entries({
         widthTop: r.widthTop,
+        widthMid: r.widthMid,
         widthBottom: r.widthBottom,
         heightLeft: r.heightLeft,
         heightRight: r.heightRight,
@@ -161,7 +163,7 @@ describe('shower pipeline (Tasks 1–7)', () => {
         const o = input.opening;
         const widest = Math.max(
           0,
-          ...[o.widthTop, o.widthBottom].map((w) => w?.valueTicks ?? 0),
+          ...[o.widthTop, o.widthMid, o.widthBottom].map((w) => w?.valueTicks ?? 0),
           ...input.elements.map((e) => (e.kind === 'return' ? (e.depth?.valueTicks ?? 0) : 0)),
         );
         const overlap = SHOWER_DEFAULT_RULES.params['shower.sliderOverlapTicks'] ?? 0;

@@ -109,11 +109,11 @@ export function fitToOpening(
     const highest = Math.max(rise(x0 + bl), rise(x0 + br));
     const yl = base + (door ? highest : rise(x0 + bl));
     const yr = base + (door ? highest : rise(x0 + br));
-    if (Math.max(yl, yr) >= top) {
+    if (Math.max(yl, yr) >= top || Math.min(wTop, wBottom) <= 0) {
       diagnostics.push({
         severity: 'error',
         code: 'PANEL_TOO_SMALL',
-        message: `The curb under panel ${p.id} rises to its top line`,
+        message: `Panel ${p.id} has no glass left once it follows the walls and curb`,
         target: { panelId: p.id },
       });
       return undefined;

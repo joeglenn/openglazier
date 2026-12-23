@@ -97,6 +97,15 @@ describe('fitToOpening', () => {
     expect(edgeWidthsTopBottom(p1.shape)).toEqual([35.125 * IN, 34.625 * IN]);
   });
 
+  it('a mid width that leaves the shaped panel no bottom → PANEL_TOO_SMALL, panel dropped', () => {
+    // extra top 70 1/4", so mid needs both ends 35 1/8" in: the 35" bottom goes below zero
+    const r = fit(withWidths(DOOR_PANEL_60, '130', '59 3/4', '59 3/4'));
+    expect(r.diagnostics.map((d) => [d.code, d.target?.panelId])).toEqual([
+      ['PANEL_TOO_SMALL', 'p1'],
+    ]);
+    expect(r.panels.map((p) => p.id)).toEqual(['d1']);
+  });
+
   it('door at both walls → OUT_OF_SQUARE_NO_FIXED_PANEL warning, straight cut', () => {
     const els: ShowerElement[] = [
       { kind: 'door', id: 'd1', hingeOn: 'wall', hingeSide: 'left' },
