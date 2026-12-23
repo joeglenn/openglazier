@@ -119,6 +119,6 @@ test('accepted quote → New PO → Send disabled → tick 3 boxes → Send → 
   const ready = page.getByRole('region', { name: 'Ready to install' });
   await expect(ready.getByRole('link', { name: 'J-000001 · Ensuite shower' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tasks due' })).toContainText('Order glass');
-  await shotTop(page, 'dashboard');
+  await shotTop(page, 'dashboard-cards'); // 'dashboard' is the setup spec's empty one
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
