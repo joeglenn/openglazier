@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../../config.js';
+import type { Actor } from '../audit.js';
 import { csrfFor, type Session, type SessionStore } from '../../modules/account/sessions.js';
 import { ConflictError, ForbiddenError, UnauthorizedError } from '../errors.js';
 import { clientIp, isPrivateClient, requestIsHttps } from './client-ip.js';
@@ -20,6 +21,7 @@ const PRE_SESSION: ReadonlySet<string> = new Set(['POST /api/setup', 'POST /api/
 
 export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /healthz',
+  'GET /readyz',
   'GET /internal/tls-allowed',
   'GET /api/files/:key',
   'GET /api/setup/status',
@@ -74,6 +76,11 @@ export function clearSessionCookies(reply: FastifyReply): void {
     `${SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     `${CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`,
   ]);
+}
+
+/** Who is changing something, for `audit()`. */
+export function actorOf(req: FastifyRequest, config: AuthDeps['config']): Actor {
+  return { actorId: requireSession(req).userId, ip: clientOf(req, config).ip };
 }
 
 /** The session the auth hook attached; only non-public routes have one. */

@@ -1,3 +1,4 @@
+import type { PrismaClient } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -6,12 +7,34 @@ import type { SettingsService } from './modules/account/settings.service.js';
 import { NotFoundError } from './shared/errors.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
 
+const PROBE = new TextEncoder().encode('openglazier readiness probe');
+
+const check = (probe: () => Promise<unknown>): Promise<'ok' | 'error'> =>
+  probe().then(
+    () => 'ok' as const,
+    () => 'error' as const,
+  );
+
 export function healthRoutes(
   app: FastifyInstance,
-  { settings, storage }: { settings: SettingsService; storage: ObjectStorage },
+  deps: { settings: SettingsService; storage: ObjectStorage; prisma: PrismaClient },
 ): void {
+  const { settings, storage, prisma } = deps;
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.get('/healthz', () => ({ status: 'ok' }));
+
+  r.get('/readyz', async (_req, reply) => {
+    const ready = {
+      db: await check(() => prisma.$queryRaw`SELECT 1`),
+      storage: await check(async () =>
+        storage.delete((await storage.put(PROBE, 'text/plain')).key),
+      ),
+      // shortcut: no Chromium pool until Phase 5 (ADR-012); report it once it exists
+      pdf: 'ok' as const,
+    };
+    const ok = Object.values(ready).every((v) => v === 'ok');
+    return reply.code(ok ? 200 : 503).send(ready);
+  });
 
   /** Caddy's on-demand TLS ask: a certificate only for the configured domain. Never proxied. */
   r.get(

@@ -1,0 +1,37 @@
+import type { Prisma } from '@prisma/client';
+import type { Tx } from './db/prisma.js';
+
+/** Money and documents only (spec G4); settings and credentials count as documents. */
+export type AuditAction =
+  | 'settings.company.update'
+  | 'settings.domain.update'
+  | 'auth.password.change'
+  | 'auth.totp.change';
+
+/** Who did it: the owner's id (null from the CLI) and the client IP. */
+export interface Actor {
+  readonly actorId: string | null;
+  readonly ip: string;
+}
+
+/** Runs inside the caller's transaction, so the row exists only if the change commits. */
+export async function audit(
+  tx: Tx,
+  e: {
+    action: AuditAction;
+    entity: string;
+    entityId: string;
+    diff?: Prisma.InputJsonObject;
+  } & Partial<Actor>,
+): Promise<void> {
+  await tx.auditLog.create({
+    data: {
+      action: e.action,
+      entity: e.entity,
+      entityId: e.entityId,
+      diff: e.diff ?? {},
+      actorId: e.actorId ?? null,
+      ip: e.ip ?? null,
+    },
+  });
+}

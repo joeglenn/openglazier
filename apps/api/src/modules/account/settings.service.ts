@@ -6,17 +6,18 @@ import {
   type InstanceSettings,
 } from '@openglazier/contracts';
 import type { PrismaClient } from '@prisma/client';
+import { audit, type Actor } from '../../shared/audit.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
 import type { DnsLookup } from './domain-name.js';
 import { profileColumns } from './setup.service.js';
 
 export interface SettingsService {
   company(): Promise<CompanySettings>;
-  updateCompany(update: CompanySettingsUpdate): Promise<CompanySettings>;
+  updateCompany(update: CompanySettingsUpdate, actor: Actor): Promise<CompanySettings>;
   /** `bytes` are already checked to be PNG or JPEG. */
-  setLogo(bytes: Uint8Array, mime: string): Promise<{ logoUrl: string }>;
+  setLogo(bytes: Uint8Array, mime: string, actor: Actor): Promise<{ logoUrl: string }>;
   instance(): Promise<InstanceSettings>;
-  setDomain(domain: string | null): Promise<InstanceSettings>;
+  setDomain(domain: string | null, actor: Actor): Promise<InstanceSettings>;
   checkDomain(domain: string): Promise<DomainCheckResponse>;
 }
 
@@ -60,20 +61,36 @@ export function createSettingsService(
   return {
     company,
 
-    async updateCompany({ units, timezone, ...rest }) {
+    async updateCompany({ units, timezone, ...rest }, actor) {
       const { id } = await profile();
-      await prisma.companyProfile.update({
-        where: { id },
-        data: { ...profileColumns(rest), units, timezone },
+      const data = { ...profileColumns(rest), units, timezone };
+      await prisma.$transaction(async (tx) => {
+        await tx.companyProfile.update({ where: { id }, data });
+        await audit(tx, {
+          action: 'settings.company.update',
+          entity: 'company_profile',
+          entityId: id,
+          diff: data,
+          ...actor,
+        });
       });
       return company();
     },
 
-    async setLogo(bytes, mime) {
+    async setLogo(bytes, mime, actor) {
       // Old logo files stay: storage is content-addressed and issued documents may point at them.
       const { key } = await storage.put(bytes, mime);
       const { id } = await profile();
-      await prisma.companyProfile.update({ where: { id }, data: { logoKey: key } });
+      await prisma.$transaction(async (tx) => {
+        await tx.companyProfile.update({ where: { id }, data: { logoKey: key } });
+        await audit(tx, {
+          action: 'settings.company.update',
+          entity: 'company_profile',
+          entityId: id,
+          diff: { logoKey: key },
+          ...actor,
+        });
+      });
       return { logoUrl: storage.signedUrl(key, LOGO_URL_TTL_S) };
     },
 
@@ -82,13 +99,22 @@ export function createSettingsService(
       return row === null ? {} : instanceOf(row);
     },
 
-    async setDomain(domain) {
+    async setDomain(domain, actor) {
       const { id } = await settings();
-      const row = await prisma.instanceSettings.update({
-        where: { id },
-        data: { domain, publicBaseUrl: domain === null ? null : `https://${domain}` },
+      return prisma.$transaction(async (tx) => {
+        const row = await tx.instanceSettings.update({
+          where: { id },
+          data: { domain, publicBaseUrl: domain === null ? null : `https://${domain}` },
+        });
+        await audit(tx, {
+          action: 'settings.domain.update',
+          entity: 'instance_settings',
+          entityId: id,
+          diff: { domain },
+          ...actor,
+        });
+        return instanceOf(row);
       });
-      return instanceOf(row);
     },
 
     async checkDomain(domain) {

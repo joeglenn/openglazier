@@ -58,13 +58,13 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     isConfigured: async () => (await setup.status()).configured,
   });
   const settings = createSettingsService(prisma, storage, deps.dns, config.serverPublicIps);
-  void app.register(healthRoutes, { settings, storage });
+  void app.register(healthRoutes, { settings, storage, prisma });
   void app.register(setupRoutes, { setup, config });
   void app.register(authRoutes, {
     auth: createAuthService(prisma, sessions, clock, config.encryptionKey),
     sessions,
     config,
   });
-  void app.register(settingsRoutes, { settings });
+  void app.register(settingsRoutes, { settings, config });
   return app;
 }

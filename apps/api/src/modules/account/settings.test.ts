@@ -78,6 +78,24 @@ describe('company settings', () => {
     expect((await get('/api/settings/company')).json()).toEqual(next);
   });
 
+  it('PUT is audited with what was saved', async () => {
+    await send('PUT', '/api/settings/company', {
+      name: 'New Name',
+      units: 'metric',
+      currency: 'CAD',
+      timezone: 'UTC',
+    });
+    const rows = await db.prisma.auditLog.findMany();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      action: 'settings.company.update',
+      entity: 'company_profile',
+      ip: '127.0.0.1',
+      diff: { name: 'New Name', units: 'metric', timezone: 'UTC' },
+    });
+    expect(rows[0]?.actorId).toBe((await db.prisma.user.findFirstOrThrow()).id);
+  });
+
   it('PUT with USD → 400 at path currency', async () => {
     const r = await send('PUT', '/api/settings/company', {
       units: 'imperial',
@@ -152,6 +170,14 @@ describe('domain', () => {
       { domain: 'shop.example.com', publicBaseUrl: 'https://shop.example.com' },
     ]);
     expect((await get('/api/settings/instance')).json()).toEqual(r.json());
+  });
+
+  it('a domain change is audited', async () => {
+    await putDomain('shop.example.com');
+    expect(await db.prisma.auditLog.findFirstOrThrow()).toMatchObject({
+      action: 'settings.domain.update',
+      diff: { domain: 'shop.example.com' },
+    });
   });
 
   it('PUT with something that is not a domain → 400 at path domain', async () => {

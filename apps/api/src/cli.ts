@@ -33,7 +33,7 @@ async function resetPassword(email: string | undefined, io: CliIo): Promise<numb
     io.print(`The new password needs at least ${PASSWORD_MIN_LENGTH} characters.`);
     return 1;
   }
-  await io.prisma.$transaction((tx) => setPassword(tx, user.id, password));
+  await io.prisma.$transaction((tx) => setPassword(tx, user.id, password, { actorId: null }));
   io.print('Password reset. Every session is signed out.');
   return 0;
 }

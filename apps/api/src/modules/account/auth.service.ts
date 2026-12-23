@@ -1,4 +1,5 @@
-import type { PrismaClient, User } from '@prisma/client';
+import type { Prisma, PrismaClient, User } from '@prisma/client';
+import { audit, type Actor } from '../../shared/audit.js';
 import { open, seal } from '../../shared/crypto.js';
 import type { Tx } from '../../shared/db/prisma.js';
 import {
@@ -70,18 +71,45 @@ export interface AuthService {
     client: { ip: string; userAgent: string },
   ): Promise<{ token: string; csrf: string }>;
   enrollTotp(userId: string): Promise<{ otpauthUrl: string; secret: string }>;
-  confirmTotp(userId: string, code: string): Promise<void>;
-  disableTotp(userId: string, password: string): Promise<void>;
+  confirmTotp(userId: string, code: string, ip: string): Promise<void>;
+  disableTotp(userId: string, password: string, ip: string): Promise<void>;
 }
 
 /** Sets the password, signs every session out and clears the lockout (CLI and Settings). */
-export async function setPassword(tx: Tx, userId: string, password: string): Promise<void> {
+export async function setPassword(
+  tx: Tx,
+  userId: string,
+  password: string,
+  actor: Partial<Actor>,
+): Promise<void> {
   await tx.user.update({
     where: { id: userId },
     data: { passwordHash: await hashPassword(password) },
   });
   await tx.session.deleteMany({ where: { userId } });
   await tx.loginAttempt.deleteMany();
+  await audit(tx, { action: 'auth.password.change', entity: 'users', entityId: userId, ...actor });
+}
+
+/** TOTP on or off, audited in the same transaction. */
+async function setTotp(
+  prisma: PrismaClient,
+  userId: string,
+  data: Prisma.UserUpdateInput & { totpEnabled: boolean },
+  ip: string,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data });
+    const diff = { enabled: data.totpEnabled };
+    await audit(tx, {
+      action: 'auth.totp.change',
+      entity: 'users',
+      entityId: userId,
+      diff,
+      actorId: userId,
+      ip,
+    });
+  });
 }
 
 const invalid = () =>
@@ -149,7 +177,7 @@ export function createAuthService(
         throw fieldError('currentPassword', 'Current password is wrong');
       }
       return prisma.$transaction(async (tx) => {
-        await setPassword(tx, userId, req.newPassword);
+        await setPassword(tx, userId, req.newPassword, { actorId: userId, ip: client.ip });
         return sessions.create(tx, userId, client, clock());
       });
     },
@@ -165,24 +193,26 @@ export function createAuthService(
       return { otpauthUrl: totpFor(secret, user.email).toString(), secret };
     },
 
-    async confirmTotp(userId, code) {
+    async confirmTotp(userId, code, ip) {
       const user = await owner(userId);
       if (user.totpEnabled || user.totpSecretEnc === null) {
         throw new ConflictError('Start two-factor setup first.');
       }
       if (!(await useTotp(user, code, clock()))) throw fieldError('code', 'That code is wrong');
-      await prisma.user.update({ where: { id: userId }, data: { totpEnabled: true } });
+      await setTotp(prisma, userId, { totpEnabled: true }, ip);
     },
 
-    async disableTotp(userId, password) {
+    async disableTotp(userId, password, ip) {
       const user = await owner(userId);
       if (!(await verifyPassword(user.passwordHash, password))) {
         throw fieldError('password', 'Password is wrong');
       }
-      await prisma.user.update({
-        where: { id: userId },
-        data: { totpEnabled: false, totpSecretEnc: null, totpLastStep: null },
-      });
+      await setTotp(
+        prisma,
+        userId,
+        { totpEnabled: false, totpSecretEnc: null, totpLastStep: null },
+        ip,
+      );
     },
   };
 }

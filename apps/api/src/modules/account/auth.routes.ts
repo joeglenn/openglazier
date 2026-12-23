@@ -55,12 +55,12 @@ export function authRoutes(
   r.post('/api/auth/totp/enroll', (req) => auth.enrollTotp(requireSession(req).userId));
 
   r.post('/api/auth/totp/confirm', { schema: { body: TotpConfirmSchema } }, async (req, reply) => {
-    await auth.confirmTotp(requireSession(req).userId, req.body.code);
+    await auth.confirmTotp(requireSession(req).userId, req.body.code, clientOf(req, config).ip);
     return reply.code(204).send();
   });
 
   r.post('/api/auth/totp/disable', { schema: { body: TotpDisableSchema } }, async (req, reply) => {
-    await auth.disableTotp(requireSession(req).userId, req.body.password);
+    await auth.disableTotp(requireSession(req).userId, req.body.password, clientOf(req, config).ip);
     return reply.code(204).send();
   });
 }

@@ -3,7 +3,9 @@ import { CompanySettingsUpdateSchema, LOGO_MAX_BYTES } from '@openglazier/contra
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { Config } from '../../config.js';
 import { fieldError } from '../../shared/errors.js';
+import { actorOf } from '../../shared/http/auth-hook.js';
 import { normaliseDomain } from './domain-name.js';
 import type { SettingsService } from './settings.service.js';
 
@@ -28,14 +30,14 @@ const TypedDomain = z.string().transform((s, ctx) => {
 
 export async function settingsRoutes(
   app: FastifyInstance,
-  { settings }: { settings: SettingsService },
+  { settings, config }: { settings: SettingsService; config: Config },
 ): Promise<void> {
   await app.register(multipart, { limits: { fileSize: LOGO_MAX_BYTES, files: 1 } });
   const r = app.withTypeProvider<ZodTypeProvider>();
 
   r.get('/api/settings/company', () => settings.company());
   r.put('/api/settings/company', { schema: { body: CompanySettingsUpdateSchema } }, (req) =>
-    settings.updateCompany(req.body),
+    settings.updateCompany(req.body, actorOf(req, config)),
   );
 
   r.put('/api/settings/company/logo', async (req) => {
@@ -44,7 +46,7 @@ export async function settingsRoutes(
     const bytes = await file.toBuffer(); // throws 413 past LOGO_MAX_BYTES
     const mime = sniffImage(bytes);
     if (mime === undefined) throw fieldError('file', 'Logo must be a PNG or JPEG');
-    return settings.setLogo(bytes, mime);
+    return settings.setLogo(bytes, mime, actorOf(req, config));
   });
 
   r.get('/api/settings/instance', () => settings.instance());
@@ -56,6 +58,6 @@ export async function settingsRoutes(
   r.put(
     '/api/settings/domain',
     { schema: { body: z.object({ domain: TypedDomain.nullable() }) } },
-    (req) => settings.setDomain(req.body.domain),
+    (req) => settings.setDomain(req.body.domain, actorOf(req, config)),
   );
 }

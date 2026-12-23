@@ -138,6 +138,11 @@ describe('TOTP', () => {
     ).toBe(204);
     const user = await db.prisma.user.findFirstOrThrow();
     expect([user.totpEnabled, user.totpSecretEnc]).toEqual([false, null]);
+    const changes = await db.prisma.auditLog.findMany({
+      where: { action: 'auth.totp.change' },
+      orderBy: { at: 'asc' },
+    });
+    expect(changes.map((c) => c.diff)).toEqual([{ enabled: true }, { enabled: false }]);
     expect((await login(OWNER.password)).statusCode).toBe(200);
   });
 });
@@ -172,6 +177,10 @@ describe('password change', () => {
     ]);
     expect((await login(OWNER.password)).statusCode).toBe(401);
     expect((await login(NEW)).statusCode).toBe(200);
+    const row = await db.prisma.auditLog.findFirstOrThrow({
+      where: { action: 'auth.password.change' },
+    });
+    expect(JSON.stringify(row)).not.toContain(NEW);
   });
 });
 
