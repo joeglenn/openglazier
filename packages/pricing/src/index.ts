@@ -28,6 +28,7 @@ export type {
   Strategy,
   TargetKind,
 } from './types.js';
+export { diffBooks, type LineChange, type PriceDiff } from './import/diff.js';
 export { normaliseHeader, parseMoneyCell, slug } from './import/cells.js';
 export {
   ImportFormatError,
