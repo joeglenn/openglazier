@@ -60,4 +60,4 @@ Owner: the procurement context (`apps/api/src/modules/procurement`, Phase 6 Task
 
 - v1 (Phase 6): first version.
 - v1.1 (Phase 6 lane C): as built — receive replays are no-ops whatever their version; refresh's `422 PO_LINE_STALE`; rework's `400`; send's check order; DXF labels; which job items become lines.
-- v1.2 (Phase 6 Task 21): `actualMarginBp` is null until something is received; refreshing a hardware line matches its SKU and cut length.
+- v1.2 (Phase 6 Task 21): `actualMarginBp` is null until something is received; refreshing a hardware line matches its SKU and cut length (or the SKU's only length).
