@@ -213,8 +213,15 @@ describe('DXF preview', () => {
       units: () => Promise.resolve('imperial'),
       timeoutMs: 1,
     });
-    await expect(
-      svc.preview({ fileName: 'm.dxf', bytes: fixture('spline-in.dxf') }, '{}'),
-    ).rejects.toMatchObject({ code: 'CPU_TIMEOUT', status: 422 });
+    // 20 000 LINEs: far more than 1 ms of reading on any machine.
+    const lines = Array.from(
+      { length: 20_000 },
+      (_, i) => `0\nLINE\n8\n0\n10\n${String(i)}\n20\n0\n11\n${String(i)}\n21\n1\n`,
+    );
+    const bytes = Buffer.from(`0\nSECTION\n2\nENTITIES\n${lines.join('')}0\nENDSEC\n0\nEOF\n`);
+    await expect(svc.preview({ fileName: 'm.dxf', bytes }, '{}')).rejects.toMatchObject({
+      code: 'CPU_TIMEOUT',
+      status: 422,
+    });
   });
 });

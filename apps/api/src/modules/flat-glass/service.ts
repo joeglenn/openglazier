@@ -102,6 +102,8 @@ export function createFlatGlassService(deps: FlatGlassDeps): FlatGlassService {
 
     async preview(file, profileJson) {
       const profile = parseUnder('profile', DxfImportProfile, parseJson('profile', profileJson));
+      // shortcut: a file that then fails to read stays stored (once, by sha256); sweep keys no
+      // design references if storage ever matters.
       const { key } = await storage.put(file.bytes, 'application/dxf');
       // The design input caps fileName at 255 characters.
       const source = { fileKey: key, fileName: file.fileName.slice(0, 255) || 'upload.dxf' };
