@@ -42,6 +42,7 @@ import {
   DesignUpdateSchema,
   DxfImportProfileDtoSchema,
   DxfImportProfileInputSchema,
+  DxfPreviewSchema,
   PanelLibraryItemDtoSchema,
   PanelLibraryItemInputSchema,
   DomainCheckRequestSchema,
@@ -714,6 +715,25 @@ describe('auth-setup contract v1.3', () => {
       'flat-glass',
       [],
     ]);
+    const dxf = (f: string) =>
+      Buffer.concat([
+        Buffer.from(
+          '--d\r\nContent-Disposition: form-data; name="profile"\r\n\r\n{}\r\n' +
+            '--d\r\nContent-Disposition: form-data; name="file"; filename="m.dxf"\r\n\r\n',
+        ),
+        readFileSync(join(import.meta.dirname, '../../../fixtures/dxf', f)),
+        Buffer.from('\r\n--d--\r\n'),
+      ]);
+    const upload = (f: string) => ({
+      method: 'POST' as const,
+      url: '/api/dxf-imports/preview',
+      payload: dxf(f),
+      headers: { 'content-type': 'multipart/form-data; boundary=d' },
+      auth,
+    });
+    const preview = await ok(upload('lwpoly-arch-in.dxf'), 200, DxfPreviewSchema);
+    expect(preview.pieces).toHaveLength(1);
+    await problem(upload('corrupt-truncated.dxf'), 422, 'DXF_CORRUPT');
   });
 
   it('sales v1: jobs and job items; catalog v1.1: item categories', async () => {

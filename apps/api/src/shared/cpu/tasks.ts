@@ -4,10 +4,25 @@ import {
   type Panel,
   type SolveContext,
 } from '@openglazier/core/design-engine';
-import { DESIGN_MODULES, solveById } from '@openglazier/core/design-modules';
+import {
+  DESIGN_MODULES,
+  flatInputFromImport,
+  solveById,
+  type FlatGlassInput,
+} from '@openglazier/core/design-modules';
 import type { RawTable } from '@openglazier/pricing';
-import { drawPanelSvg, writeDxf, type DrawingOptions, type DxfOptions } from '@openglazier/render';
+import {
+  drawPanelSvg,
+  DxfReadError,
+  readDxf,
+  writeDxf,
+  type DrawingOptions,
+  type DxfImportProfile,
+  type DxfOptions,
+  type DxfPreview,
+} from '@openglazier/render';
 import { readCsv, readPdf, readXlsx } from '../../modules/catalog/readers.js';
+import { DomainError } from '../errors.js';
 
 /** CPU-bound work run in the Piscina pool; the context's Maps cross the thread by structured clone. */
 export interface CpuTasks {
@@ -41,6 +56,19 @@ export interface CpuTasks {
     readonly in: { readonly panels: readonly Panel[]; readonly opts: DxfOptions };
     readonly out: string;
   };
+  readonly 'dxf.import': {
+    readonly in: {
+      readonly bytes: Uint8Array;
+      readonly profile: DxfImportProfile;
+      readonly source: NonNullable<FlatGlassInput['source']>;
+      readonly ctx: SolveContext;
+    };
+    readonly out: DxfPreview & {
+      readonly input: FlatGlassInput | null;
+      readonly result: DesignResult | null;
+      readonly resultHash: string | null;
+    };
+  };
 }
 
 export const cpuTaskImpls: {
@@ -68,4 +96,19 @@ export const cpuTaskImpls: {
   },
   'svg.draw': ({ panel, opts }) => drawPanelSvg(panel, opts),
   'dxf.write': ({ panels, opts }) => writeDxf(panels, opts),
+  'dxf.import': ({ bytes, profile, source, ctx }) => {
+    let preview: DxfPreview;
+    try {
+      preview = readDxf(new TextDecoder('utf-8').decode(bytes), profile);
+    } catch (err) {
+      if (err instanceof DxfReadError) throw new DomainError(err.code, err.message);
+      throw err;
+    }
+    if (preview.pieces.length === 0 || preview.diagnostics.some((d) => d.severity === 'error'))
+      return { ...preview, input: null, result: null, resultHash: null };
+    const { glass, edgework } = profile;
+    const input = flatInputFromImport(preview.pieces, { glass, edgework, source });
+    const result = solveById('flat-glass', input, ctx);
+    return { ...preview, input, result, resultHash: resultHash(result) };
+  },
 };

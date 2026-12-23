@@ -9,7 +9,7 @@ import type { ImportService, Upload } from './import.service.js';
 import { IdParams } from './routes.js';
 
 /** Text fields and the one file of a multipart form, in any order. */
-async function readForm(req: FastifyRequest) {
+export async function readForm(req: FastifyRequest) {
   const fields = new Map<string, string>();
   let file: Upload | undefined;
   for await (const part of req.parts()) {

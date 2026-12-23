@@ -1,7 +1,11 @@
-import { ProblemSchema } from '@openglazier/contracts';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { DxfPreviewSchema, ProblemSchema } from '@openglazier/contracts';
+import { DESIGN_DEFAULT_RULES } from '@openglazier/core/design-modules';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import { buildDbTestApp, completeSetup, type Auth, type DbTestApp } from '../../test-app.js';
+import { createFlatGlassService } from './service.js';
 
 const IN = 8128;
 let db: TestDb;
@@ -107,5 +111,110 @@ describe('panel library', () => {
     expect((await send('PUT', `/api/panel-library/${item.id}`, put)).statusCode).toBe(200);
     expect((await send('PUT', `/api/panel-library/${item.id}`, put)).statusCode).toBe(409);
     expect((await send('DELETE', `/api/panel-library/${item.id}`)).statusCode).toBe(204);
+  });
+});
+
+/** SYNTHETIC fixtures (fixtures/dxf/README.md); TODO(real-data): the owner's Flexijet exports. */
+const fixture = (f: string) =>
+  readFileSync(new URL(`../../../../../fixtures/dxf/${f}`, import.meta.url));
+const boundary = 'dxf';
+const form = (file: Buffer | undefined, profile = '{}') =>
+  Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="profile"\r\n\r\n${profile}\r\n`,
+    ),
+    ...(file
+      ? [
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="m.dxf"\r\nContent-Type: application/dxf\r\n\r\n`,
+          ),
+          file,
+          Buffer.from('\r\n'),
+        ]
+      : []),
+    Buffer.from(`--${boundary}--\r\n`),
+  ]);
+const preview = (file: Buffer | undefined, profile?: string) =>
+  t.app.inject({
+    method: 'POST',
+    url: '/api/dxf-imports/preview',
+    cookies: auth.cookies,
+    headers: { ...auth.headers, 'content-type': `multipart/form-data; boundary=${boundary}` },
+    payload: form(file, profile),
+  });
+const problemCode = (res: { json: () => unknown }) => ProblemSchema.parse(res.json()).code;
+
+describe('DXF preview', () => {
+  it('lwpoly-arch-in.dxf → 1 piece cut 292608 × 536448; the file is stored under its sha256', async () => {
+    const bytes = fixture('lwpoly-arch-in.dxf');
+    const res = await preview(bytes);
+    expect(res.statusCode).toBe(200);
+    const p = DxfPreviewSchema.parse(res.json());
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    expect(p.source).toEqual({ fileKey: sha, fileName: 'm.dxf' });
+    expect(await t.deps.storage.head(sha)).toMatchObject({ bytes: bytes.byteLength });
+    expect([p.units.used, p.pieces.length, p.diagnostics]).toEqual(['in', 1, []]);
+    expect(p.input).toMatchObject({ mode: 'pieces', source: { kind: 'dxf', fileKey: sha } });
+    expect(p.result?.panels.map((x) => x['cutSize'])).toEqual([
+      { widthTicks: 292608, heightTicks: 536448 },
+    ]);
+  });
+
+  it('"Create design": POST /api/designs with the preview input stores the preview resultHash', async () => {
+    const p = DxfPreviewSchema.parse((await preview(fixture('lwpoly-arch-in.dxf'))).json());
+    const res = await send('POST', '/api/designs', {
+      moduleId: 'flat-glass',
+      input: p.input,
+      clientHash: p.resultHash,
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({
+      moduleId: 'flat-glass',
+      resultHash: p.resultHash,
+      clientHashMatches: true,
+      rules: DESIGN_DEFAULT_RULES,
+    });
+  });
+
+  it.each([
+    ['corrupt-truncated.dxf', fixture('corrupt-truncated.dxf'), 'DXF_CORRUPT'],
+    ['AC1032 bytes', Buffer.from('AC1032\u0000\u0000binary'), 'DXF_IS_DWG'],
+  ])('%s → 422 %s', async (_, bytes, code) => {
+    const res = await preview(bytes);
+    expect([res.statusCode, problemCode(res)]).toEqual([422, code]);
+  });
+
+  it('vertical-plane-in.dxf (per-entity errors only) → 200, DXF_NOT_FLAT, input null', async () => {
+    const p = DxfPreviewSchema.parse((await preview(fixture('vertical-plane-in.dxf'))).json());
+    expect(p.diagnostics.map((d) => d.code)).toContain('DXF_NOT_FLAT');
+    expect([p.input, p.result, p.resultHash]).toEqual([null, null, null]);
+  });
+
+  it('no file, or a profile that is not a profile → 400 at that field', async () => {
+    const none = await preview(undefined);
+    expect([none.statusCode, paths(none)]).toEqual([400, ['file']]);
+    const bad = await preview(fixture('lwpoly-arch-in.dxf'), '{"units":"yd"}');
+    expect([bad.statusCode, paths(bad)]).toEqual([400, ['profile.units']]);
+    const junk = await preview(fixture('lwpoly-arch-in.dxf'), '{');
+    expect([junk.statusCode, paths(junk)]).toEqual([400, ['profile']]);
+  });
+
+  it('a file over 10 MiB → 413', async () => {
+    const res = await preview(Buffer.alloc(10 * 1024 * 1024 + 1, 0x20));
+    expect([res.statusCode, problemCode(res)]).toEqual([413, 'REQUEST_REJECTED']);
+  });
+
+  it('a read over the time limit → CPU_TIMEOUT', async () => {
+    const svc = createFlatGlassService({
+      prisma: db.prisma,
+      cpu: t.deps.cpu,
+      storage: t.deps.storage,
+      activeRules: () => DESIGN_DEFAULT_RULES,
+      units: () => Promise.resolve('imperial'),
+      timeoutMs: 1,
+    });
+    await expect(
+      svc.preview({ fileName: 'm.dxf', bytes: fixture('spline-in.dxf') }, '{}'),
+    ).rejects.toMatchObject({ code: 'CPU_TIMEOUT', status: 422 });
   });
 });

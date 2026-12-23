@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { DEFAULT_RULES, resultHash, type RuleSet } from '@openglazier/core/design-engine';
 import {
+  DESIGN_DEFAULT_RULES,
   DESIGN_MODULES,
   GENERIC_SHOWER_CATALOG,
   SHOWER_DEFAULT_RULES,
@@ -71,7 +72,7 @@ describe('design context', () => {
       TEMPLATE_20x30,
       HASH_20x30,
       1,
-      SHOWER_DEFAULT_RULES, // the seeded active rules: the defaults plus the shower's
+      DESIGN_DEFAULT_RULES, // the seeded active rules: the defaults plus every module's params
       0,
     ]);
     expect(row.result).toMatchObject({ panels: [{ cutSize: { widthTicks: 20 * IN } }] });

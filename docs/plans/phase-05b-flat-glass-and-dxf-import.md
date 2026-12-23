@@ -1048,6 +1048,14 @@ Expected: PASS. depcheck stays green: `routes.ts` imports no design module.
 git add apps/api && git commit -m "feat(flat-glass): DXF preview through the CpuPool (parse + solve), file kept in storage, merged default rules"
 ```
 
+### Deviations (Tasks 8–10, as built)
+
+- The writer emits one handle (`5` / `2`) on the LAYER table head, so ezdxf's `recover` and `audit` report 0 errors and 0 fixes; `audit.py` allows no fixes at all (no `ALLOWED_FIXES`). `scripts/dxf-audit.sh` audits 12 files: 4 goldens and the 8 readable fixtures.
+- The round trip checks every flat-glass **and** shower template panel by panel (each vertex within 1 tick, bulges within 1e-9, drilled holes exact, cut-out count), which is stronger than the area check.
+- Profiles and pieces are validated in `service.ts` (contracts may import only `core/units`, and routes may not import design modules) and stored with their defaults filled in. The service reuses catalog's `resource`, `crudRoutes` and `readForm`, now exported.
+- `DxfPreviewDto.source` is `{ fileKey, fileName }`; `input.source` adds `kind: "dxf"`. The file name is cut to 255 characters (the input schema's cap). `profile` is a required form field (send `{}` for the defaults). Over 10 MiB answers `413 REQUEST_REJECTED`, as the other uploads do.
+- The preview solves with the same `activeRules`, `units` and catalogue as `POST /api/designs`, so its `resultHash` is the saved one (tested).
+
 ---
 
 ## Lane D: web

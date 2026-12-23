@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { SHOWER_DEFAULT_RULES } from '@openglazier/core/design-modules';
+import { DESIGN_DEFAULT_RULES } from '@openglazier/core/design-modules';
 import type { PrismaClient } from '@prisma/client';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -102,16 +102,18 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   void app.register(settingsRoutes, { settings, config });
   const catalog = createCatalogService(prisma, storage);
+  // shortcut: the seeded defaults (the engine's plus every module's params) are the active rules
+  // until Settings can edit them.
+  const activeRules = () => DESIGN_DEFAULT_RULES;
+  const units = async () => (await settings.company()).units;
   const designs = createDesignService({
     repo: createDesignRepo(prisma),
     cpu: deps.cpu,
     log: deps.log,
-    // shortcut: the seeded defaults (the engine's plus the shower's) are the active rules until
-    // Settings can edit them.
-    activeRules: () => SHOWER_DEFAULT_RULES,
+    activeRules,
     activeBooks: () => catalog.activeBooks(),
     priceOptions: async () => toPriceOptions(await readQuotingSettings(prisma), null),
-    units: async () => (await settings.company()).units,
+    units,
   });
   void app.register(designRoutes, { designs });
   void app.register(catalogRoutes, { catalog });
@@ -119,7 +121,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     imports: createImportService(prisma, cpu, storage, clock),
     config,
   });
-  void app.register(flatGlassRoutes, { flat: createFlatGlassService(prisma) });
+  void app.register(flatGlassRoutes, {
+    flat: createFlatGlassService({ prisma, cpu, storage, activeRules, units }),
+  });
   // ── sales (Phase 5a lane C)
   const quotes = createQuoteService({
     prisma,

@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { DEFAULT_RULES, resultHash } from '@openglazier/core/design-engine';
 import {
+  DESIGN_DEFAULT_RULES,
   DESIGN_MODULES,
+  FLAT_DEFAULT_RULES,
   GENERIC_SHOWER_CATALOG,
   SHOWER_DEFAULT_RULES,
   solveById,
@@ -17,12 +20,22 @@ const ctx = {
   catalog: { cutouts: new Map(), hardware: new Map() },
   units: 'imperial',
 } as const;
-// What the shower designer page solves with in the browser worker.
-const showerCtx = {
-  rules: SHOWER_DEFAULT_RULES,
+// What a new design solves with on the server (app.ts and save-design.ts).
+const serverCtx = {
+  rules: DESIGN_DEFAULT_RULES,
   catalog: GENERIC_SHOWER_CATALOG,
   units: 'imperial',
 } as const;
+/** The core module tests' pinned hashes: the server must reproduce them. */
+const golden = (file: string) =>
+  (
+    JSON.parse(
+      readFileSync(
+        new URL(`../../../../../packages/core/src/design-modules/${file}`, import.meta.url),
+        'utf8',
+      ),
+    ) as { hashes: Record<string, string> }
+  ).hashes;
 
 describe('hash parity', () => {
   it('the server CpuPool and the browser worker code give the same hash', async () => {
@@ -36,12 +49,34 @@ describe('hash parity', () => {
     expect([server.hash, server.moduleVersion]).toEqual([browser, 1]);
   });
 
+  const showerGolden = golden('shower/__golden__/shower.json');
   it.each(DESIGN_MODULES.shower.templates().map((t) => [t.id, t.input] as const))(
-    'shower template %s: same hash in the CpuPool and the browser worker code, no errors',
-    async (_, input) => {
-      const server = await pool.run('design.solve', { moduleId: 'shower', input, ctx: showerCtx });
-      const browser = resultHash(solveById('shower', input, showerCtx));
+    'shower template %s: the server (merged rules) gives the browser hash (shower rules) and the golden',
+    async (id, input) => {
+      const server = await pool.run('design.solve', { moduleId: 'shower', input, ctx: serverCtx });
+      const browser = resultHash(
+        solveById('shower', input, { ...serverCtx, rules: SHOWER_DEFAULT_RULES }),
+      );
       expect([server.hash, server.moduleVersion]).toEqual([browser, 2]);
+      expect(server.hash).toBe(showerGolden[id]);
+      expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    },
+  );
+
+  const flatGolden = golden('flat-glass/__golden__/flat-glass.json');
+  it.each(DESIGN_MODULES['flat-glass'].templates().map((t) => [t.id, t.input] as const))(
+    'flat-glass template %s: the server (merged rules) gives the browser hash (flat rules) and the golden',
+    async (id, input) => {
+      const server = await pool.run('design.solve', {
+        moduleId: 'flat-glass',
+        input,
+        ctx: serverCtx,
+      });
+      const browser = resultHash(
+        solveById('flat-glass', input, { ...serverCtx, rules: FLAT_DEFAULT_RULES }),
+      );
+      expect([server.hash, server.moduleVersion]).toEqual([browser, 1]);
+      expect(server.hash).toBe(flatGolden[id]);
       expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     },
   );
