@@ -76,7 +76,7 @@ export function FormError({
     return (
       <Alert role="alert" color="red" title="HTTPS required">
         Signing in from outside your own network needs HTTPS.{' '}
-        <Anchor href={`https://${location.host}${location.pathname}`}>
+        <Anchor href={`https://${location.hostname}${location.pathname}`}>
           Open the secure address
         </Anchor>
         .

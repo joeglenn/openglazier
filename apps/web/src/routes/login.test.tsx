@@ -48,5 +48,10 @@ describe('login', () => {
     renderApp('/login');
     await signIn();
     expect(await screen.findByRole('alert')).toHaveTextContent(/https/i);
+    // Same host on the default HTTPS port: the plain-HTTP dev port must not carry over.
+    expect(screen.getByRole('link', { name: /secure address/i })).toHaveAttribute(
+      'href',
+      'https://localhost/', // memory history leaves window.location at /
+    );
   });
 });
