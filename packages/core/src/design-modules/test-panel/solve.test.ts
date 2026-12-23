@@ -46,7 +46,9 @@ describe('test-panel', () => {
   });
 
   it('a module that is not registered yet → MODULE_UNKNOWN', () => {
-    expect(solveById('shower', {}, ctx).diagnostics.map((d) => d.code)).toEqual(['MODULE_UNKNOWN']);
+    expect(solveById('railing', {}, ctx).diagnostics.map((d) => d.code)).toEqual([
+      'MODULE_UNKNOWN',
+    ]);
   });
 
   it('feature and validation diagnostics carry the panel id', () => {
