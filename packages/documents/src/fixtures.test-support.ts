@@ -1,3 +1,4 @@
+import type { RunSheetVisit } from './run-sheet.js';
 import type { PurchaseOrder, WorkOrder } from '@openglazier/contracts';
 import type { Branding } from './layout.js';
 
@@ -87,3 +88,44 @@ export const SYNTHETIC_WO: WorkOrder = {
   issuedAt: '2026-12-02T03:00:00.000Z',
   completedAt: null,
 };
+
+/**
+ * SYNTHETIC: one crew day, listed out of order. Instants are UTC; the run sheet prints them in
+ * BRANDING.timezone. TODO(real-data): a real day once the owner schedules on OpenGlazier.
+ */
+export const SYNTHETIC_DAY: readonly RunSheetVisit[] = [
+  {
+    startsAt: '2027-01-11T20:00:00.000Z',
+    endsAt: '2027-01-11T21:30:00.000Z',
+    arrivalTo: '2027-01-11T21:00:00.000Z',
+    kind: 'service',
+    workOrderNumber: 'WO-000012',
+    jobNumber: 'J-000009',
+    customer: 'Smith & Sons <Ltd>',
+    phone: null,
+    address: null,
+    access: '',
+    crew: ['Ana'],
+    highlight: '',
+    notes: 'Adjust the door <sweep>.',
+    items: [],
+    status: 'CHANGE_REQUESTED',
+  },
+  {
+    startsAt: '2027-01-11T15:00:00.000Z',
+    endsAt: '2027-01-11T19:00:00.000Z',
+    arrivalTo: '2027-01-11T17:00:00.000Z',
+    kind: 'install',
+    workOrderNumber: 'WO-000003',
+    jobNumber: 'J-000007',
+    customer: 'Example Homes',
+    phone: '+1 403 555 0100',
+    address: '12 Main St & 3 Ave, Calgary AB',
+    access: 'Lockbox code from the office; dog in yard',
+    crew: ['Ana', 'Bo'],
+    highlight: 'Glass is 3/8" low-iron: two people to carry',
+    notes: '',
+    items: ['Main bath shower', 'Hall mirror'],
+    status: 'CONFIRMED',
+  },
+];
