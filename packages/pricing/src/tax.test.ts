@@ -20,8 +20,8 @@ describe('computeTax', () => {
 
   it('rounds per line or once per tax code on the invoice', () => {
     const lines = [line(10, GST), line(10, GST), line(10, GST)];
-    // Each line: 0.5¢ → 0¢ (half-even). Invoice: 30¢ × 5% = 1.5¢ → 2¢.
-    expect(computeTax(lines, 'per-line').cents).toBe(0n);
+    // Each line: 0.5¢ → 1¢ (half-up, CRA). Invoice: 30¢ × 5% = 1.5¢ → 2¢.
+    expect(computeTax(lines, 'per-line').cents).toBe(3n);
     expect(computeTax(lines, 'per-invoice').cents).toBe(2n);
   });
 
@@ -36,17 +36,9 @@ describe('computeTax', () => {
     expect(computeTax([line(12345, GST), line(-2345, GST)], 'per-invoice').cents).toBe(500n);
   });
 
-  it('returns zero in the requested currency for no lines', () => {
-    const tax = computeTax([], 'per-invoice', 'USD');
-    expect(tax.isZero()).toBe(true);
-    expect(tax.currency).toBe('USD');
-    expect(computeTax([], 'per-line').currency).toBe('CAD');
-  });
-
-  it('uses the currency of the lines', () => {
-    const usd: TaxableLine = { amount: Money.cents(1000, 'USD'), taxCodes: [GST] };
-    expect(computeTax([usd], 'per-line').currency).toBe('USD');
-    expect(computeTax([usd], 'per-invoice').currency).toBe('USD');
+  it('returns zero for no lines', () => {
+    expect(computeTax([], 'per-invoice').isZero()).toBe(true);
+    expect(computeTax([], 'per-line').isZero()).toBe(true);
   });
 
   it('rejects two tax codes sharing an id with different rates', () => {

@@ -1,4 +1,4 @@
-import { Money, type Currency } from '@openglazier/core/units';
+import { Money } from '@openglazier/core/units';
 
 export interface TaxCode {
   readonly id: string;
@@ -23,12 +23,8 @@ function checkRate(code: TaxCode): void {
   if (code.rateBp < 0n) throw new RangeError(`Tax code ${code.id} has a negative rate`);
 }
 
-export function computeTax(
-  lines: readonly TaxableLine[],
-  policy: TaxPolicy,
-  currency: Currency = lines[0]?.amount.currency ?? 'CAD',
-): Money {
-  const zero = Money.zero(currency);
+export function computeTax(lines: readonly TaxableLine[], policy: TaxPolicy): Money {
+  const zero = Money.zero();
 
   if (policy === 'per-line') {
     return lines.reduce(

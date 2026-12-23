@@ -1,15 +1,14 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { CurrencyMismatchError, Money } from './money.js';
+import { Money } from './money.js';
 
 const cad = (c: bigint | number) => Money.cents(c);
 
 describe('Money construction', () => {
   it('stores integer cents as bigint', () => {
     expect(cad(12345).cents).toBe(12345n);
-    expect(cad(12345n).currency).toBe('CAD');
-    expect(Money.cents(1, 'USD').currency).toBe('USD');
-    expect(Money.zero('USD').isZero()).toBe(true);
+    expect(cad(12345n).cents).toBe(12345n);
+    expect(Money.zero().isZero()).toBe(true);
   });
 
   it('rejects fractional cents', () => {
@@ -34,15 +33,6 @@ describe('Money arithmetic', () => {
     );
   });
 
-  it('guards currency', () => {
-    const usd = Money.cents(1, 'USD');
-    expect(() => cad(1).add(usd)).toThrow(CurrencyMismatchError);
-    expect(() => cad(1).sub(usd)).toThrow(CurrencyMismatchError);
-    expect(() => cad(1).compare(usd)).toThrow(CurrencyMismatchError);
-    expect(() => cad(1).add(usd)).toThrow('Currency mismatch CAD vs USD');
-    expect(cad(1).equals(usd)).toBe(false);
-  });
-
   it('compares and classifies sign', () => {
     expect(cad(1).compare(cad(2))).toBe(-1);
     expect(cad(2).compare(cad(2))).toBe(0);
@@ -55,29 +45,46 @@ describe('Money arithmetic', () => {
   });
 });
 
-describe('Money.mulBp half-even rounding', () => {
+describe('Money.mulBp rounds half-up on the magnitude (CRA RC4022)', () => {
   const cases: [cents: bigint, bp: bigint, expected: bigint][] = [
     [12345n, 500n, 617n],
-    [1n, 5000n, 0n],
+    [10n, 500n, 1n],
+    [50n, 500n, 3n],
+    [-10n, 500n, -1n],
+    [-50n, 500n, -3n],
+    [1n, 5000n, 1n],
     [3n, 5000n, 2n],
-    [5n, 5000n, 2n],
+    [5n, 5000n, 3n],
     [7n, 5000n, 4n],
-    [-1n, 5000n, 0n],
+    [-1n, 5000n, -1n],
     [-3n, 5000n, -2n],
-    [-5n, 5000n, -2n],
+    [-5n, 5000n, -3n],
     [1n, 2500n, 0n],
     [3n, 2500n, 1n],
     [1n, 7500n, 1n],
     [-1n, 7500n, -1n],
     [10000n, 10000n, 10000n],
     [9999n, 1n, 1n],
-    [5000n, 1n, 0n],
+    [5000n, 1n, 1n],
+    [4999n, 1n, 0n],
     [15000n, 1n, 2n],
     [0n, 500n, 0n],
   ];
 
   it.each(cases)('%s cents × %s bp = %s', (cents, bp, expected) => {
     expect(cad(cents).mulBp(bp).cents).toBe(expected);
+  });
+
+  it('is symmetric for credits', async () => {
+    await fc.assert(
+      fc.property(
+        fc.bigInt({ min: 0n, max: 10n ** 12n }),
+        fc.bigInt({ min: 0n, max: 100_000n }),
+        (c, bp) => {
+          expect(cad(-c).mulBp(bp).cents).toBe(-cad(c).mulBp(bp).cents);
+        },
+      ),
+    );
   });
 
   it('is never more than half a cent from the exact product', async () => {
@@ -92,10 +99,6 @@ describe('Money.mulBp half-even rounding', () => {
         },
       ),
     );
-  });
-
-  it('keeps the currency', () => {
-    expect(Money.cents(100, 'USD').mulBp(500n).currency).toBe('USD');
   });
 });
 
@@ -178,7 +181,7 @@ describe('Money display and JSON', () => {
   it('formats for a locale', () => {
     expect(cad(123456).format('en-CA')).toBe('$1,234.56');
     expect(cad(-5).format('en-CA')).toBe('-$0.05');
-    expect(Money.cents(123456, 'USD').format('en-US')).toBe('$1,234.56');
+    expect(cad(123456).format('fr-CA')).toMatch(/^1\s234,56\s\$$/);
     expect(cad(100).format()).toBe('$1.00');
   });
 
@@ -188,14 +191,14 @@ describe('Money display and JSON', () => {
 
   it('round-trips through JSON', () => {
     const json = JSON.stringify(cad(-123456789012345678n));
-    expect(json).toBe('{"cents":"-123456789012345678","currency":"CAD"}');
+    expect(json).toBe('{"cents":"-123456789012345678"}');
     expect(Money.fromJSON(JSON.parse(json)).equals(cad(-123456789012345678n))).toBe(true);
   });
 
   it('rejects malformed JSON', () => {
     expect(() => Money.fromJSON(null)).toThrow(RangeError);
-    expect(() => Money.fromJSON({ cents: '1.5', currency: 'CAD' })).toThrow(RangeError);
-    expect(() => Money.fromJSON({ cents: '1', currency: 'EUR' })).toThrow(RangeError);
-    expect(() => Money.fromJSON({ cents: 1, currency: 'CAD' })).toThrow(RangeError);
+    expect(() => Money.fromJSON({ cents: '1.5' })).toThrow(RangeError);
+    expect(() => Money.fromJSON({ cents: 1 })).toThrow(RangeError);
+    expect(() => Money.fromJSON({})).toThrow(RangeError);
   });
 });

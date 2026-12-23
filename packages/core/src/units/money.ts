@@ -1,72 +1,55 @@
-export type Currency = 'CAD' | 'USD';
-
-const CURRENCIES: readonly Currency[] = ['CAD', 'USD'];
 const BP_SCALE = 10_000n;
 
 export interface MoneyJSON {
   readonly cents: string;
-  readonly currency: Currency;
 }
 
-export class CurrencyMismatchError extends Error {
-  constructor(a: string, b: string) {
-    super(`Currency mismatch ${a} vs ${b}`);
-    this.name = 'CurrencyMismatchError';
-  }
-}
-
-function isCurrency(v: unknown): v is Currency {
-  return CURRENCIES.some((c) => c === v);
-}
-
-/** Integer cents (plan §2.4, ADR 004). Floats never enter the arithmetic. */
+/**
+ * Integer cents (plan §2.4, ADR 004). Floats never enter the arithmetic.
+ * shortcut: CAD only, add currency when a USD customer appears.
+ */
 export class Money {
-  private constructor(
-    readonly cents: bigint,
-    readonly currency: Currency,
-  ) {}
+  private constructor(readonly cents: bigint) {}
 
   /** Throws RangeError for non-integer numbers. */
-  static cents(c: bigint | number, cur: Currency = 'CAD'): Money {
-    return new Money(BigInt(c), cur);
+  static cents(c: bigint | number): Money {
+    return new Money(BigInt(c));
   }
 
-  static zero(cur: Currency = 'CAD'): Money {
-    return new Money(0n, cur);
+  static zero(): Money {
+    return new Money(0n);
   }
 
   static fromJSON(v: unknown): Money {
     if (typeof v !== 'object' || v === null) throw new RangeError('Money JSON must be an object');
-    const { cents, currency } = v as Partial<Record<keyof MoneyJSON, unknown>>;
+    const { cents } = v as Partial<Record<keyof MoneyJSON, unknown>>;
     if (typeof cents !== 'string' || !/^-?\d+$/.test(cents)) {
       throw new RangeError('Money JSON cents must be an integer string');
     }
-    if (!isCurrency(currency)) throw new RangeError(`Unsupported currency ${String(currency)}`);
-    return new Money(BigInt(cents), currency);
+    return new Money(BigInt(cents));
   }
 
   add(o: Money): Money {
-    this.same(o);
-    return new Money(this.cents + o.cents, this.currency);
+    return new Money(this.cents + o.cents);
   }
 
   sub(o: Money): Money {
-    this.same(o);
-    return new Money(this.cents - o.cents, this.currency);
+    return new Money(this.cents - o.cents);
   }
 
   neg(): Money {
-    return new Money(-this.cents, this.currency);
+    return new Money(-this.cents);
   }
 
-  /** Multiply by basis points (1 bp = 0.01%) with half-even rounding. */
+  /**
+   * Multiply by basis points (1 bp = 0.01%). Half a cent or more rounds up (CRA RC4022), applied to
+   * the magnitude so a credit is the exact mirror of the matching charge.
+   */
   mulBp(bp: bigint): Money {
     const n = this.cents * bp;
-    const q = n / BP_SCALE;
-    const r = n % BP_SCALE;
-    const twice = (r < 0n ? -r : r) * 2n;
-    const up = twice > BP_SCALE || (twice === BP_SCALE && q % 2n !== 0n);
-    return new Money(up ? q + (n < 0n ? -1n : 1n) : q, this.currency);
+    const abs = n < 0n ? -n : n;
+    const q = (abs + BP_SCALE / 2n) / BP_SCALE;
+    return new Money(n < 0n ? -q : q);
   }
 
   /**
@@ -91,16 +74,15 @@ export class Money {
       shares[i] = (shares[i] ?? 0n) + 1n;
       leftover -= 1n;
     }
-    return shares.map((s) => new Money(negative ? -s : s, this.currency));
+    return shares.map((s) => new Money(negative ? -s : s));
   }
 
   compare(o: Money): -1 | 0 | 1 {
-    this.same(o);
     return this.cents < o.cents ? -1 : this.cents > o.cents ? 1 : 0;
   }
 
   equals(o: Money): boolean {
-    return this.currency === o.currency && this.cents === o.cents;
+    return this.cents === o.cents;
   }
 
   isNegative(): boolean {
@@ -115,16 +97,12 @@ export class Money {
   format(locale = 'en-CA'): string {
     const abs = this.cents < 0n ? -this.cents : this.cents;
     const decimal = `${this.cents < 0n ? '-' : ''}${String(abs / 100n)}.${String(abs % 100n).padStart(2, '0')}`;
-    return new Intl.NumberFormat(locale, { style: 'currency', currency: this.currency }).format(
+    return new Intl.NumberFormat(locale, { style: 'currency', currency: 'CAD' }).format(
       decimal as Intl.StringNumericLiteral,
     );
   }
 
   toJSON(): MoneyJSON {
-    return { cents: this.cents.toString(), currency: this.currency };
-  }
-
-  private same(o: Money): void {
-    if (o.currency !== this.currency) throw new CurrencyMismatchError(this.currency, o.currency);
+    return { cents: this.cents.toString() };
   }
 }

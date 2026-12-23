@@ -1,4 +1,4 @@
-export { CurrencyMismatchError, Money, type Currency, type MoneyJSON } from './money.js';
+export { Money, type MoneyJSON } from './money.js';
 export {
   Length,
   TICKS_PER_INCH,
