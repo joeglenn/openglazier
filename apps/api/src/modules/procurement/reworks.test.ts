@@ -154,6 +154,70 @@ describe('job costing', () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it('costing: 90 + 45 min at $85/h → labour 135 min, $191.25; margin counts it; an open log and seconds do not count', async () => {
+    const { job } = await sentPo(ctx.api, ctx.db.prisma, await ctx.supplier('Prairie'));
+    const noLabour = await ctx.api.get<JobCosting>(`/api/jobs/${job.id}/costing`);
+    expect(noLabour.labour).toEqual({ minutes: 0, cost: { cents: '0' } });
+    const wo = await ctx.db.prisma.workOrder.create({
+      data: { jobId: job.id, number: `WO-L${job.number}`, kind: 'install', status: 'ISSUED' },
+    });
+    const visit = await ctx.db.prisma.visit.create({
+      data: {
+        workOrderId: wo.id,
+        startsAt: new Date('2027-03-01T15:00:00.000Z'),
+        endsAt: new Date('2027-03-01T18:00:00.000Z'),
+      },
+    });
+    const crew = await ctx.db.prisma.crewMember.create({
+      data: { name: 'Labour', color: '#123456' },
+    });
+    const t0 = Date.parse('2027-03-01T15:00:00.000Z');
+    const MIN = 60_000;
+    await ctx.db.prisma.timeLog.createMany({
+      data: [
+        // SYNTHETIC: 90 min 59 s (floors to 90), 45 min, and an open log that is not labour yet.
+        { visitId: visit.id, clockIn: new Date(t0), clockOut: new Date(t0 + 90 * MIN + 59_000) },
+        {
+          visitId: visit.id,
+          crewMemberId: crew.id,
+          clockIn: new Date(t0),
+          clockOut: new Date(t0 + 45 * MIN),
+        },
+        { visitId: visit.id, crewMemberId: crew.id, clockIn: new Date(t0 + 60 * MIN) },
+      ],
+    });
+    const c = await ctx.api.get<JobCosting>(`/api/jobs/${job.id}/costing`);
+    // 135 × 8500 / 60 = 19125 cents at the default $85/h.
+    expect(c.labour).toEqual({ minutes: 135, cost: { cents: '19125' } });
+    expect(c.actualMarginBp).toBeNull(); // no accepted quote
+  });
+
+  it('labour alone gives a margin once a quote is accepted, before anything is received', async () => {
+    const { job, items } = await sentPo(ctx.api, ctx.db.prisma, await ctx.supplier('Prairie'));
+    const quote = await acceptQuote(
+      ctx.api,
+      ctx.db.prisma,
+      job.id,
+      items.map((i) => i.id),
+    );
+    const sell = BigInt(first(quote.revision.options).totals.subtotal.cents);
+    const wo = await ctx.db.prisma.workOrder.create({
+      data: { jobId: job.id, number: `WO-M${job.number}`, kind: 'install', status: 'ISSUED' },
+    });
+    const start = new Date('2027-03-01T15:00:00.000Z');
+    const visit = await ctx.db.prisma.visit.create({
+      data: { workOrderId: wo.id, startsAt: start, endsAt: new Date(start.getTime() + 3_600_000) },
+    });
+    await ctx.db.prisma.timeLog.create({
+      data: { visitId: visit.id, clockIn: start, clockOut: new Date(start.getTime() + 60_000) },
+    });
+    const c = await ctx.api.get<JobCosting>(`/api/jobs/${job.id}/costing`);
+    // 1 × 8500 / 60 = 141.67 → 142 cents, half-up.
+    expect(c.labour).toEqual({ minutes: 1, cost: { cents: '142' } });
+    expect(sell).toBeGreaterThan(142n);
+    expect(c.actualMarginBp).toBe(String(((sell - 142n) * 10_000n * 2n + sell) / (2n * sell)));
+  });
+
   it('no accepted quote: quoted and margin are null', async () => {
     const { job } = await sentPo(ctx.api, ctx.db.prisma, await ctx.supplier('Prairie'));
     expect(await ctx.api.get<JobCosting>(`/api/jobs/${job.id}/costing`)).toMatchObject({

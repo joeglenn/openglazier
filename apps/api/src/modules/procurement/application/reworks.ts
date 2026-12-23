@@ -16,6 +16,8 @@ import { NotFoundError, fieldError } from '../../../shared/errors.js';
 import { next } from '../../account/numbering.js';
 import { addEntry } from '../../diary/index.js';
 import { acceptedOption } from '../../sales/application/accepted.js';
+import { readQuotingSettings } from '../../sales/index.js';
+import { labourMinutes } from '../../scheduling/index.js';
 import { ORDERED_STATUSES } from '../domain/purchase-order.js';
 import { lineTotal } from '../infrastructure/po.repo.js';
 
@@ -113,17 +115,20 @@ export function createReworkService(prisma: PrismaClient): ReworkService {
       const sum = (f: (l: (typeof lines)[number]) => Money) =>
         lines.reduce((s, l) => s.add(f(l)), Money.zero());
       const actual = sum((l) => lineTotal(l.receivedQty, l.actualUnitCostCents ?? l.unitCostCents));
+      const minutes = await labourMinutes(prisma, jobId);
+      const rate = Money.fromJSON((await readQuotingSettings(prisma)).labourRatePerHour);
+      // shortcut: one rate for everyone (owner question 9); add a per-person rate if asked.
+      const labour = rate.mulFrac(BigInt(minutes), 60n);
       return {
         quoted: accepted && { sell: accepted.sell.toJSON(), cost: accepted.cost.toJSON() },
         ordered: sum((l) => lineTotal(l.qty, l.unitCostCents)).toJSON(),
         actual: actual.toJSON(),
-        // No margin until something is received: a $0 actual would read as +100%.
+        // No margin until something is received or logged: a $0 cost would read as +100%.
         actualMarginBp:
-          accepted && lines.some((l) => l.receivedQty > 0)
-            ? String(marginBp(actual, accepted.sell))
+          accepted && (lines.some((l) => l.receivedQty > 0) || minutes > 0)
+            ? String(marginBp(actual.add(labour), accepted.sell))
             : null,
-        // TODO(Task 8): labour from closed time logs.
-        labour: { minutes: 0, cost: Money.zero().toJSON() },
+        labour: { minutes, cost: labour.toJSON() },
       };
     },
   };

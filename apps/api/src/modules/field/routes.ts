@@ -7,6 +7,7 @@ import {
   FIELD_KEY_TTL_DAYS,
   FieldMeasuresWriteSchema,
   FieldNoteSchema,
+  FieldSettingsSchema,
   FieldVisitsQuerySchema,
   IDEMPOTENCY_HEADER,
   PairSchema,
@@ -33,8 +34,9 @@ import { idempotent } from '../../shared/http/idempotency.js';
 import { normaliseImage } from '../../shared/media/images.js';
 import { sniffUpload } from '../../shared/media/sniff.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
+import { originOf } from '../sales/index.js';
 import { DEVICE_COOKIE_MAX_AGE, type DeviceService } from './devices.js';
-import type { FieldService, StoredFile } from './service.js';
+import { readFieldSettings, type FieldService, type StoredFile } from './service.js';
 
 const params = z.object({ id: z.uuid() });
 // The login route's limit for a public credential route (field.md, pairing).
@@ -64,7 +66,7 @@ const PhotoFields = z.object({
 
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
-/** docs/contracts/field.md v1: the field app's routes under /api/field/. */
+/** docs/contracts/field.md v1: the field app's routes under /api/field/, and the owner's. */
 export async function fieldRoutes(
   app: FastifyInstance,
   deps: {
@@ -112,6 +114,24 @@ export async function fieldRoutes(
     const { key, bytes: size } = await storage.put(image.bytes, image.mime);
     return { key, mime: image.mime, bytes: size };
   }
+
+  // ── the owner's routes (outside /api/field/, so a device is 401 there)
+  r.get('/api/settings/field', () => readFieldSettings(prisma));
+  r.put('/api/settings/field', { schema: { body: FieldSettingsSchema } }, async (req) => {
+    const row = await prisma.instanceSettings.findFirstOrThrow({ select: { id: true } });
+    await prisma.instanceSettings.update({ where: { id: row.id }, data: { field: req.body } });
+    return readFieldSettings(prisma);
+  });
+  r.post('/api/crew-members/:id/devices', { schema: { params } }, async (req, reply) =>
+    reply.code(201).send(await devices.pairingLink(req.params.id, originOf(req, config))),
+  );
+  r.get('/api/crew-members/:id/devices', { schema: { params } }, (req) =>
+    devices.list(req.params.id),
+  );
+  r.delete('/api/field-devices/:id', { schema: { params } }, async (req, reply) => {
+    await devices.revoke(req.params.id);
+    return reply.code(204).send();
+  });
 
   r.post(
     '/api/field/pair',

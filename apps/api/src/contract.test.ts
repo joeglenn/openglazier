@@ -130,6 +130,12 @@ import {
   VisitDoneSchema,
   VisitTaskOutcomeSchema,
   VisitTaskSchema,
+  FIELD_DEFAULTS,
+  FieldDeviceSchema,
+  FieldSettingsSchema,
+  PairingLinkSchema,
+  TimeLogEditSchema,
+  VisitFieldReportSchema,
   zonedParts,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
@@ -2433,6 +2439,81 @@ describe('auth-setup contract v1.3', () => {
         404,
         'NOT_FOUND',
       );
+    });
+
+    it('owner: devices, field settings, time logs and the visit report', async () => {
+      const { crewId, device, visitId } = fieldCtx;
+      const settings = { url: '/api/settings/field', auth };
+      expect(await ok(settings, 200, FieldSettingsSchema)).toEqual(FIELD_DEFAULTS);
+      await ok(
+        { ...settings, method: 'PUT', payload: FieldSettingsSchema.parse(FIELD_DEFAULTS) },
+        200,
+        FieldSettingsSchema,
+      );
+      await problem(
+        { ...settings, method: 'PUT', payload: { stampLocation: 1 } },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const devicesOf = (id: string) => ({
+        url: `/api/crew-members/${id}/devices`,
+        route: '/api/crew-members/:id/devices',
+        auth,
+      });
+      await ok({ ...devicesOf(crewId), method: 'POST', payload: {} }, 201, PairingLinkSchema);
+      await problem({ ...devicesOf(noFieldId), method: 'POST', payload: {} }, 404, 'NOT_FOUND');
+      const [paired] = await ok(devicesOf(crewId), 200, z.array(FieldDeviceSchema));
+      await problem(devicesOf(noFieldId), 404, 'NOT_FOUND');
+      const report = (id: string) => ({
+        url: `/api/visits/${id}/field`,
+        route: '/api/visits/:id/field',
+        auth,
+      });
+      expect((await ok(report(visitId), 200, VisitFieldReportSchema)).signOff).toBeNull();
+      await problem(report(noFieldId), 404, 'NOT_FOUND');
+      const v = await ok(
+        { url: `/api/visits/${visitId}`, route: '/api/visits/:id', auth },
+        200,
+        VisitSchema,
+      );
+      const logsOf = (id: string) => ({
+        url: `/api/jobs/${id}/time-logs`,
+        route: '/api/jobs/:id/time-logs',
+        auth,
+      });
+      const [log] = await ok(logsOf(v.jobId), 200, z.array(TimeLogSchema));
+      await problem(logsOf(noFieldId), 404, 'NOT_FOUND');
+      const edit = (id: string, payload: unknown) => ({
+        method: 'PUT' as const,
+        url: `/api/time-logs/${id}`,
+        route: '/api/time-logs/:id',
+        payload,
+        auth,
+      });
+      const body = TimeLogEditSchema.parse({
+        version: log?.version ?? 0,
+        clockIn: log?.clockIn ?? '',
+        clockOut: log?.clockOut ?? null,
+      });
+      expect((await ok(edit(log?.id ?? noFieldId, body), 200, TimeLogSchema)).source).toBe(
+        'office',
+      );
+      await problem(edit(log?.id ?? noFieldId, body), 409, 'CONFLICT');
+      await problem(edit(noFieldId, body), 404, 'NOT_FOUND');
+      await problem(
+        edit(log?.id ?? noFieldId, { ...body, clockIn: body.clockOut, clockOut: body.clockIn }),
+        400,
+        'VALIDATION_FAILED',
+      );
+      const del = (id: string) => ({
+        method: 'DELETE' as const,
+        url: `/api/field-devices/${id}`,
+        route: '/api/field-devices/:id',
+        auth,
+      });
+      await noContent(del(paired?.id ?? noFieldId));
+      await problem(del(noFieldId), 404, 'NOT_FOUND');
+      await problem({ url: '/api/field/me', auth: device }, 401, 'UNAUTHENTICATED');
     });
   });
 

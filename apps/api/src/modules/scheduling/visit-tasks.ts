@@ -1,8 +1,17 @@
-import type { VisitTask, VisitTaskOutcome, WorkOrderKind } from '@openglazier/contracts';
+import type {
+  VisitFieldReport,
+  VisitTask,
+  VisitTaskOutcome,
+  WorkOrderKind,
+} from '@openglazier/contracts';
 import type { PrismaClient, VisitTask as VisitTaskRow } from '@prisma/client';
 import type { Tx } from '../../shared/db/prisma.js';
 import { IllegalTransitionError } from '../../shared/domain/state-machine.js';
 import { NotFoundError } from '../../shared/errors.js';
+import type { ObjectStorage } from '../../shared/storage/object-storage.js';
+import { listTimeLogs } from './time-logs.js';
+
+const SIGNED_SECONDS = 3600;
 
 const KIND_TITLE: Record<WorkOrderKind, string> = {
   measure: 'Measure',
@@ -70,4 +79,32 @@ export async function setOutcome(tx: Tx, taskId: string, o: VisitTaskOutcome): P
       data: { outcome: o.outcome, outcomeNote: o.note, version: { increment: 1 } },
     }),
   );
+}
+
+/** GET /visits/:id/field: the office visit dialog's outcomes, time and sign-off. */
+export async function visitFieldReport(
+  db: Tx | PrismaClient,
+  storage: ObjectStorage,
+  visitId: string,
+): Promise<VisitFieldReport> {
+  const v = await db.visit.findUnique({ where: { id: visitId } });
+  if (v === null) throw new NotFoundError('Visit', visitId);
+  const [tasks, timeLogs] = await Promise.all([
+    listVisitTasks(db, visitId),
+    listTimeLogs(db, { visitId }),
+  ]);
+  const signedAt = v.signedAt ?? v.doneAt;
+  return {
+    tasks,
+    timeLogs,
+    signOff:
+      v.signedBy === null || signedAt === null
+        ? null
+        : {
+            name: v.signedBy,
+            at: signedAt.toISOString(),
+            signatureUrl:
+              v.signatureKey === null ? null : storage.signedUrl(v.signatureKey, SIGNED_SECONDS),
+          },
+  };
 }

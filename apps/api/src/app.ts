@@ -229,6 +229,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     appointments: createAppointmentService({ prisma, jobs: deps.jobs, clock }),
     feed: createFeedService({ prisma, clock }),
     runSheet: createRunSheetService({ prisma, storage, pdf: deps.pdf }),
+    prisma,
+    storage,
     config,
   });
   // ── field (Phase 8 lane B)

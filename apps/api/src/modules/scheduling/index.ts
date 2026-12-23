@@ -12,7 +12,7 @@ export {
   type VisitService,
 } from './visits.js';
 export { listVisitTasks, seedVisitTasks, setOutcome } from './visit-tasks.js';
-export { checkSkew, clockIn, clockOut, listTimeLogs } from './time-logs.js';
+export { checkSkew, clockIn, clockOut, labourMinutes, listTimeLogs } from './time-logs.js';
 export { createAppointmentService, type AppointmentService } from './appointments.js';
 export { createFeedService, type FeedService } from './feed.js';
 export { createRunSheetService, type RunSheetService } from './run-sheet.js';

@@ -6,6 +6,7 @@ import {
   CrewMemberInputSchema,
   CrewMemberUpdateSchema,
   SchedulingSettingsSchema,
+  TimeLogEditSchema,
   VersionSchema,
   VisitCreateSchema,
   VisitListQuerySchema,
@@ -14,13 +15,17 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { PrismaClient } from '@prisma/client';
 import type { Config } from '../../config.js';
 import { requireSession } from '../../shared/http/auth-hook.js';
 import { originOf, sendPdf } from '../sales/index.js';
 import type { AppointmentService } from './appointments.js';
 import type { FeedService } from './feed.js';
+import type { ObjectStorage } from '../../shared/storage/object-storage.js';
 import type { RunSheetService } from './run-sheet.js';
 import type { SchedulingService } from './service.js';
+import { editTimeLog, jobTimeLogs } from './time-logs.js';
+import { visitFieldReport } from './visit-tasks.js';
 import type { VisitService } from './visits.js';
 
 const params = z.object({ id: z.uuid() });
@@ -39,6 +44,8 @@ export function schedulingRoutes(
     appointments,
     feed,
     runSheet,
+    prisma,
+    storage,
     config,
   }: {
     scheduling: SchedulingService;
@@ -46,6 +53,8 @@ export function schedulingRoutes(
     appointments: AppointmentService;
     feed: FeedService;
     runSheet: RunSheetService;
+    prisma: PrismaClient;
+    storage: ObjectStorage;
     config: Config;
   },
 ): void {
@@ -95,6 +104,17 @@ export function schedulingRoutes(
   );
   r.post('/api/visits/:id/cancel', { schema: { params, body: VersionSchema } }, (req) =>
     visits.cancel(req.params.id, req.body.version),
+  );
+
+  // Field results in the office (field.md, owner routes).
+  r.get('/api/jobs/:id/time-logs', { schema: { params } }, (req) =>
+    jobTimeLogs(prisma, req.params.id),
+  );
+  r.put('/api/time-logs/:id', { schema: { params, body: TimeLogEditSchema } }, (req) =>
+    editTimeLog(prisma, req.params.id, req.body),
+  );
+  r.get('/api/visits/:id/field', { schema: { params } }, (req) =>
+    visitFieldReport(prisma, storage, req.params.id),
   );
 
   r.post('/api/visits/:id/appointment-link', { schema: { params } }, async (req, reply) =>

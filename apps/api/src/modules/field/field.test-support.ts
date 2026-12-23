@@ -8,7 +8,6 @@ import {
   type Visit,
   type WorkOrder,
 } from '@openglazier/contracts';
-import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import {
   authOf,
@@ -18,18 +17,12 @@ import {
   type DbTestApp,
 } from '../../test-app.js';
 import { seedSampleCatalog } from '../catalog/sample-catalog.js';
-import { first, ownerClient, seedCustomer } from '../sales/sales.test-support.js';
+import { SHOWER_BODY } from '../procurement/procurement.test-support.js';
+import { ownerClient, seedCustomer } from '../sales/sales.test-support.js';
 import type { RoutingService } from '../scheduling/index.js';
 import { createDeviceService } from './devices.js';
 
 export { codeOf, first } from '../sales/sales.test-support.js';
-
-/** The shower module's inline door + panel template: glass, hardware and opening measures. */
-export const SHOWER_BODY = {
-  moduleId: 'shower',
-  name: 'Door + panel',
-  input: first(DESIGN_MODULES.shower.templates().filter((x) => x.id === 'door-panel')).input,
-} as const;
 
 // SYNTHETIC: every drive is 10 min, so no test reaches a routing service.
 const routing: RoutingService = {
