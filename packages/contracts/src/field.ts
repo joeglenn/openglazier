@@ -176,9 +176,8 @@ export const VisitFieldReportSchema = z.object({
     .nullable(),
 });
 
-export type VisitTaskOutcome = (typeof VISIT_TASK_OUTCOMES)[number];
 export type VisitTask = z.infer<typeof VisitTaskSchema>;
-export type VisitTaskOutcomeWrite = z.infer<typeof VisitTaskOutcomeSchema>;
+export type VisitTaskOutcome = z.infer<typeof VisitTaskOutcomeSchema>;
 export type TimeLog = z.infer<typeof TimeLogSchema>;
 export type ClockIn = z.infer<typeof ClockInSchema>;
 export type ClockOut = z.infer<typeof ClockOutSchema>;
