@@ -1,6 +1,6 @@
 import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import { describe, expect, it } from 'vitest';
-import { SupplierSchema, type DesignCreate } from '@openglazier/contracts';
+import { JobCostingSchema, SupplierSchema, type DesignCreate } from '@openglazier/contracts';
 import { apiFetch } from '../api/client.js';
 import { crmApi } from '../features/crm/api.js';
 import { dashboardApi } from '../features/dashboard/api.js';
@@ -70,6 +70,13 @@ describe('phase 6 mock refuses what the api refuses', () => {
     const replay = await procurementApi.receive(po.id, { version: received.version, lines: all });
     expect(replay.version).toBe(received.version);
     expect((await jobsApi.get(job.id)).status?.auto).toBe('AWAITING_INSTALL');
+    // No accepted quote: nothing quoted; ordered and actual are the received PO's total.
+    expect(await apiFetch(`/jobs/${job.id}/costing`, { schema: JobCostingSchema })).toEqual({
+      quoted: null,
+      ordered: received.total,
+      actual: received.total,
+      actualMarginBp: null,
+    });
     const install = (await dashboardApi.get()).cards.find((c) => c.id === 'install-ready');
     expect(install?.items.map((i) => i.label)).toEqual(['J-000001 · Ensuite shower']);
   });

@@ -346,7 +346,8 @@ export function PurchaseOrderPage() {
       )}
 
       <Card withBorder>
-        <Header key={po.version} po={po} run={run} />
+        {/* Remount only when the saved values change, so other writes keep what is being typed. */}
+        <Header key={`${po.expectedAt ?? ''}|${po.notes}`} po={po} run={run} />
       </Card>
       <Card withBorder>
         <Table.ScrollContainer minWidth={560}>
