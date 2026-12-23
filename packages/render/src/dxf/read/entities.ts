@@ -10,26 +10,16 @@ export interface PathPoint {
   readonly bulge: number;
 }
 
-/** A WCS path in drawing units. `source` is the entity type and line, e.g. "LINE line 42". */
+/** A WCS path in drawing units (a CIRCLE is 2 points joined by half-circle arcs). `source` is the entity type and line, e.g. "LINE line 42". */
 export interface Path {
   readonly layer: string;
   readonly source: string;
   readonly points: readonly PathPoint[];
   readonly closed: boolean;
-  readonly circle?: { readonly cx: number; readonly cy: number; readonly r: number };
 }
 
 /** A diagnostic plus the layer it came from, so the importer can drop ignored layers' findings. */
 export type EntityDiagnostic = Diagnostic & { readonly layer: string };
-
-/** $INSUNITS → ticks per drawing unit (in, ft, mm, cm, m). */
-export const INSUNITS_TICKS: ReadonlyMap<number, number> = new Map([
-  [1, 8128],
-  [2, 97536],
-  [4, 320],
-  [5, 3200],
-  [6, 320_000],
-]);
 
 /** Counted and skipped: annotation, not glass. */
 const SKIPPED = new Set(['POINT', 'TEXT', 'MTEXT', 'DIMENSION', 'HATCH', 'ATTRIB', 'ATTDEF']);
@@ -99,10 +89,7 @@ interface Ctx {
  * drawing units. Throws DxfReadError for caps and block recursion; everything else is a diagnostic.
  * `ticksPerUnit` sets the spline and flatness tolerances (1/64").
  */
-export function toPaths(
-  file: DxfFile,
-  ticksPerUnit = INSUNITS_TICKS.get(file.insUnits ?? 0) ?? TICKS_PER_INCH,
-) {
+export function toPaths(file: DxfFile, ticksPerUnit: number = TICKS_PER_INCH) {
   const paths: Path[] = [];
   const diagnostics = new Map<string, EntityDiagnostic>();
   const counts = new Map<string, Map<string, number>>();
@@ -131,7 +118,6 @@ export function toPaths(
     m: M,
     pts: readonly { x: number; y: number; bulge: number }[],
     closed: boolean,
-    circle?: { cx: number; cy: number; r: number },
   ) => {
     vertexCount += pts.length;
     if (vertexCount > DXF_LIMITS.vertices) {
@@ -143,16 +129,7 @@ export function toPaths(
     const flip = det(m) < 0 ? -1 : 1;
     // `+ 0` turns −0 into 0.
     const points = pts.map((p) => ({ ...apply(m, p.x, p.y), bulge: p.bulge * flip + 0 }));
-    const source = `${e.type} line ${String(e.line)}`;
-    if (!circle) return void paths.push({ layer, source, points, closed });
-    const c = apply(m, circle.cx, circle.cy);
-    paths.push({
-      layer,
-      source,
-      points,
-      closed,
-      circle: { cx: c.x, cy: c.y, r: circle.r * Math.sqrt(Math.abs(det(m))) },
-    });
+    paths.push({ layer, source: `${e.type} line ${String(e.line)}`, points, closed });
   };
 
   const arcLike = (e: RawEntity, layer: string, m: M): boolean => {
@@ -228,7 +205,7 @@ export function toPaths(
             { x: cx + r, y: cy, bulge: 1 },
             { x: cx - r, y: cy, bulge: 1 },
           ];
-          add(e, layer, m, pts, true, { cx, cy, r });
+          add(e, layer, m, pts, true);
           return;
         }
         const [a0, a1] = [num(e, 50), num(e, 51)].map((d) => (d * Math.PI) / 180) as [

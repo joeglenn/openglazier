@@ -89,9 +89,7 @@ describe('SPLINE entities', () => {
 
   it('the tolerance follows the units: a mm drawing needs fewer points than the same numbers in inches', () => {
     const inch = read(splinePairs(quarter)).paths[0]?.points.length ?? 0;
-    const mm =
-      toPaths(readGroups(dxfFile(splinePairs(quarter), { insUnits: 4 }))).paths[0]?.points.length ??
-      0;
+    const mm = toPaths(readGroups(dxfFile(splinePairs(quarter))), 320).paths[0]?.points.length ?? 0;
     expect(mm).toBeLessThan(inch);
   });
 

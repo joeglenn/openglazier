@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { circle, dxfFile, line, lwpoly, type Pair } from './dxf-text.test-support.js';
+import { circle, circleOf, dxfFile, line, lwpoly, type Pair } from './dxf-text.test-support.js';
 import { toPaths } from './entities.js';
 import { readGroups } from './groups.js';
 
@@ -63,7 +63,7 @@ describe('toPaths', () => {
 
   it('CIRCLE with normal (0,0,−1) at (5,3) → WCS centre (−5,3) (Proliner reverse extrusion)', () => {
     const [p] = read(circle('H', 5, 3, 0.25, MIRROR)).paths;
-    expect(p?.circle).toEqual({ cx: -5, cy: 3, r: 0.25 });
+    expect(circleOf(p)).toEqual([-5, 3, 0.25]);
     expect(p?.closed).toBe(true);
     expect(xy(p?.points)).toEqual([
       [-5.25, 3],
@@ -118,8 +118,7 @@ describe('toPaths', () => {
       [10, 0],
     ]);
     expect(paths[0]?.points[0]?.bulge).toBe(-0.25);
-    expect(paths[1]?.circle?.cx).toBeCloseTo(28, 12);
-    expect(paths[1]?.circle?.cy).toBeCloseTo(-2, 12);
+    expect(circleOf(paths[1])).toEqual([28, -2, 0.25]);
     expect(paths.map((p) => p.layer)).toEqual(['GLASS', 'GLASS']); // layer 0 takes the INSERT's layer
     expect([...(counts.get('GLASS') ?? [])]).toEqual([
       ['LWPOLYLINE', 1],
@@ -141,7 +140,7 @@ describe('toPaths', () => {
       ],
       { blocks },
     ).replace('10\n0\n20\n0\n', '10\n1\n20\n1\n');
-    expect(toPaths(readGroups(text)).paths[0]?.circle).toEqual({ cx: 104, cy: 6, r: 2 });
+    expect(circleOf(toPaths(readGroups(text)).paths[0])).toEqual([104, 6, 2]);
   });
 
   it('INSERT xscale 2, yscale 1 of a circle → DXF_NONUNIFORM_SCALE; its lines still read', () => {

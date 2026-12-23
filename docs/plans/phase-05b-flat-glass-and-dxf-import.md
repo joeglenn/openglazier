@@ -832,6 +832,16 @@ Expected: 8 files written, and `git status` shows only `fixtures/dxf/`. The scri
 git add packages/render fixtures/dxf scripts/dxf/make-fixtures.py && git commit -m "feat(render): DXF import: loop joining, corner extension, nesting, layer profiles and SYNTHETIC ezdxf fixtures"
 ```
 
+### Deviations (Tasks 5–7, as built)
+
+- `Path` has no `circle` field: a CIRCLE is a closed 2-point path joined by half-circle arcs, the same form as a polyline circle, so `pieces.ts` detects both one way.
+- `toPaths(file, ticksPerUnit)` takes the units chosen by `readDxf` (default inches) for the spline and flatness tolerances. Its diagnostics carry `layer`, so `readDxf` drops findings on ignored layers. Findings are deduped per layer + code (+ entity type for `DXF_ENTITY_UNSUPPORTED`).
+- z that varies by at most 1/64" counts as flat (laser measures write noisy z).
+- Extra codes: `DXF_DEGENERATE_ENTITY` (warning, zero radius or sweep), `DXF_BLOCK_MISSING` (warning), `DXF_TOO_MANY_VERTICES` (error, a loop over flat-glass `RingInput`'s 5000). `DXF_TOO_LARGE` also covers `|bulge| > 100` (RingInput's cap; huge bulges overflow arc centres to NaN). Blocks nested deeper than 8 are `DXF_TOO_BIG`; INSERTs count towards the entity cap so INSERT-only fan-outs stop. SPLINE degree is capped at 25, and a spline with 2500+ knot spans is `DXF_TOO_BIG` before evaluation.
+- Ends join only within one layer role. More than 100 open ends give one `DXF_OPEN_LOOP` summary and skip corner extension (both are O(n²)). More than 500 closed outlines is `DXF_TOO_MANY_PIECES` before nesting.
+- Layer globs support `*` only (`?` is literal); `layerRoles(profile)` returns a memoised lookup instead of `roleOf`.
+- Fixtures: `open-corner-in.dxf` uses open per-edge LWPOLYLINEs (the FlexiCAD shower export) instead of LINEs; `reverse-extrusion-mm.dxf` (Proliner "Reverse Extrusion Direction") is added, so there are 9 files. `fixtures.test.ts` checks them at path level, `read.test.ts` end to end.
+
 ### Task 8: Round trip, flat-glass DXF goldens and the ezdxf audit
 
 **Files:**

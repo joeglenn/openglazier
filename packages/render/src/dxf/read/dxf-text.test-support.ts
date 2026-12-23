@@ -68,3 +68,11 @@ export const lwpoly = (
     ...(b === undefined ? [] : [[42, b] as Pair]),
   ]),
 ];
+
+/** Centre and radius of a CIRCLE path (two points joined by half circles). */
+export function circleOf(p: { readonly points: readonly { x: number; y: number }[] } | undefined) {
+  const [a, b] = p?.points ?? [];
+  if (!a || !b) return undefined;
+  const r = Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2) / 2;
+  return [(a.x + b.x) / 2, (a.y + b.y) / 2, r].map((v) => Number(v.toFixed(9)) + 0);
+}

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { circleOf } from './dxf-text.test-support.js';
 import { toPaths } from './entities.js';
 import { readGroups } from './groups.js';
 
@@ -30,7 +31,7 @@ describe('ezdxf-written fixtures (paths)', () => {
       [36, 60, 0.333333333],
       [0, 60, 0],
     ]);
-    expect(r.paths[1]?.circle).toEqual({ cx: 18, cy: 6, r: 0.25 });
+    expect(circleOf(r.paths[1])).toEqual([18, 6, 0.25]);
   });
 
   it('polyline-r12-mm.dxf: an R12 POLYLINE with no $INSUNITS and a tan 22.5° corner bulge', () => {
@@ -75,9 +76,8 @@ describe('ezdxf-written fixtures (paths)', () => {
   it('insert-mirror-in.dxf: the rotated, mirrored INSERT puts its hole at (28,−2), 2" from its edges', () => {
     const r = read('insert-mirror-in.dxf');
     expect(r.paths.map((p) => p.layer)).toEqual(['GLASS', 'GLASS', 'GLASS', 'GLASS']);
-    expect(r.paths[1]?.circle).toEqual({ cx: 2, cy: 2, r: 0.25 });
-    const hole = r.paths[3]?.circle;
-    expect([hole?.cx, hole?.cy].map((v) => Number(v?.toFixed(9)) + 0)).toEqual([28, -2]);
+    expect(circleOf(r.paths[1])).toEqual([2, 2, 0.25]);
+    expect(circleOf(r.paths[3])).toEqual([28, -2, 0.25]);
     expect(round(r.paths[2]?.points)).toEqual([
       [30, 0, 0],
       [30, -10, 0],
@@ -94,7 +94,7 @@ describe('ezdxf-written fixtures (paths)', () => {
       [-600, 400],
       [0, 400],
     ]);
-    expect(r.paths[1]?.circle).toEqual({ cx: -100, cy: 50, r: 6 });
+    expect(circleOf(r.paths[1])).toEqual([-100, 50, 6]);
   });
 
   it('open-corner-in.dxf: four open per-edge polylines whose (10,10) corner does not meet', () => {
