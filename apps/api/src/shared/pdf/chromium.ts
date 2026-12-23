@@ -69,7 +69,6 @@ export function createChromiumPdfRenderer(
         handleSIGINT: false,
         handleSIGTERM: false,
         handleSIGHUP: false,
-        timeout,
         args: [
           ...(o.noSandbox ? ['--no-sandbox'] : []),
           '--disable-gpu',
