@@ -54,7 +54,9 @@ describe('readPdf', () => {
   const COLUMNS = [45, 115, 365, 460, 500];
 
   it('groups text into rows and columns and joins wrapped descriptions onto their row', async () => {
-    const [p1, p2] = await readPdf(load('chinook-shower-hardware_2026-12_dealer-net.pdf'), COLUMNS);
+    const [p1, p2] = await readPdf(load('chinook-shower-hardware_2026-12_dealer-net.pdf'), {
+      columnsX: COLUMNS,
+    });
     const row = p1?.rows.find((r) => r[0] === 'CSH-1001');
     expect(row).toEqual([
       'CSH-1001',
@@ -77,4 +79,75 @@ describe('readPdf', () => {
       '$745.50',
     ]);
   });
+
+  // SYNTHETIC one-page sheet: a thickness label centred in a merged cell, between full-width rules.
+  const text = (x: number, y: number, s: string) => `BT /F1 9 Tf 1 0 0 1 ${x} ${y} Tm (${s}) Tj ET`;
+  const MERGED = tinyPdf(
+    [
+      text(50, 710, 'Thick'),
+      text(110, 710, 'Type'),
+      text(210, 710, 'Price'),
+      '30 704 300 1 re f', // rule under the header
+      text(110, 695, 'Clear'),
+      text(210, 695, '2.00'),
+      text(50, 686, '3mm'),
+      text(110, 683, 'Bronze'),
+      text(210, 683, '3.00'),
+      '100 679 200 1 re f', // a row line that does not cross the merged column
+      'q 30 679 300 1 re W n Q', // a clip path draws nothing
+      text(110, 671, 'Mirror'),
+      text(210, 671, '4.00'),
+      '30 666 300 1 re f',
+      text(110, 655, 'Clear'),
+      text(210, 655, '5.00'),
+      text(50, 652, '6mm'),
+      '30 640 300 1 re f',
+    ].join('\n'),
+  );
+  const layout = { columnsX: [40, 100, 200], spanColumns: [0] };
+
+  it('a merged cell’s label lands on every row between the rules round it', async () => {
+    const [p1] = await readPdf(MERGED, layout);
+    expect(p1?.rows).toEqual([
+      ['Thick', 'Type', 'Price'],
+      ['3mm', 'Clear', '2.00'],
+      ['3mm', '', ''],
+      ['3mm', 'Bronze', '3.00'],
+      ['3mm', 'Mirror', '4.00'],
+      ['6mm', 'Clear', '5.00'],
+      ['6mm', '', ''],
+    ]);
+  });
+
+  it('rowTolerancePt puts text a few points off the baseline on that row', async () => {
+    const [p1] = await readPdf(MERGED, { ...layout, rowTolerancePt: 4 });
+    expect(p1?.rows.slice(1)).toEqual([
+      ['3mm', 'Clear', '2.00'],
+      ['3mm', 'Bronze', '3.00'],
+      ['3mm', 'Mirror', '4.00'],
+      ['6mm', 'Clear', '5.00'],
+    ]);
+  });
 });
+
+/** A one-page PDF with Helvetica as F1 and `content` as its content stream (ASCII only). */
+function tinyPdf(content: string): Uint8Array {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${String(content.length)} >>\nstream\n${content}\nendstream`,
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets = objects.map((o, i) => {
+    const at = out.length;
+    out += `${String(i + 1)} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${String(objects.length + 1)}\n0000000000 65535 f \n`;
+  out += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  out += `trailer\n<< /Size ${String(objects.length + 1)} /Root 1 0 R >>\nstartxref\n${String(xref)}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}

@@ -119,6 +119,51 @@ describe('toPricingInput', () => {
       { sku: 'TRACK', qty: 17 },
     ]);
   });
+
+  it('banded book: edges by glass thickness, holes by diameter, a notch role falls back to notch', () => {
+    const each = (targetKey: string) =>
+      ({ targetKind: 'process', targetKey, unit: 'each', cost: Money.cents(100n) }) as const;
+    const banded = book(
+      ['edge:flat-polish|1920', 'edge:flat-polish|3200', 'hole|12192', 'hole|40640', 'notch'].map(
+        each,
+      ),
+    );
+    const keys = (p: Panel) =>
+      toPricingInput(result([p]), banded).glass[0]?.processes.map((x) => [x.key, x.qty]);
+    const hole = (id: string, inches: number) =>
+      ({
+        kind: 'hole',
+        id,
+        center: { x: 10 * IN, y: 15 * IN },
+        diameterTicks: inches * IN,
+      }) as const;
+    // 3/8" (3048) takes the 10 mm band; a 1 1/2" hole is still in the first band; a clip has no line.
+    expect(
+      keys({
+        ...LITE,
+        features: [...LITE.features.slice(0, 2), hole('h1', 1.5), hole('h2', 2), hole('h3', 6)],
+      }),
+    ).toEqual([
+      ['edge:flat-polish|3200', 1],
+      ['notch', 2],
+      ['hole|12192', 1],
+      ['hole|40640', 1],
+      ['hole:over-2in', 1],
+    ]);
+    // Thicker than every band: the plain key, so the costing reports MISSING_PRICE, never $0.
+    expect(keys({ ...LITE, features: [], glass: { type: 'clear', thicknessTicks: 4064 } })).toEqual(
+      [['edge:flat-polish', 1]],
+    );
+  });
+
+  it('each cut-out ring in the glass (a flat-glass outlet) is a cutout:outlet', () => {
+    const ring = rect(2 * IN, 4 * IN).outer;
+    const p = toPricingInput(
+      result([{ ...LITE, features: [], shape: { ...LITE.shape, holes: [ring, ring] } }]),
+      book([]),
+    );
+    expect(p.glass[0]?.processes).toContainEqual({ key: 'cutout:outlet', qty: 2 });
+  });
 });
 
 describe('mergeBooks', () => {

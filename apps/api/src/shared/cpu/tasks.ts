@@ -24,7 +24,7 @@ import {
   type DxfOptions,
   type DxfPreview,
 } from '@openglazier/render';
-import { readCsv, readPdf, readXlsx } from '../../modules/catalog/readers.js';
+import { readCsv, readPdf, readXlsx, type PdfLayout } from '../../modules/catalog/readers.js';
 import { DomainError } from '../errors.js';
 
 /** CPU-bound work run in the Piscina pool; the context's Maps cross the thread by structured clone. */
@@ -35,7 +35,7 @@ export interface CpuTasks {
     readonly in: {
       readonly source: 'csv' | 'xlsx' | 'pdf';
       readonly bytes: Uint8Array;
-      readonly pdfColumnsX?: readonly number[] | undefined;
+      readonly pdf?: PdfLayout | undefined;
     };
     readonly out: readonly RawTable[];
   };
@@ -91,12 +91,8 @@ export const cpuTaskImpls: {
     }
     return null;
   },
-  'sheet.parse': ({ source, bytes, pdfColumnsX }) =>
-    source === 'csv'
-      ? readCsv(bytes)
-      : source === 'xlsx'
-        ? readXlsx(bytes)
-        : readPdf(bytes, pdfColumnsX),
+  'sheet.parse': ({ source, bytes, pdf }) =>
+    source === 'csv' ? readCsv(bytes) : source === 'xlsx' ? readXlsx(bytes) : readPdf(bytes, pdf),
   'design.solve': ({ moduleId, input, ctx }) => {
     const result = solveById(moduleId, input, ctx);
     return { result, hash: resultHash(result), moduleVersion: DESIGN_MODULES[moduleId].version };

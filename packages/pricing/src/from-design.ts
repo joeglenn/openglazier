@@ -13,14 +13,42 @@ const holeKey = (diameterTicks: number) =>
       ? 'hole:1in-2in'
       : 'hole:over-2in';
 
-function processes(p: Panel, cutPerimeter: number): GlassPiece['processes'] {
+type Resolve = (key: string, measureTicks: number) => string;
+
+/**
+ * A book's key for a process: the key itself, else its band `key|N` with the smallest N at or over
+ * the measure (glass thickness; a hole's diameter), else the same for its family (`notch:hinge` →
+ * `notch`). Nothing fits: the key, so the costing reports MISSING_PRICE.
+ */
+function resolver(book: PriceBook): Resolve {
+  const keys = new Set<string>();
+  const bands = new Map<string, number[]>();
+  for (const l of book.lines) {
+    if (l.targetKind !== 'process') continue;
+    keys.add(l.targetKey);
+    const m = /^(.+)\|(\d+)$/.exec(l.targetKey);
+    if (m?.[1] !== undefined) bands.set(m[1], [...(bands.get(m[1]) ?? []), Number(m[2])]);
+  }
+  for (const ns of bands.values()) ns.sort((a, b) => a - b);
+  return (key, measure) => {
+    for (const k of new Set([key, key.split(':')[0] ?? key])) {
+      if (keys.has(k)) return k;
+      const n = bands.get(k)?.find((x) => x >= measure);
+      if (n !== undefined) return `${k}|${String(n)}`;
+    }
+    return key;
+  };
+}
+
+function processes(p: Panel, cutPerimeter: number, resolve: Resolve): GlassPiece['processes'] {
+  const t = p.glass.thicknessTicks;
   const out: { key: string; qty: number; lengthTicks?: number }[] = [];
   const kinds = new Set(p.edgework);
   if (kinds.size === 1) {
     // One kind all round: polish the cut outline, notch sides included.
     const [kind] = kinds;
     if (kind !== undefined && kind !== 'none')
-      out.push({ key: `edge:${kind}`, qty: 1, lengthTicks: cutPerimeter });
+      out.push({ key: resolve(`edge:${kind}`, t), qty: 1, lengthTicks: cutPerimeter });
   } else {
     // shortcut: mixed edgework prices the designed edges, not notch sides; split per cut edge if it matters.
     const lengths = edgeLengths(p.shape.outer);
@@ -28,21 +56,30 @@ function processes(p: Panel, cutPerimeter: number): GlassPiece['processes'] {
     p.edgework.forEach((k, i) => {
       if (k !== 'none') byKind.set(k, (byKind.get(k) ?? 0) + (lengths[i] ?? 0));
     });
-    for (const [k, len] of byKind) out.push({ key: `edge:${k}`, qty: 1, lengthTicks: len });
+    for (const [k, len] of byKind)
+      out.push({ key: resolve(`edge:${k}`, t), qty: 1, lengthTicks: len });
   }
   const counts = new Map<string, number>();
   for (const f of p.features) {
     const key =
       f.kind === 'hole'
-        ? holeKey(f.diameterTicks)
-        : f.kind === 'notch'
-          ? // shortcut: the id's stem names the role (hinge-2 → notch:hinge), so an owner's nib n1
-            // prices as notch:n1 (MISSING_PRICE); give Feature a role when nibs get their own price.
-            `notch:${f.id.replace(/-\d+$/, '')}`
-          : f.kind === 'cutout'
-            ? `cutout:${f.defId}`
-            : 'clip:corner';
+        ? resolve(holeKey(f.diameterTicks), f.diameterTicks)
+        : resolve(
+            f.kind === 'notch'
+              ? // shortcut: the id's stem names the role (hinge-2 → notch:hinge), so an owner's nib
+                // n1 prices as notch:n1, else notch; give Feature a role when nibs get their own price.
+                `notch:${f.id.replace(/-\d+$/, '')}`
+              : f.kind === 'cutout'
+                ? `cutout:${f.defId}`
+                : 'clip:corner',
+            t,
+          );
     counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  // shortcut: every cut-out ring (flat glass) prices as an outlet; give rings a role when others are priced.
+  if (p.shape.holes.length > 0) {
+    const key = resolve('cutout:outlet', t);
+    counts.set(key, (counts.get(key) ?? 0) + p.shape.holes.length);
   }
   for (const [key, qty] of counts) out.push({ key, qty });
   return out;
@@ -58,6 +95,7 @@ export function toPricingInput(r: DesignResult, book: PriceBook): PricingInput {
       .filter((l) => l.targetKind === 'hardware' && l.unit === 'linft')
       .map((l) => l.targetKey),
   );
+  const resolve = resolver(book);
   const glass = r.panels.map((p): GlassPiece => {
     // Cutouts need their catalogue shapes; they are priced per piece, so the area ignores them.
     const cut = applyFeatures(
@@ -71,7 +109,7 @@ export function toPricingInput(r: DesignResult, book: PriceBook): PricingInput {
       heightTicks: p.cutSize.heightTicks,
       areaTicks2: area(cut),
       qty: 1,
-      processes: processes(p, perimeter(cut.outer)),
+      processes: processes(p, perimeter(cut.outer), resolve),
     };
   });
   const hardware = new Map<string, number>();

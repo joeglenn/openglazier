@@ -29,6 +29,7 @@ import type { CpuPool } from '../../shared/cpu/cpu-pool.js';
 import type { Tx } from '../../shared/db/prisma.js';
 import { ConflictError, DomainError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
+import { pdfLayout } from './readers.js';
 import { dbConflicts } from './service.js';
 
 export interface Upload {
@@ -120,7 +121,11 @@ export function createImportService(
   ) {
     const tables = await cpu.run(
       'sheet.parse',
-      { source: rules.source, bytes: file.bytes, pdfColumnsX: rules.pdfColumnsX },
+      {
+        source: rules.source,
+        bytes: file.bytes,
+        pdf: pdfLayout(rules),
+      },
       { timeoutMs: PARSE_TIMEOUT_MS },
     );
     try {

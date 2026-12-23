@@ -12,6 +12,7 @@ import {
 import { afterAll, describe, expect, it } from 'vitest';
 import { createCpuPool } from '../../shared/cpu/cpu-pool.js';
 import { DomainError } from '../../shared/errors.js';
+import { pdfLayout } from './readers.js';
 
 // SYNTHETIC fixtures; spot-check values come from fixtures/price-sheets/README.md.
 const FIXTURES = join(import.meta.dirname, '../../../../../fixtures/price-sheets');
@@ -79,7 +80,7 @@ describe('sheet.parse + SYNTHETIC profiles on the fixture sheets', () => {
       {
         source: 'pdf',
         bytes: load('chinook-shower-hardware_2026-12_dealer-net.pdf'),
-        pdfColumnsX: chinookProfile.pdfColumnsX,
+        pdf: pdfLayout(chinookProfile),
       },
       TIMEOUT,
     );

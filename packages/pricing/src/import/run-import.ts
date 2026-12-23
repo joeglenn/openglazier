@@ -10,10 +10,11 @@ import {
   type RowErrorCode,
 } from './profile.js';
 
-type Conversion = 'm2_to_sqft' | 'm_to_linft';
+type Conversion = 'm2_to_sqft' | 'm_to_linft' | 'in_to_linft';
 const CONVERT: Readonly<Record<Conversion, { unit: PriceUnit; num: bigint; den: bigint }>> = {
   m2_to_sqft: { unit: 'sqft', num: 9_290_304n, den: 100_000_000n }, // 1 sq ft = 0.09290304 m²
   m_to_linft: { unit: 'linft', num: 3_048n, den: 10_000n }, // 1 ft = 0.3048 m
+  in_to_linft: { unit: 'linft', num: 12n, den: 1n }, // exact, so per-inch prices keep every cent
 };
 const PRICE_UNIT: Readonly<
   Record<ImportProfile['priceUnit'], { unit: PriceUnit; convert?: Conversion }>
@@ -22,10 +23,11 @@ const PRICE_UNIT: Readonly<
   per_m2: { unit: 'sqft', convert: 'm2_to_sqft' },
   per_linft: { unit: 'linft' },
   per_m: { unit: 'linft', convert: 'm_to_linft' },
+  per_linin: { unit: 'linft', convert: 'in_to_linft' },
   each: { unit: 'each' },
 };
 
-const NOT_AVAILABLE = /^n\/?a$/i;
+const mapKey = (keyMap: Readonly<Record<string, string>>, s: string) => keyMap[s] ?? s;
 const normKeys = <V>(r: Readonly<Record<string, V>>) =>
   new Map(Object.entries(r).map(([k, v]) => [normaliseHeader(k), v]));
 
@@ -41,6 +43,7 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
   const unitMap = normKeys(profile.unitMap);
   const unitConvert = normKeys(profile.unitConvert);
   const skipRows = profile.skipRows.map((s) => new RegExp(s, 'i'));
+  const notAvailable = new RegExp(profile.notAvailable, 'i');
   const discontinued = profile.discontinued && {
     column: normaliseHeader(profile.discontinued.column),
     pattern: new RegExp(profile.discontinued.pattern, 'i'),
@@ -65,7 +68,8 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
       found = true;
       const header = h < 0 ? (carried ?? []) : (t.rows[h] ?? []).map(normaliseHeader);
       const col = (name: string) => {
-        const i = header.indexOf(normaliseHeader(name));
+        const at = /^#(\d+)$/.exec(name);
+        const i = at ? Number(at[1]) : header.indexOf(normaliseHeader(name));
         if (i < 0) {
           throw new ImportFormatError(
             'COLUMN_NOT_FOUND',
@@ -87,7 +91,7 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
       const price = (cell: string, fail: (code: RowErrorCode, message: string) => void) => {
         const m = parseMoneyCell(cell);
         if (m === null) {
-          if (NOT_AVAILABLE.test(cell.trim())) fail('NOT_AVAILABLE', `price is "${cell.trim()}"`);
+          if (notAvailable.test(cell.trim())) fail('NOT_AVAILABLE', `price is "${cell.trim()}"`);
           else fail('BAD_PRICE', `"${cell}" is not a positive price`);
         }
         return m;
@@ -106,7 +110,8 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
           lines.push({ targetKind, targetKey, unit, cost });
         }
       };
-      const fallback = PRICE_UNIT[profile.priceUnit];
+      const fallback =
+        PRICE_UNIT[('priceUnit' in spec ? spec.priceUnit : undefined) ?? profile.priceUnit];
       const convert = (m: Money, c: Conversion | undefined) =>
         c === undefined ? m : m.mulFrac(CONVERT[c].num, CONVERT[c].den);
 
@@ -134,6 +139,50 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
               );
           }
         };
+      } else if (spec.layout === 'matrix') {
+        const itemCol = col(spec.rowKey);
+        const thickCol = optCol(spec.thicknessColumn);
+        const valueCols = Object.entries(spec.valueColumns).map(([name, suffix]) => ({
+          name,
+          suffix,
+          i: col(name),
+          // shortcut: a band's upper bound is the text after its last dash, so `1-1/2"` misreads.
+          band: thickCol === undefined ? thickness(name.split(/[-–]/).at(-1) ?? '') : undefined,
+        }));
+        emit = (row, fail) => {
+          const item = (row[itemCol] ?? '').trim();
+          const cells = valueCols.filter((v) => (row[v.i] ?? '').trim() !== '');
+          if (cells.length === 0) return; // a label, note or not-offered row
+          if (item === '') {
+            fail('MISSING_KEY', 'the item cell is empty');
+            return;
+          }
+          const rowTicks = thickCol === undefined ? undefined : thickness(row[thickCol] ?? '');
+          if (thickCol !== undefined && rowTicks === undefined) {
+            fail('BAD_THICKNESS', `"${row[thickCol] ?? ''}" is not a thickness`);
+            return;
+          }
+          const key =
+            spec.kind === 'glass' ? slug(mapKey(spec.keyMap, item)) : mapKey(spec.keyMap, item);
+          for (const v of cells) {
+            const ticks = rowTicks ?? v.band;
+            if (ticks === undefined) {
+              fail('BAD_THICKNESS', `column "${v.name}" is not a thickness`);
+              continue;
+            }
+            const m = price(row[v.i] ?? '', (code, msg) => {
+              fail(code, `${v.name}: ${msg}`);
+            });
+            if (m)
+              push(
+                spec.kind,
+                `${key}${v.suffix}|${ticks}`,
+                fallback.unit,
+                convert(m, fallback.convert),
+                fail,
+              );
+          }
+        };
       } else {
         const c = spec.columns;
         const keyCol = col(c.key);
@@ -142,7 +191,8 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
         const thickCol = optCol(c.thickness);
         const typeCol = optCol(c.glassType);
         const discCol = discontinued ? header.indexOf(discontinued.column) : -1;
-        const mapKey = (s: string) => spec.keyMap[s] ?? s;
+        const pricePattern =
+          spec.pricePattern === undefined ? undefined : new RegExp(spec.pricePattern, 'i');
         emit = (row, fail) => {
           const key = (row[keyCol] ?? '').trim();
           if (discCol >= 0 && discontinued?.pattern.test(row[discCol] ?? '')) {
@@ -153,7 +203,8 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
             fail('MISSING_KEY', 'the key cell is empty');
             return;
           }
-          const m = price(row[priceCol] ?? '', fail);
+          const cell = row[priceCol] ?? '';
+          const m = price(pricePattern?.exec(cell)?.[1] ?? cell, fail);
           if (!m) return;
           let unit = fallback;
           if (unitCol !== undefined) {
@@ -167,7 +218,7 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
               return;
             }
           }
-          let targetKey = mapKey(key);
+          let targetKey = mapKey(spec.keyMap, key);
           if (spec.kind === 'glass' && thickCol !== undefined && typeCol !== undefined) {
             const cell = row[thickCol] ?? '';
             const ticks = thickness(cell);
@@ -175,7 +226,7 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
               fail('BAD_THICKNESS', `"${cell}" is not a thickness`);
               return;
             }
-            targetKey = `${slug(mapKey((row[typeCol] ?? '').trim()))}|${ticks}`;
+            targetKey = `${slug(mapKey(spec.keyMap, (row[typeCol] ?? '').trim()))}|${ticks}`;
           }
           push(spec.kind, targetKey, unit.unit, convert(m, unit.convert), fail);
         };

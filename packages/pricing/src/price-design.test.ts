@@ -88,6 +88,46 @@ describe('priceDesign', () => {
     expect(() => priceDesign(noLength, SYNTHETIC_BOOK, OPTS)).toThrow(RangeError);
   });
 
+  it('a per-side coating per sq ft: qty counts sides; a book with no minimum bills a ¼ sq ft lite as ¼', () => {
+    const SQIN = 8128 * 8128;
+    const book = {
+      id: 'b',
+      supplierId: 's',
+      version: 1,
+      lines: [
+        { targetKind: 'glass', targetKey: 'g|1', unit: 'sqft', cost: Money.cents(1_000n) },
+        {
+          targetKind: 'process',
+          targetKey: 'coating:shield',
+          unit: 'sqft',
+          cost: Money.cents(300n),
+        },
+      ],
+    } as const;
+    const small: PricingInput = {
+      glass: [
+        {
+          glassKey: 'g|1',
+          widthTicks: 6 * 8128,
+          heightTicks: 6 * 8128,
+          areaTicks2: 36 * SQIN,
+          qty: 1,
+          processes: [{ key: 'coating:shield', qty: 2 }],
+        },
+      ],
+      hardware: [],
+      labourMinutes: 0,
+      extras: [],
+    };
+    // ¼ sq ft × $10.00 = $2.50; 2 sides × ¼ sq ft × $3.00 = $1.50.
+    const c = priceDesign(small, book, { ...OPTS, minMarginBp: 0n });
+    expect(c.lines.map((l) => [l.key, l.cost.cents])).toEqual([
+      ['g|1', 250n],
+      ['coating:shield', 150n],
+      ['labour', 0n],
+    ]);
+  });
+
   it('missing glass and hardware prices are each reported', () => {
     const c = priceDesign(LITE, { ...SYNTHETIC_BOOK, lines: [] }, OPTS);
     expect(c.warnings.filter((w) => w.code === 'MISSING_PRICE')).toHaveLength(4);
