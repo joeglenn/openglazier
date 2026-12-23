@@ -27,7 +27,7 @@ import { loadHardwareProfile } from './modules/design/index.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
-import { AppError, ValidationError } from './shared/errors.js';
+import { AppError, ConflictError, ValidationError } from './shared/errors.js';
 import { createFsStorage } from './shared/storage/object-storage.js';
 
 export interface CliIo {
@@ -101,6 +101,8 @@ async function importPriceSheet(args: readonly string[], io: CliIo): Promise<num
     update: {},
   });
   const saved = await io.prisma.importProfile.findUnique({ where: { name } });
+  if (saved !== null && saved.supplierId !== supplier.id)
+    throw new ConflictError(`The import profile ${name} belongs to another supplier.`);
   const profile =
     saved === null
       ? await io.prisma.importProfile.create({

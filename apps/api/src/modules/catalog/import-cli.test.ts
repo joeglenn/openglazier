@@ -71,6 +71,18 @@ describe('openglazier import-price-sheet', () => {
     expect(await db.prisma.supplier.count({ where: { name: SUPPLIER } })).toBe(0);
   });
 
+  it("refuses a profile of that name that is another supplier's", async () => {
+    const other = await db.prisma.supplier.create({
+      data: { name: 'SYNTHETIC – Other', kind: 'glass' },
+    });
+    const name = 'SYNTHETIC – Taken';
+    await db.prisma.importProfile.create({ data: { name, supplierId: other.id, profile: {} } });
+    const profile = await profileFile(chinookProfile);
+    expect(await cli('--supplier', name, '--profile', profile, SHEET)).toBe(1);
+    expect(out.join('\n')).toMatch(/^CONFLICT: .*another supplier/);
+    expect(await db.prisma.importRun.count({ where: { profile: { name } } })).toBe(0);
+  });
+
   it('previews, then commits dated, then a re-run makes no new version', async () => {
     const profile = await profileFile(chinookProfile);
     const args = ['--supplier', SUPPLIER, '--profile', profile, '--effective-from', '2022-02-28'];
