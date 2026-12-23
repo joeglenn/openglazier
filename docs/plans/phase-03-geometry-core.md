@@ -161,7 +161,7 @@ git add packages/core && git commit -m "feat(geometry): exact integer polygon/ar
 **Files:**
 
 - Create: `packages/core/src/geometry/clip.ts`
-- Modify: `packages/core/package.json` (`clipper2-js`)
+- Modify: `packages/core/package.json` (`clipper2-ts`)
 - Test: `packages/core/src/geometry/clip.test.ts`
 
 **Interfaces:**
@@ -195,7 +195,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement**
 
-Use clipper2-js `Path64`/`Paths64` with `JoinType.Miter` for offsets. The union test above also checks that clipper2-js keeps `Path64` coordinates as integers. With ticks, products stay near 1e14, far below 2^53.
+Use clipper2-ts `Path64`/`Paths64` with `JoinType.Miter` for offsets, and `booleanOpWithPolyTree` so holes stay with their outer. clipper2-js (last release Jan 2024) is unmaintained; clipper2-ts (BSL-1.0, tracks PolyClipping/Clipper2) keeps coordinates as JS numbers, uses BigInt only in intermediates, and throws past 2^53. Every geometry coordinate is capped at `MAX_COORD_TICKS` = 100 ft = 9 753 600 ticks (module schemas enforce it), so cross products stay below ≈1.9e14, far under 2^53 ≈ 9.0e15. The union test above also checks that the returned coordinates are safe integers. Also exports `intersect` (Task 3's overlap check needs it).
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -438,7 +438,11 @@ git add packages/core && git commit -m "feat(design-engine): rule schema, seeded
 
 **Files:**
 
-- Create: `packages/core/src/design-engine/{spi,registry,hash,canonical-json}.ts`, `packages/core/src/design-modules/{index.ts,test-panel/schema.ts,test-panel/solve.ts,test-panel/templates.ts}`
+- Create: `packages/core/src/design-engine/{spi,hash,canonical-json}.ts`, `packages/core/src/design-modules/{index.ts,registry.ts,test-panel/schema.ts,test-panel/solve.ts,test-panel/templates.ts}`
+- Modify: `.dependency-cruiser.cjs` (`design-modules` may import `geometry`)
+
+`registry.ts` (`DESIGN_MODULES`, `solveById`) lives in `design-modules`, not `design-engine`: the engine may not import the modules it registers. `index.ts` re-exports it.
+
 - Test: `packages/core/src/design-engine/hash.test.ts`, `packages/core/src/design-modules/test-panel/solve.test.ts`
 
 **Interfaces:**
@@ -725,7 +729,7 @@ git add apps/web apps/api && git commit -m "feat(web): live design solve in a Co
 **Files:**
 
 - Create: `packages/core/src/units/format.ts`, `packages/render/src/drawings/svg.ts`
-- Modify: `apps/api/src/shared/cpu/tasks.ts` (`'svg.draw'`)
+- Deferred to Task 6: `apps/api/src/shared/cpu/tasks.ts` (`'svg.draw'`), which needs the CpuPool
 - Test: `packages/core/src/units/format.test.ts`, `packages/render/src/drawings/svg.test.ts`
 
 **Interfaces:**
@@ -791,13 +795,13 @@ git add packages/core packages/render apps/api && git commit -m "feat(render): m
 **Files:**
 
 - Create: `packages/render/src/dxf/writer.ts`
-- Modify: `apps/api/src/shared/cpu/tasks.ts` (`'dxf.write'`)
+- Deferred to Task 6: `apps/api/src/shared/cpu/tasks.ts` (`'dxf.write'`), which needs the CpuPool
 - Test: `packages/render/src/dxf/writer.test.ts`
 
 **Interfaces:**
 
 - Consumes: `Panel`, `normalise`.
-- Produces: `export function writeDxf(panels: readonly Panel[], opts: { readonly includeCutouts: boolean }): string;`. It writes DXF R2000 with layers `CUT`, `HOLES`, `CUTOUTS`, `DIMS` and `TEXT`; `$INSUNITS = 1` (inches); `LWPOLYLINE` with bulges for outlines; `CIRCLE` for holes. Finished size only (O9 shortcut).
+- Produces: `export function writeDxf(panels: readonly Panel[], opts: { readonly includeCutouts: boolean; readonly cutouts?: ReadonlyMap<string, CutoutDef> }): string;` (a `Panel` names its cutouts by `defId`, so drawing them needs the defs; `DrawingOptions` gets the same optional `cutouts`). It writes DXF R2000 with layers `CUT`, `HOLES`, `CUTOUTS`, `DIMS` and `TEXT`; `$INSUNITS = 1` (inches); `LWPOLYLINE` with bulges for outlines; `CIRCLE` for holes. Finished size only (O9 shortcut).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -851,7 +855,7 @@ git add packages/render apps/api && git commit -m "feat(render): DXF R2000 write
 **Interfaces:**
 
 - Consumes: the existing `parseLength(input: string, defaultUnit: LengthUnit)`.
-- Produces: the same signature, still returning its `Result` type and still rejecting inexact fractions (1/3, 1/128). `normalise()` additionally maps `−` (U+2212) → `-`, `''` → `"`, the vulgar fractions `¼ ½ ¾ ⅛ ⅜ ⅝ ⅞` → ` n/d`, and `inches`/`inch`/`in.` → `"`.
+- Produces: the same signature, still returning its `Result` type and still rejecting inexact fractions (1/3, 1/128). `normalise()` already maps `−` (U+2212) → `-`, `''` → `"` and the vulgar fractions `¼ ½ ¾ ⅛ ⅜ ⅝ ⅞` → ` n/d`, and the inch-mark pattern already takes `inches`/`inch`; the only change is that it also takes `in.`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -887,6 +891,16 @@ git add packages/core && git commit -m "feat(units): accept unicode fractions, m
 ```
 
 ---
+
+### Deviations (Tasks 1–5, 8–10, branch `p3a-geometry-core`)
+
+- **clipper2-ts, not clipper2-js** (Task 2): see Task 2 Step 3 for the numeric bound.
+- **`Panel.shape` is the designed outline with true arcs**; features stay in `Panel.features`. Validation, the SVG and the DXF apply notches and corner clips to get the cut outline (which tessellates arcs at 1/64"), and draw holes and cutouts separately.
+- **Extra diagnostic codes** (Task 3): `FEATURE_INVALID` (bad edge or corner index, an arc edge, a fillet too big for the notch) and `FEATURES_SPLIT_PANEL` (cuts that leave more than one piece; the shape is returned unchanged).
+- **`registry.ts` moved to `design-modules`** (Task 5), and `.dependency-cruiser.cjs` lets `design-modules` import `geometry`; `.dependency-cruiser.cjs` also gets `onlyImports('render', ['core'])` for the new package.
+- **Golden file** (Task 5): `__golden__/20x30.json` holds `{ version, hash, result }`. When the output changes, re-pin the hash and bump `version`; a test checks the module's version matches the file.
+- **`doorWeightGrams(p, densityMgPerCm3?)`** takes the density from the rule set (default 2500); it weighs the outline area, so holes make it err heavy.
+- **CpuPool task entries** (`svg.draw`, `dxf.write`) are left to Task 6.
 
 ### Task 11: Scene3D and the viewer
 

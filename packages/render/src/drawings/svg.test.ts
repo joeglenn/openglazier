@@ -79,6 +79,23 @@ describe('drawPanelSvg', () => {
     expect(svg).toContain('p&lt;2&gt;');
   });
 
+  it('normalises rings first, so a duplicate vertex draws no zero-length segment', () => {
+    const [a, b, c, d] = rect(IN, IN, { x: 5 * IN, y: 5 * IN }).outer.vertices;
+    if (!a || !b || !c || !d) throw new Error('need 4 vertices');
+    const p: Panel = {
+      ...panel20x30,
+      shape: { ...panel20x30.shape, holes: [{ vertices: [a, a, d, c, c, b] }] },
+    };
+    const paths = [...drawPanelSvg(p, opts).matchAll(/ d="([^"]*)"/g)].map((m) => m[1] ?? '');
+    for (const path of paths) {
+      const points = path.match(/-?[\d.]+ -?[\d.]+/g) ?? [];
+      points.forEach((pt, i) => {
+        expect(pt).not.toBe(points[i + 1]);
+      });
+    }
+    expect(paths).toHaveLength(2);
+  });
+
   it('showCutouts: false (or an unknown def) leaves cutouts off', () => {
     expect(
       drawPanelSvg(featured, { ...opts, showCutouts: false, cutouts: new Map([['slot', slot]]) }),

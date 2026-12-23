@@ -3,6 +3,7 @@ import {
   arcOf,
   bbox,
   edges,
+  normalise,
   placeCutout,
   type CutoutDef,
   type Ring,
@@ -54,7 +55,7 @@ export function drawPanelSvg(p: Panel, opts: DrawingOptions): string {
   const dimX = b.minX - m / 2;
   const els: string[] = [
     `<path class="cut" d="${pathData(cutOutline(p))}"/>`,
-    ...p.shape.holes.map((h) => `<path class="cut" d="${pathData(h)}"/>`),
+    ...normalise(p.shape).holes.map((h) => `<path class="cut" d="${pathData(h)}"/>`),
   ];
 
   for (const f of p.features) {
