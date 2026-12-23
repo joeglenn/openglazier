@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MoneySchema } from './catalog.js';
 
-/** Zod mirror of docs/contracts/design.md v1.4. Lengths inside `input` and `result` are ticks. */
+/** Zod mirror of docs/contracts/design.md v1.5. Lengths inside `input` and `result` are ticks. */
 
 /** The modules the server can solve; each later designer adds its id here. */
 export const DesignModuleIdSchema = z.enum([
@@ -25,11 +25,17 @@ const clientHash = { clientHash: ResultHashSchema.optional() };
 /** The owner's name for a design; trimmed, 1–120 characters. */
 export const DesignNameSchema = z.string().trim().min(1).max(120);
 
+/** Free text for the installers, printed on the install sheet (v1.5). */
+export const InstallNotesSchema = z.string().max(4000);
+
 export const DesignCreateSchema = z.object({
   moduleId: DesignModuleIdSchema,
   /** Default: "Untitled design". */
   name: DesignNameSchema.optional(),
   input: DesignInputSchema,
+  /** A saved template: listed in the template picker, not with the designs (v1.5). */
+  isTemplate: z.boolean().optional(),
+  installNotes: InstallNotesSchema.optional(),
   ...clientHash,
 });
 export const DesignUpdateSchema = z.object({
@@ -37,8 +43,12 @@ export const DesignUpdateSchema = z.object({
   /** Omitted: the name stays. */
   name: DesignNameSchema.optional(),
   input: DesignInputSchema,
+  /** Omitted: the notes stay. */
+  installNotes: InstallNotesSchema.optional(),
   ...clientHash,
 });
+/** `GET /api/designs`: `templates=true` lists only the saved templates, else only designs. */
+export const DesignListQuerySchema = z.object({ templates: z.enum(['true', 'false']).optional() });
 export const DesignSolveSchema = z.object(clientHash);
 
 export const DiagnosticSchema = z.object({
@@ -87,6 +97,8 @@ export const DesignSchema = z.object({
   name: DesignNameSchema,
   moduleId: DesignModuleIdSchema,
   moduleVersion: z.int().positive(),
+  isTemplate: z.boolean(),
+  installNotes: z.string(),
   /** The RuleSet snapshot taken at creation; solve in the browser with it to match the hash. */
   rules: z.looseObject({ version: z.int().positive() }),
   input: DesignInputSchema,
@@ -105,6 +117,7 @@ export const DesignSummarySchema = DesignSchema.pick({
   name: true,
   moduleId: true,
   moduleVersion: true,
+  isTemplate: true,
   resultHash: true,
   updatedAt: true,
 }).extend({ sell: MoneySchema });

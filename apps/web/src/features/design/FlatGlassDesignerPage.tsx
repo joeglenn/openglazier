@@ -22,6 +22,7 @@ import {
   Stack,
   Text,
   Title,
+  Loader,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -41,6 +42,7 @@ import {
   type Draft,
   type Start,
 } from './designer-shell.js';
+import { useTemplateOptions, useWantedTemplate } from './templates.js';
 import { flatApi, libraryQuery } from './flat-api.js';
 import {
   addCutout,
@@ -471,6 +473,7 @@ function Designer({
     setField,
     onCreated,
   });
+  const templateOptions = useTemplateOptions('flat-glass', FLAT_TEMPLATES);
   const drawings = useDrawings(d.result, units);
   return (
     <Grid>
@@ -480,7 +483,7 @@ function Designer({
           {start.template && (
             <Select
               label="Template"
-              data={FLAT_TEMPLATES.map((t) => ({ value: t.id, label: t.name }))}
+              data={templateOptions}
               value={start.template.id}
               allowDeselect={false}
               onChange={(id) => {
@@ -547,8 +550,8 @@ export function FlatGlassDesignerPage() {
   const navigate = useNavigate();
   const onCreated = useOpenSaved('/designs/flat-glass/$designId');
   const units = useQuery(companyQuery).data?.units ?? 'imperial';
-  const template = FLAT_TEMPLATES.find((t) => t.id === wanted) ?? FLAT_TEMPLATES[0];
-  if (!template) return null;
+  const template = useWantedTemplate(FLAT_TEMPLATES, wanted, parse);
+  if (!template) return <Loader />;
   return (
     <Stack>
       <Title order={2}>Flat-glass designer</Title>

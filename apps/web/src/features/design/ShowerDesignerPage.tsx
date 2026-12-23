@@ -7,7 +7,7 @@ import {
 } from '@openglazier/core/design-modules';
 import { formatMeasured, type UnitSystem } from '@openglazier/core/units';
 import { drawElevationSvg, drawPlanSvg } from '@openglazier/render';
-import { Accordion, Alert, Grid, Image, Select, Stack, Title } from '@mantine/core';
+import { Accordion, Alert, Grid, Image, Loader, Select, Stack, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -25,6 +25,7 @@ import {
   useOpenSaved,
   type Start,
 } from './designer-shell.js';
+import { useTemplateOptions, useWantedTemplate } from './templates.js';
 import { FinishSelect } from './finish.js';
 import { fieldsOf, fittingFields, setField, type ShowerSection } from './shower-form.js';
 
@@ -61,6 +62,7 @@ function Designer({
     setField,
     onCreated,
   });
+  const templateOptions = useTemplateOptions('shower', TEMPLATES);
   const { input, setInput, result } = d;
   const desktop = useMediaQuery(DESKTOP, false, { getInitialValueInEffect: false });
   const drawings = useMemo(
@@ -80,7 +82,7 @@ function Designer({
           {start.template && (
             <Select
               label="Template"
-              data={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))}
+              data={templateOptions}
               value={start.template.id}
               allowDeselect={false}
               onChange={(id) => {
@@ -212,9 +214,8 @@ export function ShowerDesignerPage() {
   const navigate = useNavigate();
   const onCreated = useOpenSaved('/designs/shower/$designId');
   const units = useQuery(companyQuery).data?.units ?? 'imperial';
-  const [first] = TEMPLATES;
-  const template = TEMPLATES.find((t) => t.id === wanted) ?? first;
-  if (!template) return null;
+  const template = useWantedTemplate(TEMPLATES, wanted, parse);
+  if (!template) return <Loader />;
   return (
     <Stack>
       <Title order={2}>Shower designer</Title>

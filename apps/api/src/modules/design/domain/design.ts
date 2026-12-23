@@ -19,6 +19,8 @@ export interface Design {
   readonly input: Readonly<Record<string, unknown>>;
   readonly result: DesignResult;
   readonly resultHash: string;
+  readonly isTemplate: boolean;
+  readonly installNotes: string;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -27,6 +29,8 @@ export interface Design {
 export type DesignWrite = Pick<Design, 'moduleVersion' | 'input' | 'result' | 'resultHash'> & {
   /** Omitted: the name stays. */
   readonly name?: string;
+  /** Omitted: the notes stay. */
+  readonly installNotes?: string;
 };
 
 /** A list row: what the designs list shows, plus what it needs to price the design. */
@@ -37,6 +41,7 @@ export type DesignListRow = Pick<
   | 'name'
   | 'moduleId'
   | 'moduleVersion'
+  | 'isTemplate'
   | 'resultHash'
   | 'updatedAt'
   | 'result'
@@ -45,9 +50,10 @@ export type DesignListRow = Pick<
 
 export interface DesignRepo {
   find(id: string): Promise<Design | null>;
-  list(): Promise<readonly DesignListRow[]>;
+  /** Templates only, or designs only. */
+  list(templates: boolean): Promise<readonly DesignListRow[]>;
   create(
-    d: DesignWrite & Pick<Design, 'moduleId' | 'rules' | 'catalog' | 'name'>,
+    d: DesignWrite & Pick<Design, 'moduleId' | 'rules' | 'catalog' | 'name' | 'isTemplate'>,
     actorId: string,
   ): Promise<Design>;
   /** Throws a 409 when the stored version is no longer `expectedVersion`. */

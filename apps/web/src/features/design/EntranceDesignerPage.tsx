@@ -22,6 +22,7 @@ import {
   Switch,
   Text,
   Title,
+  Loader,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
@@ -42,6 +43,7 @@ import {
   type Draft,
   type Start,
 } from './designer-shell.js';
+import { useTemplateOptions, useWantedTemplate } from './templates.js';
 import { FinishSelect } from './finish.js';
 import { addElement, fieldsOf, moveElement, removeElement, setField } from './entrance-form.js';
 import { nextId } from './flat-form.js';
@@ -407,6 +409,7 @@ function Designer({
     setField,
     onCreated,
   });
+  const templateOptions = useTemplateOptions('entrance', TEMPLATES);
   const desktop = useMediaQuery(DESKTOP, false, { getInitialValueInEffect: false });
   const drawings = useDrawings(d.result, units);
   const { elements } = d.input;
@@ -418,7 +421,7 @@ function Designer({
           {start.template && (
             <Select
               label="Template"
-              data={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))}
+              data={templateOptions}
               value={start.template.id}
               allowDeselect={false}
               onChange={(id) => {
@@ -557,8 +560,8 @@ export function EntranceDesignerPage() {
   const navigate = useNavigate();
   const onCreated = useOpenSaved('/designs/entrance/$designId');
   const units = useQuery(companyQuery).data?.units ?? 'imperial';
-  const template = TEMPLATES.find((t) => t.id === wanted) ?? TEMPLATES[0];
-  if (!template) return null;
+  const template = useWantedTemplate(TEMPLATES, wanted, parse);
+  if (!template) return <Loader />;
   return (
     <Stack>
       <Title order={2}>{TITLE}</Title>

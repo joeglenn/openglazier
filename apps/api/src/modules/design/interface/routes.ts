@@ -1,4 +1,9 @@
-import { DesignCreateSchema, DesignSolveSchema, DesignUpdateSchema } from '@openglazier/contracts';
+import {
+  DesignCreateSchema,
+  DesignListQuerySchema,
+  DesignSolveSchema,
+  DesignUpdateSchema,
+} from '@openglazier/contracts';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -21,7 +26,9 @@ export function designRoutes(app: FastifyInstance, { designs }: { designs: Desig
   r.post('/api/designs', { schema: { body: DesignCreateSchema } }, async (req, reply) =>
     reply.status(201).send(await designs.create(req.body, actor(req))),
   );
-  r.get('/api/designs', () => designs.list());
+  r.get('/api/designs', { schema: { querystring: DesignListQuerySchema } }, (req) =>
+    designs.list(req.query.templates === 'true'),
+  );
   r.get('/api/designs/:id', { schema: { params } }, (req) => designs.get(req.params.id));
   r.put('/api/designs/:id', { schema: { params, body: DesignUpdateSchema } }, (req) =>
     designs.update(req.params.id, req.body, actor(req)),

@@ -232,7 +232,7 @@ describe('design context', () => {
       { version: 1, name: 'Smith main bath', input },
       actor,
     );
-    const row = (await designs.list()).find((d) => d.id === owned.id);
+    const row = (await designs.list(false)).find((d) => d.id === owned.id);
     expect([renamed.name, row?.name, row?.sell]).toEqual([
       'Smith main bath',
       'Smith main bath',

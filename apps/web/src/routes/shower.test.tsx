@@ -152,6 +152,8 @@ describe('/designs/shower', () => {
               version: 0,
               moduleId: 'shower',
               moduleVersion: 1,
+              isTemplate: false,
+              installNotes: '',
               rules: SHOWER_DEFAULT_RULES,
               input,
               result: {

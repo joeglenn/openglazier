@@ -48,7 +48,9 @@ export interface DesignService {
   /** Re-solves the stored input with the design's own rules; writes only if the result moved. */
   solve(id: string, clientHash: string | undefined, actorId: string): Promise<DesignView>;
   get(id: string): Promise<DesignView>;
-  list(): Promise<readonly (Omit<DesignListRow, 'result' | 'catalog'> & { sell: MoneyJSON })[]>;
+  list(
+    templates: boolean,
+  ): Promise<readonly (Omit<DesignListRow, 'result' | 'catalog'> & { sell: MoneyJSON })[]>;
   svg(id: string, panelId: string | undefined): Promise<string>;
   dxf(id: string): Promise<string>;
 }
@@ -107,21 +109,29 @@ export function createDesignService(deps: DesignDeps): DesignService {
   }
 
   return {
-    async create({ moduleId, name = 'Untitled design', input, clientHash }, actorId) {
+    async create(
+      { moduleId, name = 'Untitled design', input, clientHash, isTemplate = false, installNotes },
+      actorId,
+    ) {
       const rules = deps.activeRules();
       const catalog = snapshotOf(await deps.activeBooks());
       const solved = await solve(moduleId, input, rules);
+      const notes = installNotes === undefined ? {} : { installNotes };
       return withParity(
-        await repo.create({ ...solved, moduleId, name, rules, catalog }, actorId),
+        await repo.create({ ...solved, ...notes, moduleId, name, rules, catalog, isTemplate }, actorId),
         clientHash,
       );
     },
 
-    async update(id, { version, name, input, clientHash }, actorId) {
+    async update(id, { version, name, input, clientHash, installNotes }, actorId) {
       const d = await load(id);
       if (d.version !== version) throw staleDesign(id); // early, to skip the solve; the repo re-checks
       const solved = await solve(d.moduleId, input, d.rules);
-      const write = name === undefined ? solved : { ...solved, name };
+      const write = {
+        ...solved,
+        ...(name === undefined ? {} : { name }),
+        ...(installNotes === undefined ? {} : { installNotes }),
+      };
       return withParity(await repo.update(id, version, write, actorId), clientHash);
     },
 
@@ -134,9 +144,9 @@ export function createDesignService(deps: DesignDeps): DesignService {
 
     get: async (id) => view(await load(id)),
 
-    async list() {
+    async list(templates) {
       const opts = await deps.priceOptions();
-      return (await repo.list()).map(({ result, catalog, ...row }) => ({
+      return (await repo.list(templates)).map(({ result, catalog, ...row }) => ({
         ...row,
         sell: priceSummary(result, catalog, opts).sell,
       }));

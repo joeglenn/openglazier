@@ -15,9 +15,15 @@ export const designApi = {
     apiFetch(`/designs/${id}`, { method: 'PUT', body, schema: DesignSchema }),
   get: (id: string) => apiFetch(`/designs/${id}`, { schema: DesignSchema }),
   list: () => apiFetch('/designs', { schema: DesignListSchema }),
+  /** The owner's saved templates (v1.5). */
+  templates: () => apiFetch('/designs?templates=true', { schema: DesignListSchema }),
 };
 
 export const designsQuery = queryOptions({ queryKey: ['designs'], queryFn: designApi.list });
+export const designTemplatesQuery = queryOptions({
+  queryKey: ['designs', 'templates'],
+  queryFn: designApi.templates,
+});
 export const designQuery = (id: string) =>
   queryOptions({ queryKey: ['designs', id], queryFn: () => designApi.get(id) });
 

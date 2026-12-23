@@ -1,5 +1,6 @@
 import {
   DesignCreateSchema,
+  DesignListQuerySchema,
   DesignSolveSchema,
   DesignUpdateSchema,
   type Design,
@@ -34,7 +35,12 @@ import { loadDb } from './db.js';
 
 const KEY = 'og-mock-designs';
 /** `catalog` as JSON: Money is `{ cents }`. */
-type Stored = Omit<Design, 'clientHashMatches' | 'price'> & { catalog: unknown };
+type Stored = Omit<Design, 'clientHashMatches' | 'price' | 'isTemplate' | 'installNotes'> & {
+  catalog: unknown;
+  /** Missing on rows stored before v1.5. */
+  isTemplate?: boolean;
+  installNotes?: string;
+};
 
 const OPTS: PriceOptions = {
   strategy: { kind: 'cost-plus', markupBp: 5_000n },
@@ -89,7 +95,8 @@ function price(result: Stored['result'], catalog: unknown) {
 }
 function view(d: Stored): Design {
   const { catalog, ...rest } = d;
-  return { ...rest, price: price(d.result, catalog) };
+  const { isTemplate = false, installNotes = '' } = d;
+  return { ...rest, isTemplate, installNotes, price: price(d.result, catalog) };
 }
 
 /** A saved design as GET /designs/:id answers it; the sales mock prices job items with it. */
@@ -140,7 +147,18 @@ export const designHandlers: HttpHandler[] = [
   http.get('/api/designs', ({ request }) => {
     const refused = guard(request);
     if (refused) return refused;
-    const rows = Object.values(load()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const q = DesignListQuerySchema.safeParse(
+      Object.fromEntries(new URL(request.url).searchParams),
+    );
+    if (!q.success)
+      return problem(400, 'VALIDATION_FAILED', 'Request validation failed', [
+        { path: 'templates', message: 'Invalid option', code: 'invalid_value' },
+      ]);
+    const templates = q.data.templates === 'true';
+    const rows = Object.values(load())
+      .map(view)
+      .filter((d) => d.isTemplate === templates)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return HttpResponse.json(
       rows.map((d) => ({
         id: d.id,
@@ -148,9 +166,10 @@ export const designHandlers: HttpHandler[] = [
         name: d.name,
         moduleId: d.moduleId,
         moduleVersion: d.moduleVersion,
+        isTemplate: d.isTemplate,
         resultHash: d.resultHash,
         updatedAt: d.updatedAt,
-        sell: price(d.result, d.catalog).sell,
+        sell: d.price.sell,
       })),
     );
   }),
@@ -167,6 +186,8 @@ export const designHandlers: HttpHandler[] = [
       version: 0,
       name: b.data.name ?? 'Untitled design',
       moduleId: b.data.moduleId,
+      isTemplate: b.data.isTemplate ?? false,
+      installNotes: b.data.installNotes ?? '',
       rules,
       catalog: pinned(),
       ...solve(b.data.moduleId, b.data.input, rules),
@@ -192,6 +213,7 @@ export const designHandlers: HttpHandler[] = [
         ...d,
         ...solve(d.moduleId, b.data.input, d.rules),
         ...(b.data.name === undefined ? {} : { name: b.data.name }),
+        ...(b.data.installNotes === undefined ? {} : { installNotes: b.data.installNotes }),
         version: d.version + 1,
         updatedAt: now(),
       };

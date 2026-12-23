@@ -1,10 +1,10 @@
 import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import { Money } from '@openglazier/core/units';
 import { Anchor, Button, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { designsQuery } from './api.js';
+import { designTemplatesQuery, designsQuery } from './api.js';
 
 /** Every module with a designer page, and its templates. */
 const DESIGNERS = [
@@ -34,13 +34,20 @@ export function DesignsPage() {
   const { data: designs } = useSuspenseQuery(designsQuery);
   const navigate = useNavigate();
   const [picked, setPicked] = useState(TEMPLATE_GROUPS[0]?.items[0]?.value ?? '');
+  const saved = useQuery(designTemplatesQuery).data ?? [];
+  const savedGroups = DESIGNERS.flatMap(({ group, moduleId }) => {
+    const items = saved
+      .filter((d) => d.moduleId === moduleId)
+      .map((d) => ({ value: `${moduleId}|${d.id}`, label: d.name }));
+    return items.length ? [{ group: `${group}: saved templates`, items }] : [];
+  });
   return (
     <Stack>
       <Title order={2}>Designs</Title>
       <Group align="flex-end" gap="xs">
         <Select
           label="New design from template"
-          data={TEMPLATE_GROUPS}
+          data={[...TEMPLATE_GROUPS, ...savedGroups]}
           value={picked}
           allowDeselect={false}
           onChange={(v) => {

@@ -32,6 +32,8 @@ const toDesign = (r: Row): Design => ({
   name: r.name,
   moduleVersion: r.moduleVersion,
   resultHash: r.resultHash,
+  isTemplate: r.isTemplate,
+  installNotes: r.installNotes,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
   moduleId: r.moduleId as DesignModuleId,
@@ -48,6 +50,7 @@ const columns = (d: DesignWrite) => ({
   result: json(d.result),
   resultHash: d.resultHash,
   ...(d.name === undefined ? {} : { name: d.name }),
+  ...(d.installNotes === undefined ? {} : { installNotes: d.installNotes }),
 });
 
 async function addRevision(tx: Prisma.TransactionClient, r: Row, actorId: string) {
@@ -72,14 +75,16 @@ export function createDesignRepo(prisma: PrismaClient): DesignRepo {
 
     // shortcut: no paging, and every row brings its result to be priced; one shop has hundreds of
     // designs, page (and store the sell price) when the list gets slow.
-    async list() {
+    async list(templates) {
       const rows = await prisma.design.findMany({
+        where: { isTemplate: templates },
         select: {
           id: true,
           version: true,
           name: true,
           moduleId: true,
           moduleVersion: true,
+          isTemplate: true,
           resultHash: true,
           updatedAt: true,
           result: true,
@@ -102,6 +107,7 @@ export function createDesignRepo(prisma: PrismaClient): DesignRepo {
             ...columns(d),
             moduleId: d.moduleId,
             name: d.name,
+            isTemplate: d.isTemplate,
             rules: json(d.rules),
             // Money.toJSON writes `{ cents: "…" }`.
             ...(d.catalog && {

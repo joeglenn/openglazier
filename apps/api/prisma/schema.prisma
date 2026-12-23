@@ -175,6 +175,10 @@ model Design {
   catalog       Json?
   result        Json
   resultHash    String           @map("result_hash")
+  /// A saved template: listed in the template picker, not with the designs.
+  isTemplate    Boolean          @default(false) @map("is_template")
+  /// Free text printed on the install sheet.
+  installNotes  String           @default("") @map("install_notes")
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz
   version       Int              @default(0)

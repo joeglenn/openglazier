@@ -30,6 +30,7 @@ import { ApiError, errorMessage } from '../../api/client.js';
 import { designApi, designQuery, designsQuery, downloadDxf } from './api.js';
 import { Diagnostics } from './Diagnostics.js';
 import { PricePanel } from './PricePanel.js';
+import { SaveAsTemplate } from './templates.js';
 import { parseField, shapeOf } from './shower-form.js';
 import { useLiveSolve } from './useLiveSolve.js';
 import { Viewer3D } from './Viewer3D.js';
@@ -152,6 +153,7 @@ export function useDesignDraft<I>(
   }
 
   return {
+    moduleId,
     start,
     units,
     input,
@@ -269,6 +271,7 @@ export function SaveBar<I>({ d }: { d: Draft<I> }) {
         >
           Download DXF
         </Button>
+        <SaveAsTemplate d={d} />
       </Group>
       {saved && dirty && (
         <Text size="xs" c="dimmed">

@@ -512,6 +512,51 @@ describe('auth-setup contract v1.3', () => {
     expect([dxf.statusCode, dxf.headers['content-type']]).toEqual([200, 'application/dxf']);
   });
 
+  it('design templates and install notes v1.5', async () => {
+    const input = TEMPLATE_20x30;
+    const tpl = await ok(
+      {
+        method: 'POST',
+        url: '/api/designs',
+        payload: DesignCreateSchema.parse({
+          moduleId: 'test-panel',
+          name: 'My lite',
+          input,
+          isTemplate: true,
+          installNotes: 'Silicone after 24 h',
+        }),
+        auth,
+      },
+      201,
+      DesignSchema,
+    );
+    expect([tpl.isTemplate, tpl.installNotes]).toEqual([true, 'Silicone after 24 h']);
+    const list = async (q: string) =>
+      (await ok({ url: `/api/designs${q}`, route: '/api/designs', auth }, 200, DesignListSchema)).map(
+        (d) => d.id,
+      );
+    expect(await list('?templates=true')).toEqual([tpl.id]);
+    expect(await list('')).not.toContain(tpl.id);
+    await problem(
+      { url: '/api/designs?templates=yes', route: '/api/designs', auth },
+      400,
+      'VALIDATION_FAILED',
+    );
+    const at = `/api/designs/${tpl.id}`;
+    const notes = (installNotes?: string) => ({
+      method: 'PUT' as const,
+      url: at,
+      route: '/api/designs/:id',
+      payload: { version: tpl.version, input, ...(installNotes === undefined ? {} : { installNotes }) },
+      auth,
+    });
+    await problem(notes('x'.repeat(4001)), 400, 'VALIDATION_FAILED');
+    expect(await ok(notes(), 200, DesignSchema)).toMatchObject({
+      installNotes: 'Silicone after 24 h',
+      isTemplate: true,
+    });
+  });
+
   it('catalog CRUD and price books', async () => {
     const crud = async <I extends z.ZodType>(
       res: string,
