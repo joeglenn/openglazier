@@ -11,6 +11,7 @@ import {
   VisitCreateSchema,
   VisitListQuerySchema,
   VisitUpdateSchema,
+  compareCrew,
   findConflicts,
   zonedDayRange,
   zonedParts,
@@ -185,13 +186,7 @@ const cancelledVisit = () => illegal('A cancelled visit cannot change.');
 export const scheduleHandlers: HttpHandler[] = [
   http.get(
     '/api/crew-members',
-    withWork(({ db }) =>
-      HttpResponse.json(
-        db.crew.toSorted(
-          (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name),
-        ),
-      ),
-    ),
+    withWork(({ db }) => HttpResponse.json(db.crew.toSorted(compareCrew))),
   ),
   http.post(
     '/api/crew-members',
@@ -225,11 +220,13 @@ export const scheduleHandlers: HttpHandler[] = [
       const q = parseQuery(request, VisitListQuerySchema);
       if (!q.ok) return q.res;
       const { start, end } = zonedDayRange(q.data.from, q.data.to, tz());
+      const crew = q.data.crewMemberId;
       return HttpResponse.json(
         db.blocks
           .filter(
             (b) => Date.parse(b.startsAt) < end.getTime() && start.getTime() < Date.parse(b.endsAt),
           )
+          .filter((b) => crew === undefined || b.crewMemberId === null || b.crewMemberId === crew)
           .sort(byStart),
       );
     }),
@@ -294,7 +291,7 @@ export const scheduleHandlers: HttpHandler[] = [
         db.visits
           .filter((v) => {
             const s = Date.parse(v.startsAt);
-            return s >= start.getTime() && s < end.getTime();
+            return v.status !== 'CANCELLED' && s >= start.getTime() && s < end.getTime();
           })
           .filter((v) => crew === undefined || v.crewMemberIds.includes(crew))
           .sort(byStart)
@@ -396,7 +393,10 @@ export const scheduleHandlers: HttpHandler[] = [
           'Only a draft or issued work order can be booked.',
         );
       const next = { ...b.data, startsAt: iso(b.data.startsAt), endsAt: iso(b.data.endsAt) };
-      const moved = next.startsAt !== v.startsAt || next.endsAt !== v.endsAt;
+      const moved =
+        next.startsAt !== v.startsAt ||
+        next.endsAt !== v.endsAt ||
+        next.arrivalWindowMinutes !== v.arrivalWindowMinutes;
       Object.assign(v, next, { version: v.version + 1 });
       if (moved) {
         v.status = 'SCHEDULED';

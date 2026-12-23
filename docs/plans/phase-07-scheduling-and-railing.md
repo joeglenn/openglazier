@@ -1055,6 +1055,18 @@ it('asking for a change needs a message and then shows "We will be in touch"', a
 
 ---
 
+### Deviations (Tasks 9–12, branch `p7-laneC-scheduling-web`)
+
+- Follows scheduling.md **v1.1**: the calendar trusts `GET /visits` to leave cancelled visits out; the work-order panel filters them from its history list; a new arrival window counts as a reschedule ("Needs the customer to confirm again"); the mock sorts crew with the shared `compareCrew` and filters blocked time by `crewMemberId`.
+- **Month view added** (the owner asked for day, week and month): a 6-week grid (the api's 42-day cap); dropping on a day keeps the visit's local time. Week and day are as planned.
+- Files: one `TimeGrid.tsx` (week and day time grid, month grid, `VisitCard`) instead of `WeekView`/`DayView`/`VisitCard`/`UnscheduledList`; `VisitDialog.tsx` also holds `AppointmentLinkDialog` and `BlockDialog`.
+- **Blocked time UI** (no task named one): "Block time" on the schedule (everyone or one member, a date and hours, a reason); a hatched band opens it to remove it.
+- **Accessible drag:** besides the dialog, a focused card moves with Alt+↑/↓ (15 min) and Alt+←/→ (a day, same local time); every move or booking is announced in a polite live region; crew and conflicts are the card's `aria-describedby`.
+- Overlapping cards cascade (each runs to the column's right edge, later ones on top) instead of splitting the width, so the earlier card stays readable; a tooltip shows the whole card.
+- The unscheduled list is a strip above the calendar on every screen (no drawer); touch books through its dialog, since HTML drag and drop does not work on touch.
+- Not done: "New measure WO" from an empty calendar slot (book from the job page or the list); the appointment link's email has no customer address (the Visit carries none), as quotes' `SendDialog`.
+- `e2e/schedule.spec.ts` (mock) covers Task 19's two schedule tests; `e2e-real/phase7.spec.ts` is written and `test.skip` with `TODO(Task 19)` until lane B is on main.
+
 ## Lane D: railing designer (packages)
 
 ### Task 13: Schema and SYNTHETIC rules

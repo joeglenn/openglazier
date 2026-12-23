@@ -75,6 +75,13 @@ describe('scheduling mock refuses what the api refuses', () => {
     const v = await visitsApi.create(wo.id, slot(DAY, '09:00', '10:00'));
     const cancelled = await visitsApi.cancel(v.id, v.version);
     expect(cancelled.status).toBe('CANCELLED');
+    // v1.1: the calendar list leaves cancelled visits out; the work order's history keeps them.
+    expect(await listOn(DAY)).toEqual([]);
+    expect(
+      (await apiFetch(`/work-orders/${wo.id}/visits`, { schema: VisitSchema.array() })).map(
+        (x) => x.status,
+      ),
+    ).toEqual(['CANCELLED']);
     expect(await rejected(visitsApi.update(v.id, cancelled))).toMatchObject({
       status: 409,
       code: 'ILLEGAL_TRANSITION',
@@ -125,10 +132,13 @@ describe('scheduling mock refuses what the api refuses', () => {
     });
     expect((await appointmentApi.get(token)).status).toBe('SCHEDULED');
     expect((await appointmentApi.confirm(token, moved.startsAt)).status).toBe('CONFIRMED');
-    // Rescheduling a confirmed visit asks the customer again.
-    const again = await visitsApi.get(v.id);
+    // Crew or notes keep the confirmation; a new time or arrival window asks the customer again.
+    const again = await visitsApi.update(v.id, {
+      ...(await visitsApi.get(v.id)),
+      notes: 'Gate code 1234',
+    });
     expect(again.status).toBe('CONFIRMED');
-    const rescheduled = await visitsApi.update(v.id, { ...again, ...slot(DAY, '11:00', '15:00') });
+    const rescheduled = await visitsApi.update(v.id, { ...again, arrivalWindowMinutes: 60 });
     expect(rescheduled.status).toBe('SCHEDULED');
     expect((await appointmentApi.requestChange(token, 'After 1 pm please')).status).toBe(
       'CHANGE_REQUESTED',

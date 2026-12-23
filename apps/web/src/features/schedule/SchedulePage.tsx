@@ -53,8 +53,8 @@ import {
   type Column,
 } from './TimeGrid.js';
 
-export type ScheduleView = 'day' | 'week' | 'month';
-export const SCHEDULE_VIEWS: readonly ScheduleView[] = ['day', 'week', 'month'];
+type ScheduleView = 'day' | 'week' | 'month';
+const SCHEDULE_VIEWS: readonly ScheduleView[] = ['day', 'week', 'month'];
 
 type Drag =
   | { kind: 'visit'; v: Visit; grab: number; fromCrew: string | null | undefined }
@@ -87,9 +87,7 @@ export function SchedulePage() {
     addDays(first, i),
   );
   const to = addDays(first, dates.length);
-  const visits = (useQuery(visitsQuery(first, to)).data ?? []).filter(
-    (v) => v.status !== 'CANCELLED',
-  );
+  const visits = useQuery(visitsQuery(first, to)).data ?? []; // v1.1: live visits only
   const blocks = useQuery(blockedTimeQuery(first, to)).data ?? [];
   const unscheduled = useQuery(unscheduledQuery).data ?? [];
   const crew = new Map(crewList.map((c) => [c.id, c]));
@@ -178,6 +176,7 @@ export function SchedulePage() {
       drag.current = { kind: 'visit', v, grab, fromCrew: lane };
     },
     onNudge: (v, days, minutes) => {
+      if (move.isPending) return; // the next press needs the saved version
       move.mutate({
         v,
         startsAt: shift(v.startsAt, tz, days, minutes),

@@ -158,7 +158,8 @@ function VisitForm({
     v !== undefined &&
     startsAt !== null &&
     (startsAt.getTime() !== Date.parse(v.startsAt) ||
-      startsAt.getTime() + Number(minutes) * MIN !== Date.parse(v.endsAt));
+      startsAt.getTime() + Number(minutes) * MIN !== Date.parse(v.endsAt) ||
+      Number(arrival) !== v.arrivalWindowMinutes);
   const warnings = (saved ?? v)?.conflicts ?? [];
   const crewError = Object.entries(errors).find(([k]) => k.startsWith('crewMemberIds'))?.[1];
 
