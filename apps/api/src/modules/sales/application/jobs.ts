@@ -17,6 +17,7 @@ import { dbConflicts } from '../../catalog/service.js';
 import { addEntry } from '../../diary/index.js';
 import { jobProgress } from '../infrastructure/progress.repo.js';
 import { listTasks } from './tasks.js';
+import { listWorkOrders } from './work-orders.js';
 
 const JOB_INCLUDE = {
   customer: { select: { name: true } },
@@ -211,6 +212,7 @@ export function createJobService(
         items: items.map(itemDto),
         quotes: await quoteSummaries(id),
         tasks: await listTasks(prisma, id),
+        workOrders: await listWorkOrders(prisma, id),
       };
     },
 

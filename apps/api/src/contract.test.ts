@@ -73,6 +73,8 @@ import {
   CustomStatusSchema,
   TaskInputSchema,
   TaskSchema,
+  WorkOrderInputSchema,
+  WorkOrderSchema,
   LineCreateSchema,
   LineUpdateSchema,
   OptionWriteSchema,
@@ -1781,6 +1783,78 @@ describe('auth-setup contract v1.3', () => {
       await noContent(del(second.id, 0));
       await noContent(del(first.id, 3));
       await problem(del(first.id, 3), 404, 'NOT_FOUND');
+    });
+  });
+
+  describe('sales contract v1.1: work orders', () => {
+    it('work order create, get, update, issue, complete, cancel and PDF', async () => {
+      const customer = await db.prisma.customer.create({
+        data: { name: 'WO Contract', type: 'residential' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-W1', customerId: customer.id, title: 'Work orders' },
+      });
+      const create = (payload: unknown) => ({
+        method: 'POST' as const,
+        url: `/api/jobs/${job.id}/work-orders`,
+        route: '/api/jobs/:id/work-orders',
+        payload,
+        auth,
+      });
+      const wo = await ok(
+        create(WorkOrderInputSchema.parse({ kind: 'measure', scheduledFor: '2026-12-15' })),
+        201,
+        WorkOrderSchema,
+      );
+      await problem(
+        create({ kind: 'measure', jobItemIds: [customer.id] }),
+        400,
+        'VALIDATION_FAILED',
+      );
+      await problem(
+        { ...create({ kind: 'measure' }), url: `/api/jobs/${customer.id}/work-orders` },
+        404,
+        'NOT_FOUND',
+      );
+      const one = { url: `/api/work-orders/${wo.id}`, route: '/api/work-orders/:id', auth };
+      await ok(one, 200, WorkOrderSchema);
+      await problem({ ...one, url: `/api/work-orders/${customer.id}` }, 404, 'NOT_FOUND');
+      const put = {
+        ...one,
+        method: 'PUT' as const,
+        payload: {
+          ...WorkOrderInputSchema.parse({ kind: 'measure', notes: 'Gate code' }),
+          version: 0,
+        },
+      };
+      await ok(put, 200, WorkOrderSchema);
+      await problem(put, 409, 'CONFLICT');
+      const action = (a: string, version: number, id = wo.id) => ({
+        method: 'POST' as const,
+        url: `/api/work-orders/${id}/${a}`,
+        route: `/api/work-orders/:id/${a}`,
+        payload: VersionSchema.parse({ version }),
+        auth,
+      });
+      await problem(action('complete', 1), 409, 'ILLEGAL_TRANSITION');
+      await problem(action('issue', 0), 409, 'CONFLICT');
+      await ok(action('issue', 1), 200, WorkOrderSchema);
+      await problem({ ...put, payload: { ...put.payload, version: 2 } }, 409, 'WO_LOCKED');
+      await ok(action('complete', 2), 200, WorkOrderSchema);
+      const other = await ok(create({ kind: 'service' }), 201, WorkOrderSchema);
+      await ok(action('cancel', 0, other.id), 200, WorkOrderSchema);
+      const pdf = await call({
+        url: `/api/work-orders/${wo.id}/pdf`,
+        route: '/api/work-orders/:id/pdf',
+        auth,
+      });
+      expect([pdf.statusCode, pdf.headers['content-type']]).toEqual([200, 'application/pdf']);
+      const detail = await ok(
+        { url: `/api/jobs/${job.id}`, route: '/api/jobs/:id', auth },
+        200,
+        JobDetailSchema,
+      );
+      expect(detail.status.auto).toBe('MEASURED');
     });
   });
 

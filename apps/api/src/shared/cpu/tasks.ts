@@ -10,9 +10,12 @@ import {
   solveById,
   type FlatGlassInput,
 } from '@openglazier/core/design-modules';
+import type { UnitSystem } from '@openglazier/core/units';
 import type { RawTable } from '@openglazier/pricing';
 import {
+  drawElevationSvg,
   drawPanelSvg,
+  drawPlanSvg,
   DxfReadError,
   readDxf,
   writeDxf,
@@ -51,6 +54,10 @@ export interface CpuTasks {
   readonly 'svg.draw': {
     readonly in: { readonly panel: Panel; readonly opts: DrawingOptions };
     readonly out: string;
+  };
+  readonly 'svg.views': {
+    readonly in: { readonly result: DesignResult; readonly units: UnitSystem };
+    readonly out: { readonly plan: string; readonly elevation: string };
   };
   readonly 'dxf.write': {
     readonly in: { readonly panels: readonly Panel[]; readonly opts: DxfOptions };
@@ -95,6 +102,10 @@ export const cpuTaskImpls: {
     return { result, hash: resultHash(result), moduleVersion: DESIGN_MODULES[moduleId].version };
   },
   'svg.draw': ({ panel, opts }) => drawPanelSvg(panel, opts),
+  'svg.views': ({ result, units }) => ({
+    plan: drawPlanSvg(result),
+    elevation: drawElevationSvg(result, { units }),
+  }),
   'dxf.write': ({ panels, opts }) => writeDxf(panels, opts),
   'dxf.import': ({ bytes, profile, source, ctx }) => {
     let preview: DxfPreview;

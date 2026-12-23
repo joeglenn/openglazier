@@ -12,6 +12,7 @@ import {
   QuoteStatusSchema,
   QuotingSettingsSchema,
   TaskInputSchema,
+  WorkOrderInputSchema,
   updateOf,
   VersionSchema,
 } from '@openglazier/contracts';
@@ -25,6 +26,7 @@ import type { JobService } from '../application/jobs.js';
 import type { QuoteService } from '../application/quotes.js';
 import type { StatusService } from '../application/statuses.js';
 import type { TaskService } from '../application/tasks.js';
+import type { WorkOrderService } from '../application/work-orders.js';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
@@ -42,12 +44,14 @@ export function salesRoutes(
     quotes,
     statuses,
     tasks,
+    workOrders,
     config,
   }: {
     jobs: JobService;
     quotes: QuoteService;
     statuses: StatusService;
     tasks: TaskService;
+    workOrders: WorkOrderService;
     config: Config;
   },
 ): void {
@@ -104,6 +108,33 @@ export function salesRoutes(
     { schema: { querystring: z.object({ due: z.enum(['today', 'overdue']) }) } },
     (req) => tasks.due(req.query.due),
   );
+
+  r.post(
+    '/api/jobs/:id/work-orders',
+    { schema: { params, body: WorkOrderInputSchema } },
+    async (req, reply) =>
+      reply
+        .code(201)
+        .send(await workOrders.create(req.params.id, req.body, requireSession(req).userId)),
+  );
+  r.get('/api/work-orders/:id', { schema: { params } }, (req) => workOrders.get(req.params.id));
+  r.put(
+    '/api/work-orders/:id',
+    { schema: { params, body: updateOf(WorkOrderInputSchema) } },
+    (req) => {
+      const { version, ...input } = req.body;
+      return workOrders.update(req.params.id, version, input);
+    },
+  );
+  for (const ev of ['issue', 'complete', 'cancel'] as const) {
+    r.post(`/api/work-orders/:id/${ev}`, { schema: { params, body: VersionSchema } }, (req) =>
+      workOrders.move(req.params.id, req.body.version, ev, actorOf(req, config)),
+    );
+  }
+  r.get('/api/work-orders/:id/pdf', { schema: { params } }, async (req, reply) => {
+    const { bytes, filename } = await workOrders.pdf(req.params.id);
+    return sendPdf(reply, bytes, filename);
+  });
 
   r.post(
     '/api/jobs/:id/items',

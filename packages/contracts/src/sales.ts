@@ -312,8 +312,8 @@ export const JobDetailSchema = JobSchema.extend({
   quotes: z.array(QuoteSummarySchema),
   progress: JobProgressSchema,
   tasks: z.array(TaskSchema),
-  // TODO(Task 7/8): required once work orders and purchase orders are returned.
-  workOrders: z.array(WorkOrderSchema).optional(),
+  workOrders: z.array(WorkOrderSchema),
+  // TODO(Task 8): required once purchase orders are returned.
   purchaseOrders: z.array(PurchaseOrderSummarySchema).optional(),
 });
 
