@@ -49,6 +49,13 @@ import {
   JobItemInputSchema,
   JobItemSchema,
   JobSchema,
+  LineCreateSchema,
+  LineUpdateSchema,
+  OptionWriteSchema,
+  QuoteHeaderUpdateSchema,
+  QuoteSchema,
+  QuoteSummarySchema,
+  QuotingSettingsSchema,
 } from '@openglazier/contracts';
 import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -756,6 +763,153 @@ describe('auth-setup contract v1.3', () => {
       'NOT_FOUND',
     );
     await noContent({ method: 'DELETE', url: `${cats}/${cat.id}`, route: catRoute, auth });
+  });
+
+  it('sales v1: quote drafts and quoting settings', async () => {
+    const settings = await ok({ url: '/api/settings/quoting', auth }, 200, QuotingSettingsSchema);
+    expect(
+      await ok(
+        {
+          method: 'PUT',
+          url: '/api/settings/quoting',
+          payload: QuotingSettingsSchema.parse({ ...settings, followUpDays: 5 }),
+          auth,
+        },
+        200,
+        QuotingSettingsSchema,
+      ),
+    ).toMatchObject({ followUpDays: 5 });
+    const customer = await db.prisma.customer.create({
+      data: { name: 'Quote Customer', type: 'residential' },
+    });
+    const job = await db.prisma.job.create({
+      data: { number: 'J-CONTRACT', customerId: customer.id, title: 'Mirror' },
+    });
+    const created = await ok(
+      { method: 'POST', url: `/api/jobs/${job.id}/quotes`, route: '/api/jobs/:id/quotes', auth },
+      201,
+      QuoteSchema,
+    );
+    const at = `/api/quotes/${created.id}`;
+    await ok({ url: at, route: '/api/quotes/:id', auth }, 200, QuoteSchema);
+    await ok(
+      { url: '/api/quotes?status=DRAFT', route: '/api/quotes', auth },
+      200,
+      QuoteSummarySchema.array(),
+    );
+    const header = await ok(
+      {
+        method: 'PUT',
+        url: `${at}/revision`,
+        route: '/api/quotes/:id/revision',
+        payload: QuoteHeaderUpdateSchema.parse({
+          version: created.version,
+          coverNote: 'Hello',
+          terms: '',
+          presentation: {},
+          validDays: 30,
+        }),
+        auth,
+      },
+      200,
+      QuoteSchema,
+    );
+    const withB = await ok(
+      {
+        method: 'POST',
+        url: `${at}/options`,
+        route: '/api/quotes/:id/options',
+        payload: OptionWriteSchema.parse({ version: header.version, label: 'Option B' }),
+        auth,
+      },
+      201,
+      QuoteSchema,
+    );
+    const [a, b] = withB.revision.options;
+    const optionRoute = '/api/quote-options/:id';
+    const renamed = await ok(
+      {
+        method: 'PUT',
+        url: `/api/quote-options/${b?.id ?? ''}`,
+        route: optionRoute,
+        payload: OptionWriteSchema.parse({ version: withB.version, label: 'B' }),
+        auth,
+      },
+      200,
+      QuoteSchema,
+    );
+    const oneOption = await ok(
+      {
+        method: 'DELETE',
+        url: `/api/quote-options/${b?.id ?? ''}?version=${String(renamed.version)}`,
+        route: optionRoute,
+        auth,
+      },
+      200,
+      QuoteSchema,
+    );
+    await problem(
+      {
+        method: 'DELETE',
+        url: `/api/quote-options/${a?.id ?? ''}?version=${String(oneOption.version)}`,
+        route: optionRoute,
+        auth,
+      },
+      422,
+      'QUOTE_EMPTY',
+    );
+    const linesUrl = `/api/quote-options/${a?.id ?? ''}/lines`;
+    const lineRoute = '/api/quote-options/:id/lines';
+    const withLine = await ok(
+      {
+        method: 'POST',
+        url: linesUrl,
+        route: lineRoute,
+        payload: LineCreateSchema.parse({
+          version: oneOption.version,
+          line: { kind: 'manual', description: 'Mirror', qty: 1, unitPrice: { cents: '20000' } },
+        }),
+        auth,
+      },
+      201,
+      QuoteSchema,
+    );
+    await problem(
+      {
+        method: 'POST',
+        url: linesUrl,
+        route: lineRoute,
+        payload: {
+          version: oneOption.version,
+          line: { kind: 'manual', description: 'x', qty: 1, unitPrice: { cents: '1' } },
+        },
+        auth,
+      },
+      409,
+      'CONFLICT',
+    );
+    const lineId = withLine.revision.options[0]?.lines[0]?.id ?? '';
+    const edited = await ok(
+      {
+        method: 'PUT',
+        url: `/api/quote-lines/${lineId}`,
+        route: '/api/quote-lines/:id',
+        payload: LineUpdateSchema.parse({ version: withLine.version, qty: 2 }),
+        auth,
+      },
+      200,
+      QuoteSchema,
+    );
+    await ok(
+      {
+        method: 'DELETE',
+        url: `/api/quote-lines/${lineId}?version=${String(edited.version)}`,
+        route: '/api/quote-lines/:id',
+        auth,
+      },
+      200,
+      QuoteSchema,
+    );
   });
 
   it('covers every route the api registers', () => {

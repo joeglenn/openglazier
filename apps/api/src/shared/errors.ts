@@ -62,7 +62,12 @@ export class ConflictError extends AppError {
   constructor(
     message: string,
     details?: ErrorDetails,
-    code: 'CONFLICT' | 'ALREADY_CONFIGURED' | 'SETUP_REQUIRED' = 'CONFLICT',
+    code:
+      | 'CONFLICT'
+      | 'ALREADY_CONFIGURED'
+      | 'SETUP_REQUIRED'
+      | 'REVISION_LOCKED'
+      | 'QUOTE_EXPIRED' = 'CONFLICT',
   ) {
     super(code, message, details);
   }

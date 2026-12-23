@@ -1,15 +1,8 @@
+import type { QuoteStatus } from '@openglazier/contracts';
 import type { Transitions } from '../../../shared/domain/state-machine.js';
 
-export const QUOTE_STATUSES = [
-  'DRAFT',
-  'SENT',
-  'VIEWED',
-  'ACCEPTED',
-  'LOST',
-  'EXPIRED',
-  'CANCELLED',
-] as const;
-export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+// One list for the api, the web and the database CHECK: the contract's.
+export { QUOTE_STATUSES, type QuoteStatus } from '@openglazier/contracts';
 
 export const QUOTE_EVENTS = [
   'send',

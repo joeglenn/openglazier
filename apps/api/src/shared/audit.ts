@@ -5,6 +5,7 @@ import type { Tx } from './db/prisma.js';
 export type AuditAction =
   | 'settings.company.update'
   | 'settings.domain.update'
+  | 'settings.quoting.update'
   | 'auth.password.change'
   | 'auth.totp.change'
   | 'pricebook.commit'

@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { SHOWER_DEFAULT_RULES } from '@openglazier/core/design-modules';
-import { Money } from '@openglazier/core/units';
-import type { PriceOptions } from '@openglazier/pricing';
 import type { PrismaClient } from '@prisma/client';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -21,7 +19,13 @@ import { importRoutes } from './modules/catalog/import.routes.js';
 import { createImportService } from './modules/catalog/import.service.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
 import { createCatalogService } from './modules/catalog/service.js';
-import { createJobService, salesRoutes } from './modules/sales/index.js';
+import {
+  createJobService,
+  createQuoteService,
+  readQuotingSettings,
+  salesRoutes,
+  toPriceOptions,
+} from './modules/sales/index.js';
 import type { CpuPool } from './shared/cpu/cpu-pool.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
@@ -31,12 +35,6 @@ import type { JobQueue } from './shared/jobs/job-queue.js';
 import type { PdfRenderer } from './shared/pdf/pdf-renderer.js';
 import { filesRoutes } from './shared/storage/files.routes.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
-
-const PRICE_OPTIONS: PriceOptions = {
-  strategy: { kind: 'cost-plus', markupBp: 5_000n },
-  minMarginBp: 2_500n,
-  labourRatePerHour: Money.cents(8_500n),
-};
 
 export interface AppDeps {
   readonly config: Config;
@@ -101,9 +99,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     // Settings can edit them.
     activeRules: () => SHOWER_DEFAULT_RULES,
     activeBooks: () => catalog.activeBooks(),
-    // shortcut: SYNTHETIC pricing defaults (50% markup, 25% minimum margin, $85/h) until Settings
-    // edits them. TODO(real-data): the owner's markup and labour rate.
-    priceOptions: () => PRICE_OPTIONS,
+    priceOptions: async () => toPriceOptions(await readQuotingSettings(prisma), null),
     units: async () => (await settings.company()).units,
   });
   void app.register(designRoutes, { designs });
@@ -113,8 +109,16 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
   });
   // ── sales (Phase 5a lane C)
+  const quotes = createQuoteService({
+    prisma,
+    designs,
+    activeBooks: () => catalog.activeBooks(),
+    clock,
+  });
   void app.register(salesRoutes, {
-    jobs: createJobService(prisma, () => Promise.resolve([])),
+    jobs: createJobService(prisma, (jobId) => quotes.list({ jobId })),
+    quotes,
+    config,
   });
   return app;
 }

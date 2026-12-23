@@ -1,14 +1,31 @@
-import { JobInputSchema, JobItemInputSchema, updateOf } from '@openglazier/contracts';
+import {
+  JobInputSchema,
+  JobItemInputSchema,
+  LineCreateSchema,
+  LineUpdateSchema,
+  OptionWriteSchema,
+  QuoteFlagSchema,
+  QuoteHeaderUpdateSchema,
+  QuoteStatusSchema,
+  QuotingSettingsSchema,
+  updateOf,
+} from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requireSession } from '../../../shared/http/auth-hook.js';
+import type { Config } from '../../../config.js';
+import { actorOf, requireSession } from '../../../shared/http/auth-hook.js';
 import type { JobService } from '../application/jobs.js';
+import type { QuoteService } from '../application/quotes.js';
 
 const params = z.object({ id: z.uuid() });
+const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
 
 /** docs/contracts/sales.md v1: the owner's routes. */
-export function salesRoutes(app: FastifyInstance, { jobs }: { jobs: JobService }): void {
+export function salesRoutes(
+  app: FastifyInstance,
+  { jobs, quotes, config }: { jobs: JobService; quotes: QuoteService; config: Config },
+): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
   r.get(
@@ -42,4 +59,52 @@ export function salesRoutes(app: FastifyInstance, { jobs }: { jobs: JobService }
     await jobs.removeItem(req.params.id);
     return reply.code(204).send();
   });
+
+  // Quote drafts
+  r.post('/api/jobs/:id/quotes', { schema: { params } }, async (req, reply) =>
+    reply.code(201).send(await quotes.create(req.params.id, requireSession(req).userId)),
+  );
+  r.get(
+    '/api/quotes',
+    {
+      schema: {
+        querystring: z.object({
+          status: QuoteStatusSchema.optional(),
+          flag: QuoteFlagSchema.optional(),
+        }),
+      },
+    },
+    (req) => quotes.list(req.query),
+  );
+  r.get('/api/quotes/:id', { schema: { params } }, (req) => quotes.get(req.params.id));
+  r.put('/api/quotes/:id/revision', { schema: { params, body: QuoteHeaderUpdateSchema } }, (req) =>
+    quotes.updateHeader(req.params.id, req.body),
+  );
+  r.post(
+    '/api/quotes/:id/options',
+    { schema: { params, body: OptionWriteSchema } },
+    async (req, reply) => reply.code(201).send(await quotes.addOption(req.params.id, req.body)),
+  );
+  r.put('/api/quote-options/:id', { schema: { params, body: OptionWriteSchema } }, (req) =>
+    quotes.renameOption(req.params.id, req.body),
+  );
+  r.delete('/api/quote-options/:id', { schema: { params, querystring: versionQuery } }, (req) =>
+    quotes.removeOption(req.params.id, req.query.version),
+  );
+  r.post(
+    '/api/quote-options/:id/lines',
+    { schema: { params, body: LineCreateSchema } },
+    async (req, reply) => reply.code(201).send(await quotes.addLine(req.params.id, req.body)),
+  );
+  r.put('/api/quote-lines/:id', { schema: { params, body: LineUpdateSchema } }, (req) =>
+    quotes.updateLine(req.params.id, req.body),
+  );
+  r.delete('/api/quote-lines/:id', { schema: { params, querystring: versionQuery } }, (req) =>
+    quotes.removeLine(req.params.id, req.query.version),
+  );
+
+  r.get('/api/settings/quoting', () => quotes.settings());
+  r.put('/api/settings/quoting', { schema: { body: QuotingSettingsSchema } }, (req) =>
+    quotes.updateSettings(req.body, actorOf(req, config)),
+  );
 }

@@ -138,7 +138,7 @@ describe('design context', () => {
       log: t.deps.log,
       activeRules: () => active,
       activeBooks: () => Promise.resolve([]),
-      priceOptions: () => OPTS,
+      priceOptions: () => Promise.resolve(OPTS),
       units: () => Promise.resolve('imperial'),
     });
     const input = { ...TEMPLATE_20x30, widthTicks: 100 * IN };
@@ -205,7 +205,7 @@ describe('design context', () => {
       log: t.deps.log,
       activeRules: () => SHOWER_DEFAULT_RULES,
       activeBooks: () => Promise.resolve(books),
-      priceOptions: () => OPTS,
+      priceOptions: () => Promise.resolve(OPTS),
       units: () => Promise.resolve('imperial'),
     });
     const [t1] = DESIGN_MODULES.shower.templates();

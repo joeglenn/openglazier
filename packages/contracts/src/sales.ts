@@ -61,7 +61,7 @@ export const QuotingSettingsSchema = z.object({
 });
 
 // Quotes
-/** The same seven as `QUOTE_STATUSES` in apps/api sales/domain/quote-status.ts. */
+/** The api's quote state machine (sales/domain/quote-status.ts) is keyed by these. */
 export const QUOTE_STATUSES = [
   'DRAFT',
   'SENT',

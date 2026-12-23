@@ -28,7 +28,8 @@ export interface DesignDeps {
   readonly activeRules: () => RuleSet;
   /** Every supplier's active price book; a new design snapshots them. */
   readonly activeBooks: () => Promise<readonly PriceBook[]>;
-  readonly priceOptions: () => PriceOptions;
+  /** The owner's quoting settings (sales). */
+  readonly priceOptions: () => Promise<PriceOptions>;
   readonly units: () => Promise<UnitSystem>;
 }
 
@@ -81,13 +82,13 @@ export function createDesignService(deps: DesignDeps): DesignService {
     }
   }
 
-  function view({ catalog, ...d }: Design): DesignView {
-    return { ...d, price: priceSummary(d.result, catalog, deps.priceOptions()) };
+  async function view({ catalog, ...d }: Design): Promise<DesignView> {
+    return { ...d, price: priceSummary(d.result, catalog, await deps.priceOptions()) };
   }
 
   /** The browser solves live, the server's answer is the one stored; a mismatch is a bug to find. */
-  function withParity(design: Design, clientHash: string | undefined): DesignView {
-    const d = view(design);
+  async function withParity(design: Design, clientHash: string | undefined): Promise<DesignView> {
+    const d = await view(design);
     if (clientHash === undefined) return d;
     const clientHashMatches = clientHash === d.resultHash;
     if (!clientHashMatches) {
@@ -134,7 +135,7 @@ export function createDesignService(deps: DesignDeps): DesignService {
     get: async (id) => view(await load(id)),
 
     async list() {
-      const opts = deps.priceOptions();
+      const opts = await deps.priceOptions();
       return (await repo.list()).map(({ result, catalog, ...row }) => ({
         ...row,
         sell: priceSummary(result, catalog, opts).sell,

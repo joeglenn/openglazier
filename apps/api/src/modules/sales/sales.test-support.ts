@@ -41,3 +41,13 @@ export const seedCustomer = (
 
 /** A 20" × 30" test-panel design, as the designer would save it. */
 export const DESIGN_BODY = { moduleId: 'test-panel', name: 'Lite', input: TEMPLATE_20x30 } as const;
+
+export function first<T>(xs: readonly T[]): T {
+  const x = xs[0];
+  if (x === undefined) throw new Error('expected at least one');
+  return x;
+}
+
+/** The problem's `code`. */
+export const codeOf = (res: { json: () => unknown }): string =>
+  (res.json() as { code: string }).code;
