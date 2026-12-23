@@ -1,0 +1,209 @@
+import type { DesignResult } from '@openglazier/core/design-engine';
+import type { UnitSystem } from '@openglazier/core/units';
+import { DIMENSION_LAYER, buildScene } from '@openglazier/render/scene3d';
+import { Alert, Button, Group, SegmentedControl, Stack, Switch } from '@mantine/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+
+type Preset = 'front' | 'plan' | 'iso';
+const PRESETS: Record<Preset, THREE.Vector3> = {
+  front: new THREE.Vector3(0, 0, 1),
+  plan: new THREE.Vector3(0, 1, 0.001), // a hair off vertical keeps OrbitControls' up axis defined
+  iso: new THREE.Vector3(1, 1, 1).normalize(),
+};
+
+interface View {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly controls: OrbitControls;
+  readonly render: () => void;
+}
+
+function dispose(group: THREE.Group) {
+  group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.Line)) return;
+    const { geometry, material } = o as THREE.Mesh | THREE.Line; // instanceof narrows to <any>
+    geometry.dispose();
+    for (const m of Array.isArray(material) ? material : [material]) m.dispose();
+  });
+}
+
+function frame(v: View, group: THREE.Group, preset: Preset) {
+  const sphere = new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());
+  const distance = (sphere.radius || 1) / Math.sin(THREE.MathUtils.degToRad(v.camera.fov / 2));
+  v.camera.position.copy(sphere.center).addScaledVector(PRESETS[preset], distance * 1.1);
+  v.controls.target.copy(sphere.center);
+  v.controls.update(); // fires 'change' → render
+}
+
+/**
+ * The design in 3D with orbit controls. Renders on demand (only when the camera or the design
+ * changes), so there is no per-frame loop and nothing is allocated while orbiting.
+ */
+export function Viewer3D({
+  result,
+  units = 'imperial',
+}: {
+  result: DesignResult;
+  units?: UnitSystem;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<View | null>(null);
+  const framed = useRef(false);
+  const [noWebGl, setNoWebGl] = useState(false);
+  const [mode, setMode] = useState<'colour' | 'outline'>('colour');
+  const [dims, setDims] = useState(true);
+  // Rebuilt only when the design changes; the camera moving never touches geometry.
+  const group = useMemo(() => buildScene(result, mode, { units }), [result, mode, units]);
+
+  useEffect(() => {
+    const el = host.current;
+    if (el === null) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      setNoWebGl(true);
+      return;
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const labels = new CSS2DRenderer();
+    labels.domElement.style.position = 'absolute';
+    labels.domElement.style.inset = '0';
+    labels.domElement.style.pointerEvents = 'none';
+    el.append(renderer.domElement, labels.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf4f6f8);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 5000);
+    camera.layers.enable(DIMENSION_LAYER);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    const render = () => {
+      renderer.render(scene, camera);
+      labels.render(scene, camera);
+    };
+    controls.addEventListener('change', render);
+    const resize = new ResizeObserver(() => {
+      const { clientWidth: w, clientHeight: h } = el;
+      renderer.setSize(w, h);
+      labels.setSize(w, h);
+      camera.aspect = w / (h || 1);
+      camera.updateProjectionMatrix();
+      render();
+    });
+    resize.observe(el);
+    view.current = { scene, camera, controls, render };
+    if (import.meta.env.DEV) Object.assign(window, { __ogViewerInfo: renderer.info }); // e2e probe
+    return () => {
+      resize.disconnect();
+      controls.dispose();
+      env.dispose();
+      pmrem.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+      labels.domElement.remove();
+      view.current = null;
+      framed.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const v = view.current;
+    if (v === null) return;
+    const lines: THREE.Line[] = [];
+    group.traverse((o) => {
+      if (o instanceof THREE.Line) lines.push(o as THREE.Line);
+    });
+    const labels = lines.flatMap((o) => {
+      const text: unknown = o.userData['label'];
+      if (typeof text !== 'string') return [];
+      const div = document.createElement('div');
+      div.textContent = text;
+      div.style.cssText = 'font: 12px sans-serif; background: #fffc; padding: 0 4px';
+      const label = new CSS2DObject(div);
+      label.layers.set(DIMENSION_LAYER);
+      o.geometry.computeBoundingSphere();
+      if (o.geometry.boundingSphere) label.position.copy(o.geometry.boundingSphere.center);
+      o.add(label);
+      return [label];
+    });
+    v.scene.add(group);
+    if (framed.current) v.render();
+    else frame(v, group, 'iso');
+    framed.current = true;
+    return () => {
+      v.scene.remove(group);
+      for (const label of labels) {
+        label.element.remove();
+        label.removeFromParent();
+      }
+      dispose(group);
+    };
+  }, [group]);
+
+  useEffect(() => {
+    const v = view.current;
+    if (v === null) return;
+    if (dims) v.camera.layers.enable(DIMENSION_LAYER);
+    else v.camera.layers.disable(DIMENSION_LAYER);
+    v.render();
+  }, [dims]);
+
+  if (noWebGl) {
+    return (
+      <Alert color="yellow" title="No 3D view">
+        This browser cannot show the 3D view (WebGL is off or missing). The shop drawing still
+        works.
+      </Alert>
+    );
+  }
+  return (
+    <Stack gap="xs">
+      <Group gap="xs">
+        {(['front', 'plan', 'iso'] as const).map((p) => (
+          <Button
+            key={p}
+            size="xs"
+            variant="default"
+            onClick={() => {
+              if (view.current) frame(view.current, group, p);
+            }}
+          >
+            {p === 'iso' ? 'Iso' : p === 'plan' ? 'Plan' : 'Front'}
+          </Button>
+        ))}
+        <SegmentedControl
+          size="xs"
+          value={mode}
+          onChange={(m) => {
+            setMode(m === 'outline' ? 'outline' : 'colour');
+          }}
+          data={[
+            { value: 'colour', label: 'Glass' },
+            { value: 'outline', label: 'Outline' },
+          ]}
+        />
+        <Switch
+          label="Dimensions"
+          checked={dims}
+          onChange={(e) => {
+            setDims(e.currentTarget.checked);
+          }}
+        />
+      </Group>
+      <div
+        ref={host}
+        role="img"
+        aria-label="3D view of the design"
+        data-testid="viewer3d"
+        style={{ position: 'relative', height: 360, borderRadius: 4, overflow: 'hidden' }}
+      />
+    </Stack>
+  );
+}

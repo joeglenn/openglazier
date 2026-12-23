@@ -6,6 +6,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
@@ -121,6 +122,15 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       return <SettingsPage tab={settingsRoute.useSearch().tab} />;
     },
   });
+  const testPanelRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/_test-panel',
+    // Code-split: three.js and the design engine load only on this route.
+    component: lazyRouteComponent(
+      () => import('./features/design/TestPanelPage.js'),
+      'TestPanelPage',
+    ),
+  });
   const sectionRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '$section',
@@ -132,7 +142,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   const routeTree = rootRoute.addChildren([
     setupRoute,
     loginRoute,
-    appRoute.addChildren([dashboardRoute, settingsRoute, sectionRoute]),
+    appRoute.addChildren([dashboardRoute, settingsRoute, testPanelRoute, sectionRoute]),
   ]);
   const router = createRouter({
     routeTree,
