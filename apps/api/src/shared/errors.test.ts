@@ -138,6 +138,47 @@ describe('toProblemDetails', () => {
     expect(fatal.detail).toBe('quickbooks request failed');
   });
 
+  it('keeps a framework 4xx status (e.g. Fastify invalid JSON) with a generic detail', () => {
+    const fastifyError = Object.assign(
+      new SyntaxError('Unexpected token } in JSON at 7: {"pw":"x"}'),
+      {
+        code: 'FST_ERR_CTP_INVALID_JSON',
+        statusCode: 400,
+      },
+    );
+    expect(toProblemDetails(fastifyError, TRACE)).toEqual({
+      type: 'about:blank',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'The request was rejected: Bad Request.',
+      code: 'REQUEST_REJECTED',
+      traceId: TRACE,
+      errors: [],
+    });
+    const tooLarge = Object.assign(new Error('body is 9999999 bytes'), { statusCode: 413 });
+    expect(toProblemDetails(tooLarge, TRACE)).toMatchObject({
+      status: 413,
+      title: 'Content Too Large',
+      detail: 'The request was rejected: Content Too Large.',
+    });
+    const unlisted = Object.assign(new Error('x'), { statusCode: 418 });
+    expect(toProblemDetails(unlisted, TRACE)).toMatchObject({ status: 418, title: 'Client Error' });
+  });
+
+  it('does not trust 5xx, non-integer or non-Error status codes', () => {
+    for (const thrown of [
+      Object.assign(new Error('pool exhausted'), { statusCode: 503 }),
+      Object.assign(new Error('x'), { statusCode: 400.5 }),
+      Object.assign(new Error('x'), { statusCode: '400' }),
+      { statusCode: 400 },
+    ]) {
+      expect(toProblemDetails(thrown, TRACE)).toMatchObject({
+        status: 500,
+        code: 'INTERNAL_ERROR',
+      });
+    }
+  });
+
   it('maps unknown errors to a generic 500', () => {
     for (const thrown of [new Error('db password is hunter2'), 'boom', null, { status: 404 }]) {
       expect(toProblemDetails(thrown, TRACE)).toEqual({

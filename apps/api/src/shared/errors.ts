@@ -1,6 +1,6 @@
 import type { ZodError } from 'zod';
 
-/** Plan §2.7. HTTP mapping lives here so the Nest filter stays a thin adapter. */
+/** Plan §2.7. HTTP mapping lives here so the Fastify error handler stays a thin adapter. */
 
 type ZodIssue = ZodError['issues'][number];
 export type ErrorDetails = Readonly<Record<string, unknown>>;
@@ -108,9 +108,15 @@ export interface ProblemDetails {
 const TITLES: Readonly<Record<number, string>> = {
   400: 'Bad Request',
   401: 'Unauthorized',
+  403: 'Forbidden',
   404: 'Not Found',
+  405: 'Method Not Allowed',
+  406: 'Not Acceptable',
   409: 'Conflict',
+  413: 'Content Too Large',
+  415: 'Unsupported Media Type',
   422: 'Unprocessable Content',
+  429: 'Too Many Requests',
   500: 'Internal Server Error',
   502: 'Bad Gateway',
   503: 'Service Unavailable',
@@ -128,8 +134,33 @@ function fieldErrors(issues: readonly ZodIssue[]): ProblemFieldError[] {
   }));
 }
 
-/** Anything that is not an AppError is a bug: reveal nothing about it. */
+/** A framework error (e.g. Fastify FST_ERR_CTP_INVALID_JSON) that already knows it is the client's fault. */
+function clientStatus(err: unknown): number | undefined {
+  if (!(err instanceof Error) || !('statusCode' in err)) return undefined;
+  const { statusCode } = err;
+  return Number.isInteger(statusCode) && Number(statusCode) >= 400 && Number(statusCode) < 500
+    ? Number(statusCode)
+    : undefined;
+}
+
+/**
+ * Anything that is not an AppError is a bug: reveal nothing about it. Framework 4xx errors keep
+ * their status but never their message, which may echo the request body.
+ */
 export function toProblemDetails(err: unknown, traceId: string): ProblemDetails {
+  const status = clientStatus(err);
+  if (status !== undefined) {
+    const title = TITLES[status] ?? 'Client Error';
+    return {
+      type: 'about:blank',
+      title,
+      status,
+      detail: `The request was rejected: ${title}.`,
+      code: 'REQUEST_REJECTED',
+      traceId,
+      errors: [],
+    };
+  }
   if (!(err instanceof AppError)) {
     return {
       type: 'about:blank',
