@@ -123,6 +123,8 @@ pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck
 
 Expected: every grep prints one or more lines (the `'USD'` count prints `0`), both `ok` lines print, and the gate exits 0.
 
+> Note (p1a): `57a4aaa` is not an ancestor of main after the rebase; every content check above still passes, so the check is the content, not the SHA.
+
 - [ ] **Step 2: Stop if any check fails**
 
 Report the failing line to the integrator and stop. Those fixes belong to the code-fixes branch, not this phase.
@@ -157,6 +159,8 @@ Edit `.dependency-cruiser.cjs` as above.
 Run: `pnpm -w depcheck`
 Expected: FAIL naming `routes-no-solve`. Then delete the probe and run `pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck`.
 Expected: exit 0.
+
+> Note (p1a): `routes-no-solve` matches `[^/]*routes\.ts$`, so `setup.routes.ts` and friends are covered too.
 
 - [ ] **Step 4: Commit**
 
@@ -457,6 +461,8 @@ Expected: PASS (2 tests). If it passes, skip Step 5.
 - Add `drainOutbox(prisma: PrismaClient, boss: PgBoss): Promise<number>`, started by `startWorkers` every 1 s. It selects 100 rows `FOR UPDATE SKIP LOCKED`, calls `boss.send(queue, data, { ...options, id })` for each (the row's uuid becomes the job id, so a re-send after a crash is a no-op), then deletes the rows, all in one transaction.
 - Change the test to call `drainOutbox` before `count()`, and add: `drainOutbox` twice → `count()` is still `1n`.
 
+> Note (p1a): Step 4 passed with pg-boss 12's own `fromPrisma(tx)` adapter; no outbox. `createQueues(boss)` must run after `boss.start()`.
+
 - [ ] **Step 6: Record the result**
 
 Write one paragraph in `docs/adr/005-queue-in-postgres.md` under "Spike result": which path is in use, the pg-boss version, and the exact `db` adapter shape.
@@ -536,6 +542,8 @@ Expected: FAIL, modules not found.
 
 - `shutdown` order: `app.close()`, `boss.stop({ graceful: true, timeout: graceMs })`, `cpu.destroy()`, `prisma.$disconnect()`.
 - `main.ts` builds every dependency with constructors (`loadConfig(process.env)`, `createPrisma`, `new PgBoss({ connectionString, max: 4 })`, `createJobQueue`, `createCpuPool`, `createFsStorage`), starts the parts `partsForRole` asks for, and calls `shutdown` on SIGTERM and SIGINT.
+
+> Note (p1a): `main.ts` builds only what something uses (unused locals fail typecheck); `createJobQueue` and `createFsStorage` are wired by the tasks that consume them (10–15).
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
