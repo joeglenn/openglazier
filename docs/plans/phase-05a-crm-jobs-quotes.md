@@ -1067,7 +1067,7 @@ it('a portal request never logs the raw token', async () => {
 
 **Deviations (as built):**
 
-- Limits per client IP: `GET` portal routes 60 per minute, `POST` 10 per minute.
+- Limits per client IP: `GET /portal/:token` 60 per minute; the portal PDF (a Chromium render) and every `POST` 10 per minute.
 - The first customer view bumps the quote's `version` (the status changed).
 - `decline` and `accept` lock the quote row (`FOR UPDATE`) before the transition; `decline` with no reason stores `Declined online`. A question's body is `<name or "The customer"> asked: <message>`.
 - `createLogger`'s `req` serializer logs Fastify's fields (`method`, the masked `url`, `host`, `remoteAddress`).

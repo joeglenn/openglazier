@@ -98,6 +98,8 @@ describe('jobs', () => {
     }
     const detail = await api.get<JobDetail>(`/api/jobs/${job}`);
     expect(detail.items.map((i) => i.description)).toEqual(['Framed']);
+    const inUse = await api.raw('DELETE', `/api/catalog/item-categories/${cat?.id ?? ''}`);
+    expect(inUse.statusCode).toBe(409);
   });
 
   it('an item with a design shows that design’s current resultHash; an unknown design is 404', async () => {

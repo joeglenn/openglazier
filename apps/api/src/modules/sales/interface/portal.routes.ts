@@ -15,6 +15,7 @@ import { originOf, sendPdf } from './routes.js';
 // A plain string: a pattern here would make a malformed token a 400 instead of the same 404.
 const params = z.object({ token: z.string() });
 const reads = { rateLimit: { max: 60, timeWindow: '1 minute' } };
+// Writes and PDFs (a Chromium render each) get the tight limit.
 const writes = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
 /** docs/contracts/sales.md v1, portal: public, keyed by the link's token, limited per client IP. */
@@ -37,7 +38,7 @@ export function portalRoutes(
   r.get('/api/portal/:token', { config: reads, schema: { params } }, async (req) =>
     portal.view(req.params.token, await isOwner(req)),
   );
-  r.get('/api/portal/:token/pdf', { config: reads, schema: { params } }, async (req, reply) => {
+  r.get('/api/portal/:token/pdf', { config: writes, schema: { params } }, async (req, reply) => {
     const { bytes, filename } = await portal.pdf(req.params.token, originOf(req, config));
     return sendPdf(reply, bytes, filename);
   });

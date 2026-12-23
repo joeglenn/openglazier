@@ -97,7 +97,7 @@ const DAY_MS = 86_400_000;
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 /** The customer-facing copy of the current revision, issued `now`. */
-export function snapshotOf(q: QuoteRow, view: Quote, units: string, now: Date): QuoteSnapshot {
+function snapshotOf(q: QuoteRow, view: Quote, units: string, now: Date): QuoteSnapshot {
   const rev = currentRevision(q);
   const c = q.job.customer;
   return buildSnapshot({
@@ -218,7 +218,7 @@ export async function expireQuotes(prisma: PrismaClient, now: Date): Promise<voi
 }
 
 /** Every quote write: the version guard first, so two tabs cannot both win. */
-export async function guard(tx: Tx, id: string, version: number): Promise<void> {
+async function guard(tx: Tx, id: string, version: number): Promise<void> {
   const { count } = await tx.quote.updateMany({
     where: { id, version },
     data: { version: { increment: 1 } },
