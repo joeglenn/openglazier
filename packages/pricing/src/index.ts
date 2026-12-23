@@ -49,3 +49,21 @@ export { chinookProfile } from './import/profiles/synthetic/chinook.js';
 export { northlineProfile } from './import/profiles/synthetic/northline.js';
 export { prairieProfile } from './import/profiles/synthetic/prairie.js';
 export { quoteOptionTotals, type OptionTotals, type QuoteLineAmounts } from './quote-totals.js';
+export {
+  agingBucket,
+  documentTotals,
+  finalLines,
+  percentLines,
+  refundSurcharge,
+  splitRefund,
+  surchargeFor,
+  SURCHARGE_CAP_BP,
+  SURCHARGE_NOTICE_DAYS,
+  type AgingBucket,
+  type BillLine,
+  type CardFacts,
+  type CardFunding,
+  type DocumentTotals,
+  type SurchargeReason,
+  type SurchargeRule,
+} from './billing.js';
