@@ -1231,7 +1231,7 @@ it('deck with 2 corners (R1 120" wall→, 90°, R2 96", 90°, R3 120" →wall), 
 it('stair: R1 48" level wall→ (47 1/4") then R2 99" up 7/11, free end → 2 × 49 1/8" (399288); R2 rises 63" (512064)', () => {
   /* … */
 });
-it('pool fence: R1 3000 mm wall→ 3 × 314666 (2 ticks left), gate 1000 mm → 313600 glass, R2 2000 mm → 2 × 316800', () => {
+it('pool fence: R1 3000 mm wall→ 3 × 315056, gate 1000 mm → 313600 glass, R2 2000 mm → 2 × 316800', () => {
   /* … */
 });
 it('post-clamp: an L of 96" + 96" free ends, 1 corner → posts at both ends and the corner; panel widths hand-calculated', () => {
@@ -1496,6 +1496,20 @@ it('roadmap exit: the deck DXF has 6 CUT outlines and reads back within 1 tick; 
 - [ ] **Step 3: Implement**; add `railing` to `DESIGN_MODULES` and its type; pin the hashes on the first green run; write the DXF golden and audit it with `bash scripts/dxf-audit.sh`.
 - [ ] **Step 4: Run** the same command + `pnpm exec vitest run packages/render packages/pricing` → PASS, other goldens unchanged; `packages/core` coverage ≥ 90%.
 - [ ] **Step 5: Commit and push at once** — `git add packages scripts && git commit -m "feat(railing): module, five templates with pinned hashes, 3D with gate swing, labelled plan, merged default rules (Task 17)"`
+
+### Deviations (Tasks 13–17, branch `p7-laneD-railing-core`)
+
+- **Hand-calc fix (Task 14):** the pool fence's R1 was `3 × 314666 (2 ticks left)`, which takes a 10 mm wall gap. With the 1/4" wall gap: 960000 − 2032 = 957968, n = ⌈(957968 + 6400) / 390400⌉ = 3, (957968 − 2 × 6400) / 3 = **315056** exactly (proof in `layout.test.ts`). Every other hand-calc passed as written.
+- Template hashes (module version 1): `deck-2-corners` 5ab24ba0a50c8724, `stair-landing` fca3936c89236cfc, `pool-fence-gate` d497793685c84325, `deck-standoff` 3979d7a060a223eb, `deck-posts` bdfc0b241e601934.
+- Post-clamp: at a free end, corner or joint the post **replaces** the corner gap (glass stops `post.width / 2 + post.gap` from the junction point, 1" by default); a corner or joint post is counted once, on the earlier run.
+- `codeChecks` takes a fifth argument, `units`: the design's value prints in its units, the code value in mm ("Guard 42\" is under 1070 mm …").
+- No "gap under the glass" opening on a base shoe (the glass sits in the shoe) or a standoff (its glass runs below the deck).
+- Run ends next to a gate count as free ends for caps and shoes (`GENERIC-CAP-END`, `GENERIC-SHOE-END-CAP`, mitre 0).
+- A down rake's `bottomElevTicks` is the outline's local y = 0, its low (end-side) bottom corner; standoff holes and clamps follow the bottom edge by interpolating it.
+- Pool hinges sit 6" from the gate glass's top and bottom as a module constant (SYNTHETIC), not a rule param. `GENERIC-POST` is one BOM line, qty = posts, `lengthTicks` = guard height.
+- `shower/scene.ts` exports `along` and `Heading` as well as `headingOf`. The railing test fixtures read the templates instead of repeating their inputs.
+- The fuzz bounds rakes to rise ≤ 12" over going ≤ 24" (steeper inputs parse but are not real stairs).
+- **Not done in this lane** (files owned elsewhere): the BOM "Cut" column in `apps/web/src/features/design/designer-shell.tsx` (lane E) and the `shortcut:` comment in `packages/pricing/src/po-lines.ts` (price-sheet lane). `scripts/dxf-audit.sh` needed no edit: it audits every `__golden__/*.dxf`.
 
 ---
 

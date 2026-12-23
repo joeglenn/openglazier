@@ -4,23 +4,26 @@ import { entranceModule } from './entrance/module.js';
 import type { EntranceInput } from './entrance/schema.js';
 import { flatGlassModule } from './flat-glass/module.js';
 import type { FlatGlassInput } from './flat-glass/schema.js';
+import { railingModule } from './railing/module.js';
+import type { RailingInput } from './railing/schema.js';
 import { showerModule } from './shower/module.js';
 import type { ShowerInput } from './shower/schema.js';
 import { TestPanelInput } from './test-panel/schema.js';
 import { solve } from './test-panel/solve.js';
 import { templates } from './test-panel/templates.js';
 
-/** Railing is added in Phase 7. */
 export const DESIGN_MODULES: {
   readonly 'test-panel': DesignModule<TestPanelInput>;
   readonly shower: DesignModule<ShowerInput>;
   readonly 'flat-glass': DesignModule<FlatGlassInput>;
   readonly entrance: DesignModule<EntranceInput>;
+  readonly railing: DesignModule<RailingInput>;
 } = {
   'test-panel': { id: 'test-panel', version: 1, inputSchema: TestPanelInput, templates, solve },
   shower: showerModule,
   'flat-glass': flatGlassModule,
   entrance: entranceModule,
+  railing: railingModule,
 };
 
 function failed(diagnostics: readonly Diagnostic[]): DesignResult {

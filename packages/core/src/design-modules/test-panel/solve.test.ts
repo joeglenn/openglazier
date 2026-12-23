@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resultHash } from '../../design-engine/hash.js';
 import { DEFAULT_RULES } from '../../design-engine/rules.js';
-import type { SolveContext } from '../../design-engine/spi.js';
+import type { ModuleId, SolveContext } from '../../design-engine/spi.js';
 import { DESIGN_MODULES, solveById } from '../registry.js';
 import GOLDEN from './__golden__/20x30.json' with { type: 'json' };
 import { TEMPLATE_20x30 } from './templates.js';
@@ -45,8 +45,8 @@ describe('test-panel', () => {
     }
   });
 
-  it('a module that is not registered yet → MODULE_UNKNOWN', () => {
-    expect(solveById('railing', {}, ctx).diagnostics.map((d) => d.code)).toEqual([
+  it('a module that is not registered → MODULE_UNKNOWN', () => {
+    expect(solveById('nope' as ModuleId, {}, ctx).diagnostics.map((d) => d.code)).toEqual([
       'MODULE_UNKNOWN',
     ]);
   });

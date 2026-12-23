@@ -59,7 +59,7 @@ function expectRoundTrip(panels: readonly Panel[]) {
   });
 }
 
-const templatePanels = (moduleId: 'flat-glass' | 'shower' | 'entrance') =>
+const templatePanels = (moduleId: 'flat-glass' | 'shower' | 'entrance' | 'railing') =>
   DESIGN_MODULES[moduleId].templates().map((t) => {
     const r = solveById(moduleId, t.input, ctx);
     return [t.id, r.panels] as const;
@@ -119,6 +119,18 @@ describe('writeDxf → readDxf round trip', () => {
 
   it.each(templatePanels('entrance'))('entrance template %s', (_, panels) => {
     expectRoundTrip(panels);
+  });
+
+  it.each(templatePanels('railing'))('railing template %s', (_, panels) => {
+    expectRoundTrip(panels);
+  });
+
+  it('golden DXF of the railing exit template (audited by scripts/dxf-audit.sh)', async () => {
+    const panels = templatePanels('railing').find(([t]) => t === 'deck-2-corners')?.[1];
+    expect(panels).toHaveLength(6);
+    await expect(writeDxf(panels ?? [], opts)).toMatchFileSnapshot(
+      '../__golden__/railing-deck-2-corners.dxf',
+    );
   });
 
   it('golden DXF of the entrance exit template (audited by scripts/dxf-audit.sh)', async () => {
