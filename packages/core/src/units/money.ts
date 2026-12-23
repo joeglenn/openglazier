@@ -49,9 +49,15 @@ export class Money {
    * the magnitude so a credit is the exact mirror of the matching charge.
    */
   mulBp(bp: bigint): Money {
-    const n = this.cents * bp;
+    return this.mulFrac(bp, BP_SCALE);
+  }
+
+  /** Multiply by `num / den`, rounding half away from zero (the one money rounding rule). */
+  mulFrac(num: bigint, den: bigint): Money {
+    if (den <= 0n) throw new RangeError(`mulFrac denominator must be > 0, got ${den}`);
+    const n = this.cents * num;
     const abs = n < 0n ? -n : n;
-    const q = (abs + BP_SCALE / 2n) / BP_SCALE;
+    const q = (2n * abs + den) / (2n * den);
     return new Money(n < 0n ? -q : q);
   }
 

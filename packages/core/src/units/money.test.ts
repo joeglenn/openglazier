@@ -204,3 +204,32 @@ describe('Money display and JSON', () => {
     expect(() => Money.fromJSON({})).toThrow(RangeError);
   });
 });
+
+describe('Money.mulFrac rounds half away from zero', () => {
+  it.each([
+    [19_800n, 9_290_304n, 100_000_000n, 1_839n], // Bow River $198.00/m² → $18.39/sq ft
+    [795n, 3_048n, 10_000n, 242n], // FAB-POL $7.95/m → $2.42/lin ft
+    [1n, 1n, 2n, 1n], // 0.5¢ → 1¢ (half-up)
+    [-1n, 1n, 2n, -1n], // −0.5¢ → −1¢ (away from zero)
+    [10_000n, 10_000n, 7_000n, 14_286n], // target margin 30% on $100
+  ])('mulFrac(%s, %s/%s) = %s', (c, n, d, out) => {
+    expect(cad(c).mulFrac(n, d).cents).toBe(out);
+  });
+
+  it('rejects a zero or negative denominator', () => {
+    expect(() => cad(1n).mulFrac(1n, 0n)).toThrow(RangeError);
+    expect(() => cad(1n).mulFrac(1n, -1n)).toThrow(RangeError);
+  });
+
+  it('mulBp(bp) equals mulFrac(bp, 10000)', async () => {
+    await fc.assert(
+      fc.property(
+        fc.bigInt({ min: -(10n ** 12n), max: 10n ** 12n }),
+        fc.bigInt({ min: -20_000n, max: 20_000n }),
+        (c, bp) => {
+          expect(cad(c).mulBp(bp).cents).toBe(cad(c).mulFrac(bp, 10_000n).cents);
+        },
+      ),
+    );
+  });
+});
