@@ -174,6 +174,15 @@ describe('surchargeFor on $753.11 at 2.40% (Review Focus 3)', () => {
     ['Quebec by postal code G → 0', { ...visa, postalCode: 'G1R 4P5' }, on, 0n, 'QUEBEC'],
     ['Quebec customer → 0', visa, { ...on, customerProvince: 'QC' }, 0n, 'QUEBEC'],
     [
+      'Quebec with untidy input (" ca", " h2x") → 0',
+      { ...visa, country: ' ca', state: null, postalCode: ' h2x 1y4' },
+      on,
+      0n,
+      'QUEBEC',
+    ],
+    ['Quebec customer in lower case → 0', visa, { ...on, customerProvince: 'qc ' }, 0n, 'QUEBEC'],
+    ['blank Canadian postal code → 0', { ...visa, postalCode: '  ' }, on, 0n, 'NO_ADDRESS'],
+    [
       'no billing address → 0',
       { ...visa, country: null, state: null, postalCode: null },
       on,

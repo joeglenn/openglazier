@@ -132,15 +132,19 @@ export function surchargeFor(
     return none('NOTICE_PERIOD');
   }
   if (card.funding !== 'credit') return none('NOT_CREDIT');
+  // Browser-entered address: trim and upper-case so " h2x" or "ca" cannot slip past the Quebec ban.
+  const norm = (v: string | null) => {
+    const t = v?.trim().toUpperCase() ?? '';
+    return t === '' ? null : t;
+  };
+  const [country, state, postal] = [norm(card.country), norm(card.state), norm(card.postalCode)];
   if (
-    rule.customerProvince === 'QC' ||
-    (card.country === 'CA' && (card.state === 'QC' || /^[GHJ]/i.test(card.postalCode ?? '')))
+    norm(rule.customerProvince) === 'QC' ||
+    (country === 'CA' && (state === 'QC' || /^[GHJ]/.test(postal ?? '')))
   ) {
     return none('QUEBEC');
   }
-  if (card.country === null || (card.country === 'CA' && card.postalCode === null)) {
-    return none('NO_ADDRESS');
-  }
+  if (country === null || (country === 'CA' && postal === null)) return none('NO_ADDRESS');
   const rate =
     rule.rateBp < 0n ? 0n : rule.rateBp > SURCHARGE_CAP_BP ? SURCHARGE_CAP_BP : rule.rateBp;
   // round down: the surcharge must never exceed the 2.4% cap
