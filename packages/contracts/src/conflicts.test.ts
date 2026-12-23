@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { findConflicts, type BlockSlot, type VisitSlot } from './conflicts.js';
 
 const ANA = 'crew-ana';
@@ -145,6 +145,41 @@ describe('findConflicts', () => {
       [ANA, 'o1', 'Ana is booked on another visit [10:30]–[11:00]'],
       [ANA, 'o2', 'Ana is booked on another visit [11:00]–[11:30]'],
       [BO, 'o1', 'Bo is booked on another visit [10:30]–[11:00]'],
+    ]);
+  });
+
+  it('orders the same whatever the runtime locale: base-letter names, then crew id, then visit id', () => {
+    // A reversed default-locale compare must not change anything (the dev box and CI differ).
+    const spy = vi.spyOn(String.prototype, 'localeCompare').mockImplementation(function (
+      this: string,
+      b: string,
+    ) {
+      return this < b ? 1 : this > b ? -1 : 0;
+    });
+    const names = new Map([
+      ['crew-2', 'émile'],
+      ['crew-1', 'Emile'],
+      ['crew-3', 'Zoë'],
+      ['crew-0', 'bo'],
+    ]);
+    const v = visit('v', '10:00', '12:00', {
+      crewMemberIds: ['crew-3', 'crew-2', 'crew-1', 'crew-0'],
+    });
+    const others = [
+      visit('o2', '10:00', '11:00', { crewMemberIds: [...names.keys()] }),
+      visit('o1', '10:00', '11:00', { crewMemberIds: [...names.keys()] }),
+    ];
+    const c = findConflicts(v, others, [], { ...opts, crewNames: names });
+    spy.mockRestore();
+    expect(c.map((x) => [x.crewMemberId, x.otherVisitId])).toEqual([
+      ['crew-0', 'o1'],
+      ['crew-0', 'o2'],
+      ['crew-1', 'o1'],
+      ['crew-1', 'o2'],
+      ['crew-2', 'o1'],
+      ['crew-2', 'o2'],
+      ['crew-3', 'o1'],
+      ['crew-3', 'o2'],
     ]);
   });
 });

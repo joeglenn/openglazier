@@ -34,6 +34,7 @@ import {
   procurementRoutes,
 } from './modules/procurement/index.js';
 import { reportingRoutes } from './modules/reporting/routes.js';
+import { createSchedulingService, schedulingRoutes } from './modules/scheduling/index.js';
 import { createDashboardService } from './modules/reporting/service.js';
 import {
   createJobService,
@@ -191,5 +192,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(reportingRoutes, {
     dashboard: createDashboardService({ prisma, quotes, clock }),
   });
+  // ── scheduling (Phase 7 lane B)
+  void app.register(schedulingRoutes, { scheduling: createSchedulingService({ prisma }) });
   return app;
 }

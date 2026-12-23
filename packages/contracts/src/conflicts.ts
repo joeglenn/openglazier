@@ -28,6 +28,29 @@ const utcTime = (iso: string): string => new Date(iso).toISOString().slice(11, 1
 const overlaps = (a: { startsAt: string; endsAt: string }, s: number, e: number): boolean =>
   ms(a.startsAt) < e && s < ms(a.endsAt);
 
+/** Crew names compare by base letters in a fixed locale, so every runtime sorts them alike. */
+export const crewNameOrder = new Intl.Collator('en', { sensitivity: 'base' });
+const byId = (a: string | null, b: string | null): number =>
+  (a ?? '') < (b ?? '') ? -1 : (a ?? '') > (b ?? '') ? 1 : 0;
+/** Active first, then by name, then by id: the one crew order for every list. */
+export const compareCrew = (
+  a: { readonly id: string; readonly name: string; readonly active: boolean },
+  b: { readonly id: string; readonly name: string; readonly active: boolean },
+): number =>
+  Number(b.active) - Number(a.active) || crewNameOrder.compare(a.name, b.name) || byId(a.id, b.id);
+
+interface Found {
+  readonly c: Conflict;
+  readonly name: string;
+  readonly at: number;
+}
+const byCodeNameStart = (a: Found, b: Found): number =>
+  byId(a.c.code, b.c.code) ||
+  crewNameOrder.compare(a.name, b.name) ||
+  byId(a.c.crewMemberId, b.c.crewMemberId) ||
+  a.at - b.at ||
+  byId(a.c.otherVisitId, b.c.otherVisitId);
+
 export function findConflicts(
   v: VisitSlot,
   others: readonly VisitSlot[],
@@ -43,7 +66,7 @@ export function findConflicts(
   const time = o.time ?? utcTime;
   const s = ms(v.startsAt);
   const e = ms(v.endsAt);
-  const found: { c: Conflict; name: string; at: number }[] = [];
+  const found: Found[] = [];
   const add = (c: Conflict, name: string, at: number): void => {
     found.push({ c, name, at });
   };
@@ -127,7 +150,5 @@ export function findConflicts(
       s,
     );
 
-  return found
-    .sort((a, b) => a.c.code.localeCompare(b.c.code) || a.name.localeCompare(b.name) || a.at - b.at)
-    .map((f) => f.c);
+  return found.sort(byCodeNameStart).map((f) => f.c);
 }

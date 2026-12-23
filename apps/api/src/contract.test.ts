@@ -101,6 +101,14 @@ import {
   ReworkSchema,
   PurchaseOrderSummarySchema,
   type PurchaseOrder,
+  BlockedTimeInputSchema,
+  BlockedTimeSchema,
+  BlockedTimeUpdateSchema,
+  CrewMemberInputSchema,
+  CrewMemberSchema,
+  CrewMemberUpdateSchema,
+  SCHEDULING_DEFAULTS,
+  SchedulingSettingsSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -1885,6 +1893,102 @@ describe('auth-setup contract v1.3', () => {
         JobDetailSchema,
       );
       expect(detail.status.auto).toBe('MEASURED');
+    });
+  });
+
+  describe('scheduling contract v1.1', () => {
+    // A well-formed id that names nothing.
+    const noId = '01900000-0000-7000-8000-000000000000';
+    it('crew members, blocked time and scheduling settings', async () => {
+      const crewPost = (payload: unknown) => ({
+        method: 'POST' as const,
+        url: '/api/crew-members',
+        payload,
+        auth,
+      });
+      const ana = await ok(
+        crewPost(CrewMemberInputSchema.parse({ name: 'Contract Ana', color: '#1c7ed6' })),
+        201,
+        CrewMemberSchema,
+      );
+      await problem(crewPost({ name: 'Contract Ana', color: '#1c7ed6' }), 400, 'VALIDATION_FAILED');
+      await ok({ url: '/api/crew-members', auth }, 200, z.array(CrewMemberSchema));
+      const crewPut = (id: string, version: number) => ({
+        method: 'PUT' as const,
+        url: `/api/crew-members/${id}`,
+        route: '/api/crew-members/:id',
+        payload: CrewMemberUpdateSchema.parse({ name: 'Contract Ana', color: '#2f9e44', version }),
+        auth,
+      });
+      await ok(crewPut(ana.id, 0), 200, CrewMemberSchema);
+      await problem(crewPut(ana.id, 0), 409, 'CONFLICT');
+      await problem(crewPut(noId, 0), 404, 'NOT_FOUND');
+
+      const block = BlockedTimeInputSchema.parse({
+        crewMemberId: ana.id,
+        startsAt: '2027-02-01T15:00:00.000Z',
+        endsAt: '2027-02-01T17:00:00.000Z',
+      });
+      const b = await ok(
+        { method: 'POST', url: '/api/blocked-time', payload: block, auth },
+        201,
+        BlockedTimeSchema,
+      );
+      await problem(
+        {
+          method: 'POST',
+          url: '/api/blocked-time',
+          payload: { ...block, crewMemberId: noId },
+          auth,
+        },
+        400,
+        'VALIDATION_FAILED',
+      );
+      await ok(
+        { url: '/api/blocked-time?from=2027-02-01&to=2027-02-08', auth },
+        200,
+        z.array(BlockedTimeSchema),
+      );
+      await problem(
+        { url: '/api/blocked-time?from=2027-02-01&to=2027-02-01', auth },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const blockPut = (id: string, version: number) => ({
+        method: 'PUT' as const,
+        url: `/api/blocked-time/${id}`,
+        route: '/api/blocked-time/:id',
+        payload: BlockedTimeUpdateSchema.parse({ ...block, reason: 'Course', version }),
+        auth,
+      });
+      await ok(blockPut(b.id, 0), 200, BlockedTimeSchema);
+      await problem(blockPut(b.id, 0), 409, 'CONFLICT');
+      await problem(blockPut(noId, 0), 404, 'NOT_FOUND');
+      const blockDel = (id: string) => ({
+        method: 'DELETE' as const,
+        url: `/api/blocked-time/${id}`,
+        route: '/api/blocked-time/:id',
+        auth,
+      });
+      await noContent(blockDel(b.id));
+      await problem(blockDel(b.id), 404, 'NOT_FOUND');
+
+      const settings = { url: '/api/settings/scheduling', auth };
+      expect(await ok(settings, 200, SchedulingSettingsSchema)).toEqual(SCHEDULING_DEFAULTS);
+      await ok(
+        {
+          ...settings,
+          method: 'PUT',
+          payload: SchedulingSettingsSchema.parse(SCHEDULING_DEFAULTS),
+        },
+        200,
+        SchedulingSettingsSchema,
+      );
+      await problem(
+        { ...settings, method: 'PUT', payload: { ...SCHEDULING_DEFAULTS, dayEndHour: 0 } },
+        400,
+        'VALIDATION_FAILED',
+      );
     });
   });
 
