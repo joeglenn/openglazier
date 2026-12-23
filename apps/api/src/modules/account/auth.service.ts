@@ -1,7 +1,15 @@
-import type { PrismaClient } from '@prisma/client';
-import { TooManyAttemptsError, UnauthorizedError } from '../../shared/errors.js';
-import { verifyPassword } from './password.js';
+import type { PrismaClient, User } from '@prisma/client';
+import { open, seal } from '../../shared/crypto.js';
+import type { Tx } from '../../shared/db/prisma.js';
+import {
+  ConflictError,
+  TooManyAttemptsError,
+  UnauthorizedError,
+  fieldError,
+} from '../../shared/errors.js';
+import { hashPassword, verifyPassword } from './password.js';
 import type { SessionStore } from './sessions.js';
+import { acceptedStep, newTotpSecret, totpFor } from './totp.js';
 
 export interface LoginThrottle {
   /** Counts this attempt against every key; refuses once a key is past the limit. */
@@ -55,6 +63,25 @@ export interface AuthService {
     replacing: string | undefined,
   ): Promise<{ email: string; token: string; csrf: string }>;
   me(userId: string): Promise<{ email: string; totpEnabled: boolean }>;
+  /** Revokes every session and returns a fresh one for the caller. */
+  changePassword(
+    userId: string,
+    req: { currentPassword: string; newPassword: string },
+    client: { ip: string; userAgent: string },
+  ): Promise<{ token: string; csrf: string }>;
+  enrollTotp(userId: string): Promise<{ otpauthUrl: string; secret: string }>;
+  confirmTotp(userId: string, code: string): Promise<void>;
+  disableTotp(userId: string, password: string): Promise<void>;
+}
+
+/** Sets the password, signs every session out and clears the lockout (CLI and Settings). */
+export async function setPassword(tx: Tx, userId: string, password: string): Promise<void> {
+  await tx.user.update({
+    where: { id: userId },
+    data: { passwordHash: await hashPassword(password) },
+  });
+  await tx.session.deleteMany({ where: { userId } });
+  await tx.loginAttempt.deleteMany();
 }
 
 const invalid = () =>
@@ -64,8 +91,24 @@ export function createAuthService(
   prisma: PrismaClient,
   sessions: SessionStore,
   clock: () => Date,
+  encryptionKey: Buffer,
 ): AuthService {
   const throttle = createLoginThrottle(prisma);
+  const owner = (id: string) => prisma.user.findUniqueOrThrow({ where: { id } });
+
+  /** Claims the code's time step atomically, so two requests cannot both use one code. */
+  async function useTotp(user: User, code: string, now: Date): Promise<boolean> {
+    if (user.totpSecretEnc === null) return false;
+    const totp = totpFor(open(encryptionKey, user.totpSecretEnc), user.email);
+    const step = acceptedStep(totp, code, now, user.totpLastStep);
+    if (step === null) return false;
+    const claimed = await prisma.user.updateMany({
+      where: { id: user.id, OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }] },
+      data: { totpLastStep: step },
+    });
+    return claimed.count === 1;
+  }
+
   return {
     async login(req, client, replacing) {
       const now = clock();
@@ -76,6 +119,15 @@ export function createAuthService(
       const user = await prisma.user.findUnique({ where: { email } });
       if (!(await verifyPassword(user?.passwordHash, req.password)) || user === null) {
         throw invalid();
+      }
+      if (user.totpEnabled) {
+        if (req.totp === undefined) {
+          throw new UnauthorizedError(
+            'Enter the code from your authenticator app.',
+            'TOTP_REQUIRED',
+          );
+        }
+        if (!(await useTotp(user, req.totp, now))) throw invalid();
       }
       await throttle.reset(keys);
       // Rotate: whatever session the browser had before the login is gone.
@@ -88,6 +140,48 @@ export function createAuthService(
       return prisma.user.findUniqueOrThrow({
         where: { id: userId },
         select: { email: true, totpEnabled: true },
+      });
+    },
+
+    async changePassword(userId, req, client) {
+      const user = await owner(userId);
+      if (!(await verifyPassword(user.passwordHash, req.currentPassword))) {
+        throw fieldError('currentPassword', 'Current password is wrong');
+      }
+      return prisma.$transaction(async (tx) => {
+        await setPassword(tx, userId, req.newPassword);
+        return sessions.create(tx, userId, client, clock());
+      });
+    },
+
+    async enrollTotp(userId) {
+      const user = await owner(userId);
+      if (user.totpEnabled) throw new ConflictError('Two-factor sign-in is already on.');
+      const secret = newTotpSecret();
+      await prisma.user.update({
+        where: { id: userId },
+        data: { totpSecretEnc: seal(encryptionKey, secret), totpLastStep: null },
+      });
+      return { otpauthUrl: totpFor(secret, user.email).toString(), secret };
+    },
+
+    async confirmTotp(userId, code) {
+      const user = await owner(userId);
+      if (user.totpEnabled || user.totpSecretEnc === null) {
+        throw new ConflictError('Start two-factor setup first.');
+      }
+      if (!(await useTotp(user, code, clock()))) throw fieldError('code', 'That code is wrong');
+      await prisma.user.update({ where: { id: userId }, data: { totpEnabled: true } });
+    },
+
+    async disableTotp(userId, password) {
+      const user = await owner(userId);
+      if (!(await verifyPassword(user.passwordHash, password))) {
+        throw fieldError('password', 'Password is wrong');
+      }
+      await prisma.user.update({
+        where: { id: userId },
+        data: { totpEnabled: false, totpSecretEnc: null, totpLastStep: null },
       });
     },
   };

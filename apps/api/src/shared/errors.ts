@@ -50,6 +50,11 @@ export class ValidationError extends AppError {
   }
 }
 
+/** A 400 that points at one input, for checks a schema cannot make (e.g. a wrong password). */
+export function fieldError(path: string, message: string): ValidationError {
+  return new ValidationError([{ code: 'custom', path: [path], message, input: undefined }]);
+}
+
 /** Optimistic-lock version mismatch, a uniqueness clash, or the instance is in the wrong setup state. */
 export class ConflictError extends AppError {
   readonly status = 409;

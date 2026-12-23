@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { text } from 'node:stream/consumers';
+import { PASSWORD_MIN_LENGTH } from '@openglazier/contracts';
 import type { PrismaClient } from '@prisma/client';
 import { loadConfig } from './config.js';
+import { setPassword } from './modules/account/auth.service.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { createPrisma } from './shared/db/prisma.js';
@@ -11,13 +14,34 @@ export interface CliIo {
   readonly prisma: PrismaClient;
   readonly clock: () => Date;
   readonly print: (line: string) => void;
+  readonly readStdin: () => Promise<string>;
 }
 
-const USAGE = 'usage: openglazier setup-token';
+const USAGE = 'usage: openglazier setup-token | openglazier reset-password <email> < new-password';
+
+async function resetPassword(email: string | undefined, io: CliIo): Promise<number> {
+  const user =
+    email === undefined
+      ? null
+      : await io.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  if (user === null) {
+    io.print(`No owner with email ${email ?? '(none given)'}.`);
+    return 1;
+  }
+  const password = (await io.readStdin()).replace(/\r?\n$/, '');
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    io.print(`The new password needs at least ${PASSWORD_MIN_LENGTH} characters.`);
+    return 1;
+  }
+  await io.prisma.$transaction((tx) => setPassword(tx, user.id, password));
+  io.print('Password reset. Every session is signed out.');
+  return 0;
+}
 
 /** `openglazier <command>`; returns the exit code. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
-  const [command] = argv;
+  const [command, arg] = argv;
+  if (command === 'reset-password') return resetPassword(arg, io);
   if (command === 'setup-token') {
     const setup = createSetupService(io.prisma, createSessionStore(io.prisma), io.clock);
     const token = await setup.ensureSetupToken();
@@ -42,6 +66,7 @@ if (entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url
       print: (line) => {
         process.stdout.write(`${line}\n`);
       },
+      readStdin: () => text(process.stdin),
     });
   } finally {
     await prisma.$disconnect();

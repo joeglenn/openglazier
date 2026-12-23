@@ -1,4 +1,9 @@
-import { LoginRequestSchema } from '@openglazier/contracts';
+import {
+  LoginRequestSchema,
+  PasswordChangeSchema,
+  TotpConfirmSchema,
+  TotpDisableSchema,
+} from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Config } from '../../config.js';
@@ -39,4 +44,23 @@ export function authRoutes(
   });
 
   r.get('/api/auth/me', (req) => auth.me(requireSession(req).userId));
+
+  r.post('/api/auth/password', { schema: { body: PasswordChangeSchema } }, async (req, reply) => {
+    const client = clientOf(req, config);
+    const session = await auth.changePassword(requireSession(req).userId, req.body, client);
+    setSessionCookies(reply, session, client.https);
+    return reply.code(204).send();
+  });
+
+  r.post('/api/auth/totp/enroll', (req) => auth.enrollTotp(requireSession(req).userId));
+
+  r.post('/api/auth/totp/confirm', { schema: { body: TotpConfirmSchema } }, async (req, reply) => {
+    await auth.confirmTotp(requireSession(req).userId, req.body.code);
+    return reply.code(204).send();
+  });
+
+  r.post('/api/auth/totp/disable', { schema: { body: TotpDisableSchema } }, async (req, reply) => {
+    await auth.disableTotp(requireSession(req).userId, req.body.password);
+    return reply.code(204).send();
+  });
 }

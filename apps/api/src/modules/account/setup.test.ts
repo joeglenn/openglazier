@@ -130,7 +130,12 @@ describe('setup token', () => {
 
   it('`openglazier setup-token` prints a working token, then refuses once configured', async () => {
     const out: string[] = [];
-    const io = { prisma: db.prisma, clock: () => now, print: (s: string) => out.push(s) };
+    const io = {
+      prisma: db.prisma,
+      clock: () => now,
+      print: (s: string) => out.push(s),
+      readStdin: () => Promise.resolve(''),
+    };
     expect(await runCli(['setup-token'], io)).toBe(0);
     token = out.at(-1) ?? '';
     expect((await postSetup(valid())).statusCode).toBe(201);

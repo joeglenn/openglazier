@@ -54,7 +54,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(healthRoutes);
   void app.register(setupRoutes, { setup, config });
   void app.register(authRoutes, {
-    auth: createAuthService(prisma, sessions, clock),
+    auth: createAuthService(prisma, sessions, clock, config.encryptionKey),
     sessions,
     config,
   });
