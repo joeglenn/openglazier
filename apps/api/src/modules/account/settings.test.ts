@@ -121,7 +121,13 @@ describe('logo', () => {
       true,
     ]);
     expect(file.headers['x-content-type-options']).toBe('nosniff');
-    expect((await t.app.inject(logoUrl.replace(/sig=./, 'sig=0'))).statusCode).toBe(404);
+    expect(
+      (
+        await t.app.inject(
+          logoUrl.replace(/exp=(\d+)/, (_m, e: string) => `exp=${String(Number(e) + 1)}`),
+        )
+      ).statusCode,
+    ).toBe(404);
   });
 
   it('a JPEG is accepted and served as image/jpeg', async () => {

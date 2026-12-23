@@ -20,8 +20,10 @@ export interface DnsLookup {
 
 const NO_RECORDS = new Set(['ENOTFOUND', 'ENODATA']);
 
-export function createDnsLookup(): DnsLookup {
-  const records = async (lookup: (h: string) => Promise<string[]>, host: string) => {
+type Resolver = (host: string) => Promise<string[]>;
+
+export function createDnsLookup(lookups: readonly Resolver[] = [resolve4, resolve6]): DnsLookup {
+  const records = async (lookup: Resolver, host: string) => {
     try {
       return await lookup(host);
     } catch (err) {
@@ -31,8 +33,7 @@ export function createDnsLookup(): DnsLookup {
   };
   return {
     async resolve(host) {
-      const [v4, v6] = await Promise.all([records(resolve4, host), records(resolve6, host)]);
-      return [...v4, ...v6];
+      return (await Promise.all(lookups.map((l) => records(l, host)))).flat();
     },
   };
 }
