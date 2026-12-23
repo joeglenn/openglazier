@@ -34,16 +34,25 @@ pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck   # the ga
 pnpm -w build
 ```
 
-Run the dev stack (from Phase 1 on):
+Run the dev stack:
 
 ```sh
-cp infra/compose/.env.example infra/compose/.env   # fill in the values; passwords hex only: openssl rand -hex 32
-docker compose -p og-dev -f infra/compose/docker-compose.yml --env-file infra/compose/.env up -d postgres
-pnpm --filter @openglazier/api dev       # API, pg-boss workers and CpuPool on 127.0.0.1:3000
-pnpm --filter @openglazier/web dev       # SPA on :8640, proxies /api to the app
+pnpm dev        # dev Postgres, migrations, the api (tsx watch) on 127.0.0.1:3000, the SPA on :8640; prints the setup token
+pnpm dev:down   # stops Postgres and deletes the dev database and .dev-data/
 ```
 
-Open the SPA from the LAN or tailnet. Plain HTTP is accepted only from private and tailnet addresses. Follow the setup wizard, using the setup token from the app log.
+- The first run writes `infra/compose/.env` with fresh secrets (from `.env.example`). Change `POSTGRES_PORT` there, or set `WEB_PORT`, if a port is taken.
+- Each checkout gets its own compose project (`og-dev-<folder>`), so worktrees do not share a database.
+- Open the SPA from the LAN or tailnet. Plain HTTP is accepted only from private and tailnet addresses. Every api restart issues a new setup token and logs it.
+
+End-to-end tests (Docker only, no browser libraries needed on the host):
+
+```sh
+pnpm --filter @openglazier/web e2e:docker   # the UI against the MSW mock
+pnpm e2e:real   # builds, then the real api + Postgres behind real Caddy (infra/caddy/Caddyfile), torn down after
+```
+
+`pnpm e2e:real` runs setup → login → TOTP → settings → lockout and checks Caddy's headers and routing. It also runs in CI. `OG_SHOTS=/some/dir` keeps its screenshots.
 
 Production is one container (ADR-012), built in Phase 13:
 

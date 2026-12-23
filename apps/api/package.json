@@ -16,6 +16,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "dev": "prisma migrate deploy && tsx watch --conditions=@openglazier/source src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "postinstall": "prisma generate"
   },

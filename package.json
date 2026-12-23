@@ -14,7 +14,10 @@
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run --coverage",
     "depcheck": "depcruise apps packages --config .dependency-cruiser.cjs",
-    "build": "pnpm -r build"
+    "build": "pnpm -r build",
+    "dev": "bash infra/scripts/dev.sh",
+    "dev:down": "bash infra/scripts/dev.sh down",
+    "e2e:real": "bash infra/scripts/e2e-real.sh"
   },
   "devDependencies": {
     "@openglazier/eslint-config": "workspace:*",

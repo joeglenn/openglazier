@@ -19,6 +19,9 @@ The 3D viewer needs WebGL; headless Chromium has no GPU, so `playwright.config.t
 `build` also fails if three.js lands in the initial bundle (`scripts/assert-lazy-three.mjs`): the viewer
 loads with the `/designs/_test-panel` route.
 
+`e2e-real/` runs against the real api behind real Caddy: `pnpm e2e:real` from the repo root (see the root
+README). Its screenshots are `real-<width>-<name>.png`.
+
 ## Mock api
 
 `src/mocks/` is a stateful MSW mock of the contract. It runs only when `VITE_API_MOCK=1` in dev, and in

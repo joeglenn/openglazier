@@ -1393,6 +1393,8 @@ docker compose -p og-phase1 -f infra/compose/docker-compose.yml down -v   # and 
 git add infra/scripts apps/api/package.json apps/web/vite.config.ts e2e playwright.config.ts && git commit -m "feat(dev): Vite proxy, dev scripts, smoke script, Phase 1 e2e"
 ```
 
+> Note (p1c): Built differently from the steps above. `pnpm dev` (`infra/scripts/dev.sh`) starts the compose Postgres under `-p og-dev-<folder>`, runs migrations, the api under `tsx watch` and Vite on `:8640` with the existing proxy, and prints a setup token from the CLI; `pnpm dev:down` removes it all. The e2e is `apps/web/e2e-real/phase1.spec.ts` (Playwright is a web dependency), run by `pnpm e2e:real` (`infra/scripts/e2e-real.sh` + `infra/compose/e2e-real.yml`): a tmpfs Postgres, the built api, and `caddy:2.10-alpine` with `infra/caddy/Caddyfile` sharing the api's network namespace as in the all-in-one image, then Playwright on the same docker network. It covers setup with the CLI token, logout/login, TOTP on (codes computed from the enroll secret), TOTP login, company save, PNG logo, SVG refused, the 6th-attempt lockout with `Retry-After`, Caddy's security headers, the SPA fallback, and that `/internal/tls-allowed` and the app port are unreachable through or around Caddy. It runs as its own CI job. `smoke.sh` was dropped: the e2e checks the same things. The MSW mock follows contract v1.3. The service is not named `app`: that is an HSTS-preloaded TLD, so Chromium forces HTTPS.
+
 ---
 
 ## Phase exit

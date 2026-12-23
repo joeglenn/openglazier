@@ -1,0 +1,66 @@
+# TEST ONLY: the real-API e2e (`pnpm e2e:real`, infra/scripts/e2e-real.sh). A throwaway Postgres,
+# the built api and the built SPA behind real Caddy with infra/caddy/Caddyfile, then Playwright.
+# Caddy shares the app's network namespace, as in the all-in-one image (app on 127.0.0.1:3000).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: og, POSTGRES_PASSWORD: og, POSTGRES_DB: og }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U og -d og']
+      interval: 1s
+      retries: 30
+
+  # Not `app`: that is a TLD on Chromium's HSTS preload list, so the browser would force HTTPS.
+  openglazier:
+    image: &pw mcr.microsoft.com/playwright:v1.66.1-noble
+    user: '${OG_UID:?}:${OG_GID:?}'
+    working_dir: /work/apps/api
+    volumes: ['../..:/work:ro']
+    tmpfs: [/tmp]
+    environment:
+      HOME: /tmp
+      DATABASE_URL: postgresql://og:og@postgres:5432/og
+      STORAGE_FS_ROOT: /tmp/storage
+      APP_ENCRYPTION_KEY: ${OG_E2E_KEY:?}
+      PRISMA_HIDE_UPDATE_MESSAGE: '1'
+    command: sh -c './node_modules/.bin/prisma migrate deploy && exec node dist/main.js'
+    depends_on: { postgres: { condition: service_healthy } }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 1s
+      retries: 60
+
+  caddy:
+    image: caddy:2.10-alpine
+    network_mode: service:openglazier
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../apps/web/dist:/srv:ro
+    tmpfs: [/data, /config]
+    depends_on: { openglazier: { condition: service_healthy } }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1/']
+      interval: 1s
+      retries: 30
+
+  playwright:
+    image: *pw
+    profiles: [test]
+    ipc: host
+    user: '${OG_UID:?}:${OG_GID:?}'
+    working_dir: /work/apps/web
+    volumes: ['../..:/work', '${OG_SHOTS:?}:${OG_SHOTS:?}']
+    environment:
+      HOME: /tmp
+      CI: ${CI:-}
+      OG_SHOTS: ${OG_SHOTS:?}
+      OG_SETUP_TOKEN: ${OG_SETUP_TOKEN:-}
+      E2E_BASE_URL: http://openglazier
+    command: ./node_modules/.bin/playwright test -c playwright.real.config.ts
