@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 import { pino } from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { partsForRole } from './roles.js';
@@ -62,6 +63,8 @@ if (parts.workers) {
         const now = clock();
         await sessions.sweep(now);
         await prisma.idempotencyKey.deleteMany({ where: { expiresAt: { lte: now } } });
+        const lockoutOver = new Date(now.getTime() - LOGIN_WINDOW_MS);
+        await prisma.loginAttempt.deleteMany({ where: { windowStart: { lte: lockoutOver } } });
       },
     },
   });

@@ -8,6 +8,8 @@ import { pino } from 'pino';
 import { z } from 'zod';
 import { buildApp, createServer, type AppDeps } from './app.js';
 import { loadConfig } from './config.js';
+import { createSessionStore } from './modules/account/sessions.js';
+import { createSetupService } from './modules/account/setup.service.js';
 import type { TestDb } from './shared/db/test-db.js';
 
 const KEY_HEX = 'ab'.repeat(32);
@@ -73,6 +75,39 @@ export async function buildDbTestApp(
       await rm(root, { recursive: true, force: true });
     },
   };
+}
+
+export const OWNER = { email: 'owner@example.com', password: 'correct horse battery' } as const;
+
+export interface Auth {
+  readonly cookies: Record<string, string>;
+  readonly headers: { 'x-csrf-token': string };
+}
+
+/** The cookies and CSRF header a browser would send after `res`. */
+export function authOf(res: { cookies: { name: string; value: string }[] }): Auth {
+  const cookies = Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
+  return { cookies, headers: { 'x-csrf-token': cookies['og_csrf'] ?? '' } };
+}
+
+/** Runs the real setup over HTTP and returns the owner's session. */
+export async function completeSetup(
+  t: DbTestApp,
+  body: Record<string, unknown> = {},
+): Promise<Auth> {
+  const { prisma, clock } = t.deps;
+  const setupToken = await createSetupService(
+    prisma,
+    createSessionStore(prisma),
+    clock,
+  ).ensureSetupToken();
+  const res = await t.app.inject({
+    method: 'POST',
+    url: '/api/setup',
+    payload: { setupToken, owner: OWNER, ...body },
+  });
+  if (res.statusCode !== 201) throw new Error(`setup failed: ${res.body}`);
+  return authOf(res);
 }
 
 /** Empties every account table, so each test starts unconfigured. */

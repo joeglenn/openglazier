@@ -47,6 +47,8 @@ const postSetup = (
 describe('POST /api/setup', () => {
   it('status is false before setup and true after', async () => {
     expect((await t.app.inject('/api/setup/status')).json()).toEqual({ configured: false });
+    const r = await t.app.inject('/api/auth/me');
+    expect([r.statusCode, r.json<{ code: string }>().code]).toEqual([409, 'SETUP_REQUIRED']);
     await postSetup(valid());
     expect((await t.app.inject('/api/setup/status')).json()).toEqual({ configured: true });
   });

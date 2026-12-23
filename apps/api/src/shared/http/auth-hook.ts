@@ -16,7 +16,7 @@ export const SESSION_COOKIE = 'og_session';
 export const CSRF_COOKIE = 'og_csrf';
 
 /** Pre-session routes: no CSRF token exists yet, so they check Origin and the HTTPS rule instead. */
-const PRE_SESSION: ReadonlySet<string> = new Set(['POST /api/setup']);
+const PRE_SESSION: ReadonlySet<string> = new Set(['POST /api/setup', 'POST /api/auth/login']);
 
 export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /healthz',
@@ -72,6 +72,12 @@ export function clearSessionCookies(reply: FastifyReply): void {
     `${SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     `${CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`,
   ]);
+}
+
+/** The session the auth hook attached; only non-public routes have one. */
+export function requireSession(req: FastifyRequest): Session {
+  if (req.session === null) throw new UnauthorizedError();
+  return req.session;
 }
 
 function sameString(a: string, b: string): boolean {

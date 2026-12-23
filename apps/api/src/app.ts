@@ -5,6 +5,8 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import type { Logger } from 'pino';
 import type { Config } from './config.js';
 import { healthRoutes } from './health.routes.js';
+import { authRoutes } from './modules/account/auth.routes.js';
+import { createAuthService } from './modules/account/auth.service.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { setupRoutes } from './modules/account/setup.routes.js';
 import { createSetupService } from './modules/account/setup.service.js';
@@ -51,5 +53,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   void app.register(healthRoutes);
   void app.register(setupRoutes, { setup, config });
+  void app.register(authRoutes, {
+    auth: createAuthService(prisma, sessions, clock),
+    sessions,
+    config,
+  });
   return app;
 }

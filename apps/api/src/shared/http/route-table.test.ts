@@ -20,6 +20,7 @@ const key = (r: { method: string; url: string }) => `${r.method} ${r.url}`;
 describe('route table', () => {
   it('every route outside PUBLIC_ROUTES returns 401 without a session', async () => {
     const protectedRoutes = t.routes.filter((r) => !PUBLIC_ROUTES.has(key(r)));
+    expect(protectedRoutes.map(key)).toContain('GET /api/auth/me');
     for (const r of protectedRoutes) {
       const res = await t.app.inject({ method: r.method, url: r.url.replace(/:(\w+)/g, 'x') });
       expect([key(r), res.statusCode]).toEqual([key(r), 401]);
