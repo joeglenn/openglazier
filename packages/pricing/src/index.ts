@@ -28,3 +28,13 @@ export type {
   Strategy,
   TargetKind,
 } from './types.js';
+export { normaliseHeader, parseMoneyCell, slug } from './import/cells.js';
+export {
+  ImportFormatError,
+  ImportProfile,
+  type ImportResult,
+  type RawTable,
+  type RowError,
+  type RowErrorCode,
+} from './import/profile.js';
+export { runImport } from './import/run-import.js';

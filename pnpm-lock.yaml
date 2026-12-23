@@ -419,6 +419,9 @@ importers:
       '@openglazier/core':
         specifier: workspace:*
         version: link:../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@openglazier/tsconfig':
         specifier: workspace:*
