@@ -83,9 +83,9 @@ function hingeDiagnostic(l: Node, r: Node): Diagnostic[] {
 function systemDiagnostics(input: ShowerInput): Diagnostic[] {
   const run = runOf(input.elements);
   const sliding = SLIDING.has(input.system);
-  // shortcut: sliding systems take sliders only (no fixed panels or returns); add mixes when a job needs one.
-  const mismatched = run
-    .filter((e) => (e.kind === 'slider') !== sliding)
+  // shortcut: sliding systems take sliders only (no fixed panels, returns or transoms); add mixes when a job needs one.
+  const mismatched = input.elements
+    .filter((e) => (sliding ? e.kind !== 'slider' : e.kind === 'slider'))
     .map((e) =>
       error('SYSTEM_ELEMENT_MISMATCH', `A ${e.kind} does not belong in a ${input.system} shower`, {
         panelId: e.id,

@@ -157,6 +157,11 @@ describe('buildTopology', () => {
     expect(codes({ ...DOOR_PANEL_60, system: 'sliding-barn' })).toContain(
       'SYSTEM_ELEMENT_MISMATCH',
     );
+    const transom: ShowerInput = {
+      ...BYPASS_60,
+      elements: [...BYPASS_60.elements, { kind: 'transom', id: 't1', height: m(IN) }],
+    };
+    expect(codes(transom)).toEqual(['SYSTEM_ELEMENT_MISMATCH']);
   });
 });
 
