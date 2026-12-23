@@ -24,10 +24,10 @@ const isDomainCause = (
   typeof c === 'object' && c !== null && 'domainError' in c && typeof c.domainError === 'string';
 
 // Source under tsx in tests, compiled dist/shared/cpu/worker.js in production.
-const WORKER = new URL(
-  import.meta.url.endsWith('.ts') ? './worker.ts' : './worker.js',
-  import.meta.url,
-);
+const FROM_SOURCE = import.meta.url.endsWith('.ts');
+const WORKER = new URL(FROM_SOURCE ? './worker.ts' : './worker.js', import.meta.url);
+// From source, the workspace packages the tasks import must resolve to source too.
+const SOURCE_ARGV = FROM_SOURCE ? ['--conditions', '@openglazier/source'] : [];
 
 export function createCpuPool(opts: {
   readonly maxThreads: number;
@@ -40,7 +40,7 @@ export function createCpuPool(opts: {
     maxThreads: opts.maxThreads,
     idleTimeout: opts.idleTimeoutMs ?? 30_000,
     // Unset means the threads inherit the parent's flags (e.g. tsx in dev).
-    ...(opts.execArgv && { execArgv: [...opts.execArgv] }),
+    ...(opts.execArgv && { execArgv: [...SOURCE_ARGV, ...opts.execArgv] }),
   });
   return {
     async run(task, input, { timeoutMs = 5_000 } = {}) {

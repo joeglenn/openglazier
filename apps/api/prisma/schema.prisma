@@ -156,3 +156,40 @@ model IdempotencyKey {
   @@index([expiresAt])
   @@map("idempotency_keys")
 }
+
+// design context (0004_design)
+
+/// `rules` is the RuleSet the design was created with: re-solves use it, not today's defaults.
+model Design {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  moduleId      String           @map("module_id")
+  moduleVersion Int              @map("module_version")
+  input         Json
+  rules         Json
+  result        Json
+  resultHash    String           @map("result_hash")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  version       Int              @default(0)
+  createdBy     String?          @map("created_by") @db.Uuid
+  revisions     DesignRevision[]
+
+  @@index([updatedAt])
+  @@map("designs")
+}
+
+/// Append-only: one row per stored version of a design, so no updated_at; `version` is the design's.
+model DesignRevision {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  designId      String   @map("design_id") @db.Uuid
+  design        Design   @relation(fields: [designId], references: [id], onDelete: Restrict)
+  version       Int
+  moduleVersion Int      @map("module_version")
+  input         Json
+  resultHash    String   @map("result_hash")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdBy     String?  @map("created_by") @db.Uuid
+
+  @@unique([designId, version])
+  @@map("design_revisions")
+}

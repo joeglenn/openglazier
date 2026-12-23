@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { DEFAULT_RULES } from '@openglazier/core/design-engine';
 import type { PrismaClient } from '@prisma/client';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -13,6 +14,8 @@ import { settingsRoutes } from './modules/account/settings.routes.js';
 import { createSettingsService } from './modules/account/settings.service.js';
 import { setupRoutes } from './modules/account/setup.routes.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { createDesignRepo, createDesignService, designRoutes } from './modules/design/index.js';
+import type { CpuPool } from './shared/cpu/cpu-pool.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
 import { registerErrorHandler } from './shared/http/error-handler.js';
@@ -26,6 +29,7 @@ export interface AppDeps {
   readonly clock: () => Date;
   readonly storage: ObjectStorage;
   readonly dns: DnsLookup;
+  readonly cpu: CpuPool;
 }
 
 /** Fastify with zod schemas and problem+json errors, but no routes and no auth. */
@@ -68,5 +72,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
   });
   void app.register(settingsRoutes, { settings, config });
+  const designs = createDesignService({
+    repo: createDesignRepo(prisma),
+    cpu: deps.cpu,
+    log: deps.log,
+    // shortcut: the seeded defaults are the active rules until Settings can edit them.
+    activeRules: () => DEFAULT_RULES,
+    units: async () => (await settings.company()).units,
+  });
+  void app.register(designRoutes, { designs });
   return app;
 }

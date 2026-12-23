@@ -26,6 +26,7 @@
     "@openglazier/contracts": "workspace:*",
     "@openglazier/core": "workspace:*",
     "@openglazier/pricing": "workspace:*",
+    "@openglazier/render": "workspace:*",
     "@prisma/client": "^6.19.3",
     "csv-parse": "^7.0.3",
     "fastify": "^5.12.10",

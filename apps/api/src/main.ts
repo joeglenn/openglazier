@@ -48,7 +48,7 @@ const cpu = createCpuPool({ maxThreads: config.cpuPoolThreads });
 const parts = partsForRole(config.role);
 const storage = createFsStorage(config.storageRoot, deriveKey(config.encryptionKey, 'storage-url'));
 const app = parts.http
-  ? buildApp({ config, log, prisma, clock, storage, dns: createDnsLookup() })
+  ? buildApp({ config, log, prisma, clock, storage, dns: createDnsLookup(), cpu })
   : undefined;
 if (parts.http) {
   const setupToken = await createSetupService(

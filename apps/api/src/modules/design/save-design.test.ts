@@ -1,0 +1,191 @@
+import { execFile } from 'node:child_process';
+import { rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { DEFAULT_RULES, resultHash, type RuleSet } from '@openglazier/core/design-engine';
+import { solveById, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
+import { pino } from 'pino';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CpuTimeoutError, type CpuPool } from '../../shared/cpu/cpu-pool.js';
+import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
+import { buildDbTestApp, completeSetup, type Auth, type DbTestApp } from '../../test-app.js';
+import { createDesignRepo, createDesignService } from './index.js';
+
+const IN = 8128;
+const CTX = { rules: DEFAULT_RULES, catalog: { cutouts: new Map(), hardware: new Map() } };
+const HASH_20x30 = resultHash(
+  solveById('test-panel', TEMPLATE_20x30, { ...CTX, units: 'imperial' }),
+);
+
+const logs: string[] = [];
+let db: TestDb;
+let t: DbTestApp;
+let auth: Auth;
+beforeAll(async () => {
+  db = await startTestDb();
+  t = await buildDbTestApp(db, { log: pino({ level: 'warn' }, { write: (s) => logs.push(s) }) });
+  auth = await completeSetup(t);
+});
+afterAll(async () => {
+  await t.close();
+  await db.stop();
+});
+
+const send = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object, app = t.app) =>
+  app.inject({
+    method,
+    url,
+    cookies: auth.cookies,
+    headers: auth.headers,
+    ...(payload && { payload }),
+  });
+const create = async (input: object = TEMPLATE_20x30) => {
+  const res = await send('POST', '/api/designs', { moduleId: 'test-panel', input });
+  expect(res.statusCode).toBe(201);
+  return res.json<{ id: string; version: number; resultHash: string }>();
+};
+
+describe('design context', () => {
+  it('create stores input, result, result_hash, module_version, the rules snapshot and revision 0', async () => {
+    const { id } = await create();
+    const row = await db.prisma.design.findUniqueOrThrow({
+      where: { id },
+      include: { revisions: true },
+    });
+    expect([row.input, row.resultHash, row.moduleVersion, row.rules, row.version]).toEqual([
+      TEMPLATE_20x30,
+      HASH_20x30,
+      1,
+      DEFAULT_RULES,
+      0,
+    ]);
+    expect(row.result).toMatchObject({ panels: [{ cutSize: { widthTicks: 20 * IN } }] });
+    expect(row.revisions.map((r) => [r.version, r.resultHash])).toEqual([[0, HASH_20x30]]);
+  });
+
+  it('a stale version → 409 CONFLICT; the current one saves revision 1', async () => {
+    const { id } = await create();
+    const input = { ...TEMPLATE_20x30, widthTicks: 21 * IN };
+    const ok = await send('PUT', `/api/designs/${id}`, { version: 0, input });
+    expect([ok.statusCode, ok.json<{ version: number }>().version]).toEqual([200, 1]);
+    const stale = await send('PUT', `/api/designs/${id}`, { version: 0, input });
+    expect([stale.statusCode, stale.json<{ code: string }>().code]).toEqual([409, 'CONFLICT']);
+    expect(await db.prisma.designRevision.count({ where: { designId: id } })).toBe(2);
+  });
+
+  it('two racing writes of the same version: one wins, one gets 409', async () => {
+    const { id } = await create();
+    const put = (w: number) =>
+      send('PUT', `/api/designs/${id}`, {
+        version: 0,
+        input: { ...TEMPLATE_20x30, widthTicks: w * IN },
+      });
+    const codes = (await Promise.all([put(22), put(23)])).map((r) => r.statusCode).sort();
+    expect(codes).toEqual([200, 409]);
+  });
+
+  it('a client hash that differs is logged and the server result wins', async () => {
+    const { id } = await create();
+    const bad = await send('POST', `/api/designs/${id}/solve`, { clientHash: '0000000000000000' });
+    expect(bad.json()).toMatchObject({ resultHash: HASH_20x30, clientHashMatches: false });
+    expect(logs.join('')).toContain(`"serverHash":"${HASH_20x30}"`);
+    const good = await send('POST', `/api/designs/${id}/solve`, { clientHash: HASH_20x30 });
+    expect(good.json()).toMatchObject({ clientHashMatches: true, version: 0 }); // nothing moved, nothing written
+  });
+
+  it('pins the rules: a saved design re-solves with its snapshot after the defaults change', async () => {
+    const { id: actor } = await db.prisma.user.findFirstOrThrow();
+    let active: RuleSet = DEFAULT_RULES;
+    const designs = createDesignService({
+      repo: createDesignRepo(db.prisma),
+      cpu: t.deps.cpu,
+      log: t.deps.log,
+      activeRules: () => active,
+      units: () => Promise.resolve('imperial'),
+    });
+    const input = { ...TEMPLATE_20x30, widthTicks: 100 * IN };
+    const oven = (d: { result: { diagnostics: readonly { code: string }[] } }) =>
+      d.result.diagnostics.some((x) => x.code === 'PANEL_EXCEEDS_OVEN');
+    const saved = await designs.create({ moduleId: 'test-panel', input }, actor);
+    active = {
+      ...DEFAULT_RULES,
+      validation: { ...DEFAULT_RULES.validation, ovenMaxLongTicks: 90 * IN },
+    };
+
+    const resolved = await designs.solve(saved.id, undefined, actor);
+    const updated = await designs.update(saved.id, { version: 0, input }, actor);
+    const fresh = await designs.create({ moduleId: 'test-panel', input }, actor);
+    expect([oven(saved), oven(resolved), resolved.resultHash, oven(updated), oven(fresh)]).toEqual([
+      false,
+      false,
+      saved.resultHash,
+      false,
+      true,
+    ]);
+  });
+
+  it('a solve that times out → 422 DESIGN_TIMEOUT problem+json', async () => {
+    const slow: CpuPool = {
+      run: () => Promise.reject(new CpuTimeoutError('design.solve', 5_000)),
+      destroy: () => Promise.resolve(),
+    };
+    const s = await buildDbTestApp(db, { cpu: slow });
+    try {
+      const r = await send(
+        'POST',
+        '/api/designs',
+        { moduleId: 'test-panel', input: TEMPLATE_20x30 },
+        s.app,
+      );
+      expect([r.statusCode, r.json<{ code: string }>().code]).toEqual([422, 'DESIGN_TIMEOUT']);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('draws the stored result as SVG and DXF in the CpuPool', async () => {
+    const { id } = await create();
+    const svg = await send('GET', `/api/designs/${id}/drawing.svg`);
+    expect([svg.statusCode, svg.headers['content-type']]).toEqual([200, 'image/svg+xml']);
+    expect(svg.body).toContain('>20"<');
+    expect(svg.headers['content-security-policy']).toContain("default-src 'none'");
+    expect((await send('GET', `/api/designs/${id}/drawing.svg?panel=nope`)).statusCode).toBe(404);
+    const dxf = await send('GET', `/api/designs/${id}/drawing.dxf`);
+    expect([dxf.statusCode, dxf.headers['content-disposition']]).toEqual([
+      200,
+      `attachment; filename="design-${id}.dxf"`,
+    ]);
+    expect(dxf.body).toContain('LWPOLYLINE');
+  });
+
+  it('an invalid input is stored with INPUT_INVALID diagnostics, not refused', async () => {
+    const { id } = await create({ widthTicks: -1 });
+    const got = await send('GET', `/api/designs/${id}`);
+    const { result } = got.json<{
+      result: { panels: unknown[]; diagnostics: { code: string }[] };
+    }>();
+    expect([result.panels, result.diagnostics[0]?.code]).toEqual([[], 'INPUT_INVALID']);
+  });
+});
+
+describe('layering', () => {
+  it('importing design-modules from interface/ fails depcheck (routes-no-solve)', async () => {
+    const root = fileURLToPath(new URL('../../../../../', import.meta.url));
+    const probe = 'apps/api/src/modules/design/interface/depcheck-probe.ts';
+    await writeFile(`${root}${probe}`, "export * from '@openglazier/core/design-modules';\n");
+    try {
+      const run = promisify(execFile)(
+        `${root}node_modules/.bin/depcruise`,
+        ['--config', '.dependency-cruiser.cjs', probe],
+        { cwd: root },
+      );
+      const failed: unknown = await run.then(
+        () => null,
+        (err: unknown) => err,
+      );
+      expect(failed).toHaveProperty('stdout', expect.stringContaining('routes-no-solve'));
+    } finally {
+      await rm(`${root}${probe}`);
+    }
+  });
+});

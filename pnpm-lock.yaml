@@ -275,6 +275,9 @@ importers:
       '@openglazier/pricing':
         specifier: workspace:*
         version: link:../../packages/pricing
+      '@openglazier/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@prisma/client':
         specifier: ^6.19.3
         version: 6.19.3(prisma@6.19.3(typescript@6.0.3))(typescript@6.0.3)

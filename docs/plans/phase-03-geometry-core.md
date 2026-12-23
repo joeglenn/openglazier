@@ -910,6 +910,15 @@ git add packages/core && git commit -m "feat(units): accept unicode fractions, m
 - **`buildScene(r, mode, { units, cutouts, tint })`** (Task 11): cuts the finished glass with `applyFeatures` (arcs at the core 1/64" tolerance, not 1/32"), adds cut-size dimension lines on `DIMENSION_LAYER` and a cylinder per scene hinge axis. Other hardware has no position in the SPI yet.
 - **e2e lives in `apps/web/e2e/designer.spec.ts`** with the other e2e specs; WebGL runs on SwiftShader (`--use-angle=swiftshader --enable-unsafe-swiftshader`). `scripts/assert-lazy-three.mjs` fails the build if three reaches the initial bundle.
 
+### Deviations (Task 6, branch `p3c-design-context`)
+
+- **No `SerializedSolveContext`**: Piscina clones `SolveContext` (and its `Map`s) by structured clone, as Comlink does in the browser. `design.solve` also returns `moduleVersion`, so the main thread never imports `design-modules`.
+- **Routes** (contract `docs/contracts/design.md` v1): create, list, get, `PUT` input with `version`, `POST /:id/solve`, `GET /:id/drawing.svg` and `/:id/drawing.dxf` (streamed from the CpuPool, not stored files). Every write takes an optional `clientHash`; a mismatch is logged and the server result is stored.
+- **Pinning is the rules snapshot**: `designs.rules` is copied from the active rules at creation and used by every later solve. Only one version of a module's code ships, so a re-solve after a module upgrade stamps the new `module_version` (and writes a revision) when the hash moves.
+- **Active rules are `DEFAULT_RULES`** and the catalogue snapshot is empty until Settings and the catalog context provide them (`shortcut:` comments in `app.ts` and `save-design.ts`).
+- **`AppDeps.cpu`**: the CpuPool is now an app dependency; `buildDbTestApp` makes one per test app. Run from source, `createCpuPool` adds the `@openglazier/source` condition to the threads, because the tasks now import workspace packages at runtime.
+- **Tests** are `save-design.test.ts` (storage, 409, race, parity log, pinning, timeout, drawings, depcheck probe) and `parity.test.ts`; the route-by-route check is in `contract.test.ts`.
+
 ### Task 11: Scene3D and the viewer
 
 **Files:**

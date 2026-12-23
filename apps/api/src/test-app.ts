@@ -10,6 +10,7 @@ import { buildApp, createServer, type AppDeps } from './app.js';
 import { loadConfig } from './config.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import type { TestDb } from './shared/db/test-db.js';
 import { createFsStorage } from './shared/storage/object-storage.js';
@@ -62,6 +63,10 @@ export async function buildDbTestApp(
     clock: () => new Date(),
     storage: createFsStorage(root, deriveKey(config.encryptionKey, 'storage-url')),
     dns: { resolve: () => Promise.resolve([]) },
+    // Threads start on first use; they load worker.ts from source, so they need tsx.
+    cpu:
+      rest.cpu ??
+      createCpuPool({ maxThreads: 2, execArgv: ['--import', import.meta.resolve('tsx')] }),
     ...rest,
   };
   const app = buildApp(deps);
@@ -76,6 +81,7 @@ export async function buildDbTestApp(
     deps,
     async close() {
       await app.close();
+      if (rest.cpu === undefined) await deps.cpu.destroy();
       await rm(root, { recursive: true, force: true });
     },
   };

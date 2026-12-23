@@ -1,6 +1,11 @@
 import {
   CompanySettingsSchema,
   CompanySettingsUpdateSchema,
+  DesignCreateSchema,
+  DesignListSchema,
+  DesignSchema,
+  DesignSolveSchema,
+  DesignUpdateSchema,
   DomainCheckRequestSchema,
   DomainCheckResponseSchema,
   DomainUpdateSchema,
@@ -19,6 +24,7 @@ import {
   TotpDisableSchema,
   TotpEnrollSchema,
 } from '@openglazier/contracts';
+import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { Secret, TOTP } from 'otpauth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
@@ -28,7 +34,7 @@ import { startTestDb, type TestDb } from './shared/db/test-db.js';
 import { OWNER, authOf, buildDbTestApp, type Auth, type DbTestApp } from './test-app.js';
 
 /**
- * docs/contracts/auth-setup.md v1.3 against the real api: every request is built with the
+ * docs/contracts/auth-setup.md v1.3 and design.md v1 against the real api: every request is built with the
  * contract's request schema and every answer is parsed with its response schema.
  */
 let db: TestDb;
@@ -311,6 +317,73 @@ describe('auth-setup contract v1.3', () => {
     expect((await call({ url: '/internal/tls-allowed?domain=shop.example.com' })).statusCode).toBe(
       200,
     );
+  });
+
+  it('design v1', async () => {
+    const input = TEMPLATE_20x30;
+    const created = await ok(
+      {
+        method: 'POST',
+        url: '/api/designs',
+        payload: DesignCreateSchema.parse({ moduleId: 'test-panel', input }),
+        auth,
+      },
+      201,
+      DesignSchema,
+    );
+    const { id, resultHash } = created;
+    const at = `/api/designs/${id}`;
+    await problem(
+      { method: 'POST', url: '/api/designs', payload: { moduleId: 'shower', input }, auth },
+      400,
+      'VALIDATION_FAILED',
+    );
+    expect(
+      (await ok({ url: '/api/designs', auth }, 200, DesignListSchema)).map((d) => d.id),
+    ).toEqual([id]);
+    expect(await ok({ url: at, route: '/api/designs/:id', auth }, 200, DesignSchema)).toEqual(
+      created,
+    );
+    await problem(
+      { url: '/api/designs/00000000-0000-7000-8000-000000000000', route: '/api/designs/:id', auth },
+      404,
+      'NOT_FOUND',
+    );
+    const update = DesignUpdateSchema.parse({ version: 0, input, clientHash: resultHash });
+    const put = {
+      method: 'PUT' as const,
+      url: at,
+      route: '/api/designs/:id',
+      payload: update,
+      auth,
+    };
+    expect(await ok(put, 200, DesignSchema)).toMatchObject({ version: 1, clientHashMatches: true });
+    await problem(put, 409, 'CONFLICT');
+    expect(
+      await ok(
+        {
+          method: 'POST',
+          url: `${at}/solve`,
+          route: '/api/designs/:id/solve',
+          payload: DesignSolveSchema.parse({ clientHash: 'ffffffffffffffff' }),
+          auth,
+        },
+        200,
+        DesignSchema,
+      ),
+    ).toMatchObject({ resultHash, clientHashMatches: false });
+    const svg = await call({
+      url: `${at}/drawing.svg`,
+      route: '/api/designs/:id/drawing.svg',
+      auth,
+    });
+    expect([svg.statusCode, svg.headers['content-type']]).toEqual([200, 'image/svg+xml']);
+    const dxf = await call({
+      url: `${at}/drawing.dxf`,
+      route: '/api/designs/:id/drawing.dxf',
+      auth,
+    });
+    expect([dxf.statusCode, dxf.headers['content-type']]).toEqual([200, 'application/dxf']);
   });
 
   it('covers every route the api registers', () => {
