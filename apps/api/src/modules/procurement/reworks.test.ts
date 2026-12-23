@@ -121,6 +121,11 @@ describe('job costing', () => {
     );
     const totals = first(quote.revision.options).totals;
     const unit = BigInt(first(po.lines).unitCost.cents);
+    // Nothing received yet: no actual cost, so no margin (not +100%).
+    expect(await ctx.api.get<JobCosting>(`/api/jobs/${job.id}/costing`)).toMatchObject({
+      actual: { cents: '0' },
+      actualMarginBp: null,
+    });
     // SYNTHETIC: one line received at an actual $50.00, the other still outstanding.
     await ctx.api.post(`/api/purchase-orders/${po.id}/receive`, {
       version: po.version,

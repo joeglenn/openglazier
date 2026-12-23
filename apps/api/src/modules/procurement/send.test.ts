@@ -1,5 +1,5 @@
 import type { PoSendResult, PurchaseOrder } from '@openglazier/contracts';
-import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
+import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { overduePurchaseOrders } from './index.js';
 import {
@@ -118,6 +118,24 @@ describe('send', () => {
     expect(first(fresh.lines).description).toContain('21"');
     expect(fresh.selfCheck).toBeNull();
     expect((await send(await tick(fresh))).statusCode).toBe(200);
+  });
+
+  it('refresh keeps a hardware line on its own cut length when the SKU comes in several', async () => {
+    const exit = first(
+      DESIGN_MODULES.entrance.templates().filter((x) => x.id === 'door-2-sidelites-transom'),
+    );
+    const { po } = await draft([{ moduleId: 'entrance', name: 'Exit', input: exit.input }]);
+    // SYNTHETIC exit template: U-channel for the two 29 3/4" sidelites and the 36" transom.
+    const channels = po.lines.filter((l) => l.sku === 'GENERIC-U-CHANNEL');
+    expect(channels.map((l) => l.description)).toEqual([
+      expect.stringContaining('29 3/4"'),
+      expect.stringContaining('36"'),
+    ]);
+    const long = channels[1]?.id ?? '';
+    const fresh = await ctx.api.post<PurchaseOrder>(`/api/po-lines/${long}/refresh`, {
+      version: po.version,
+    });
+    expect(fresh.lines.find((l) => l.id === long)?.description).toBe(channels[1]?.description);
   });
 
   it('send: SENT, diary, one audit row, mailto with the supplier email and the PO number', async () => {

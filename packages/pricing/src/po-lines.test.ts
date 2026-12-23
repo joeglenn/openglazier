@@ -84,9 +84,11 @@ describe('poLinesFromDesign', () => {
   it('cut-to-length hardware: one line per length, priced per whole foot', () => {
     const lines = poLinesFromDesign(RAILS, SAMPLE_BOOK, BOTH);
     // GENERIC-HEADER is $12.00/lin ft: 61" buys 6 ft = $72.00, 30" buys 3 ft = $36.00.
-    expect(lines.map((l) => [l.description, l.qty, l.unitCost.cents, l.panel])).toEqual([
-      ['GENERIC-HEADER × 61"', 2, 7_200n, null],
-      ['GENERIC-HEADER × 30"', 1, 3_600n, null],
+    expect(
+      lines.map((l) => [l.description, l.qty, l.unitCost.cents, l.lengthTicks, l.panel]),
+    ).toEqual([
+      ['GENERIC-HEADER × 61"', 2, 7_200n, 61 * IN, null],
+      ['GENERIC-HEADER × 30"', 1, 3_600n, 30 * IN, null],
     ]);
   });
 

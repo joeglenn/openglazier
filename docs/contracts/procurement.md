@@ -1,4 +1,4 @@
-# Procurement API contract (v1.1): purchase orders, receiving, reworks and job costing
+# Procurement API contract (v1.2): purchase orders, receiving, reworks and job costing
 
 Owner: the procurement context (`apps/api/src/modules/procurement`, Phase 6 Tasks 9–11). Zod mirror: `packages/contracts/src/procurement.ts`. Every route is under `/api`, needs a session and, on non-GET, the `x-csrf-token` header, and can return the common errors in [auth-setup.md](./auth-setup.md#errors-every-authenticated-route-can-return-v13). Errors are `application/problem+json`.
 
@@ -20,7 +20,7 @@ Owner: the procurement context (`apps/api/src/modules/procurement`, Phase 6 Task
 | `ReworkInput`          | `fault: supplier \| me \| site_condition`, `reason` (1–2000), `qty: int ≥ 1`                                                                                                                                                                                                                                                         |
 | `Rework`               | `id`, `poLineId`, `fault`, `reason`, `qty`, `replacementPoId \| null` (the draft PO it opened), `createdAt`                                                                                                                                                                                                                          |
 | `ReworkList`           | `reworks: Rework[]`, `byFault: { supplier, me, site_condition }` (counts)                                                                                                                                                                                                                                                            |
-| `JobCosting`           | `quoted: { sell, cost } \| null` (the accepted option), `ordered: Money` (sent POs, Σ qty × unitCost), `actual: Money` (received, Σ receivedQty × (actualUnitCost ?? unitCost)), `actualMarginBp \| null` (null without an accepted quote)                                                                                           |
+| `JobCosting`           | `quoted: { sell, cost } \| null` (the accepted option), `ordered: Money` (sent POs, Σ qty × unitCost), `actual: Money` (received, Σ receivedQty × (actualUnitCost ?? unitCost)), `actualMarginBp \| null` (null without an accepted quote or before anything is received)                                                            |
 
 **Statuses:** `DRAFT` → `SENT` → `ACKNOWLEDGED` → `PARTIAL` → `RECEIVED`; `SENT` can go straight to `PARTIAL` or `RECEIVED` (receiving sets `acknowledgedAt` if it was missing); `DRAFT`, `SENT`, `ACKNOWLEDGED` → `CANCELLED`. **`overdue`:** sent, not `RECEIVED` or `CANCELLED`, and `expectedAt` before today.
 
@@ -60,3 +60,4 @@ Owner: the procurement context (`apps/api/src/modules/procurement`, Phase 6 Task
 
 - v1 (Phase 6): first version.
 - v1.1 (Phase 6 lane C): as built — receive replays are no-ops whatever their version; refresh's `422 PO_LINE_STALE`; rework's `400`; send's check order; DXF labels; which job items become lines.
+- v1.2 (Phase 6 Task 21): `actualMarginBp` is null until something is received; refreshing a hardware line matches its SKU and cut length.

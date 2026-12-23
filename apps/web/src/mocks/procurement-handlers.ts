@@ -107,6 +107,7 @@ function linesFor(
           unitCost: { cents: '0' },
           jobItemId: item.id,
           sku: null,
+          lengthTicks: null,
           panel: null,
           design: null,
           cut: null,
@@ -126,6 +127,7 @@ function linesFor(
       unitCost: money(d.unitCost),
       jobItemId: item.id,
       sku: d.sku,
+      lengthTicks: d.lengthTicks,
       panel: d.panel && pinOf(d.panel),
       design: { designId: design.id, resultHash: design.resultHash },
       cut: d.panel,
@@ -331,6 +333,7 @@ export const procurementHandlers: HttpHandler[] = [
         receivedQty: 0,
         actualUnitCost: null,
         sku: null,
+        lengthTicks: null,
         panel: null,
         design: null,
         cut: null,
@@ -361,7 +364,9 @@ export const procurementHandlers: HttpHandler[] = [
       const fresh = linesFor(db, p.jobId, p.supplierId, [line.kind]).find(
         (l) =>
           l.design?.designId === line.design?.designId &&
-          (line.panel ? l.panel?.panelId === line.panel.panelId : l.sku === line.sku),
+          (line.panel
+            ? l.panel?.panelId === line.panel.panelId
+            : l.sku === line.sku && l.lengthTicks === line.lengthTicks),
       );
       if (fresh) {
         const { description, unitCost, sku, panel, design, cut } = fresh;
@@ -575,7 +580,10 @@ export const procurementHandlers: HttpHandler[] = [
         quoted: t ? { sell: money(t.subtotal), cost: money(t.cost) } : null,
         ordered: money(ordered),
         actual: money(actual),
-        actualMarginBp: t ? marginBp(actual, t.subtotal).toString() : null,
+        actualMarginBp:
+          t && lines.some((l) => l.receivedQty > 0)
+            ? marginBp(actual, t.subtotal).toString()
+            : null,
       });
     }),
   ),

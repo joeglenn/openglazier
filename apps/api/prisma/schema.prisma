@@ -916,6 +916,8 @@ model PoLine {
   actualUnitCostCents BigInt?       @map("actual_unit_cost_cents")
   receivedQty         Int           @default(0) @map("received_qty")
   sku                 String?
+  /// A hardware line's cut length, so refresh finds the same SKU at the same length.
+  lengthTicks         Int?          @map("length_ticks")
   /// The design Panel pinned when the line was added.
   panel               Json?
   designId            String?       @map("design_id") @db.Uuid

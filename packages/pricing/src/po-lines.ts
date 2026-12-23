@@ -13,6 +13,8 @@ export interface PoLineDraft {
   /** What the book prices; `missingPrice` when it lacks a key the line needs (0 for that key). */
   readonly unitCost: Money;
   readonly sku: string | null;
+  /** Hardware: the cut length, so one SKU in several lengths stays apart; glass: null. */
+  readonly lengthTicks: number | null;
   /** Pinned for the PO's DXF and drawings. */
   readonly panel: Panel | null;
   readonly missingPrice: boolean;
@@ -70,6 +72,7 @@ export function poLinesFromDesign(
         qty: opts.itemQty,
         unitCost: c.cost,
         sku: null,
+        lengthTicks: null,
         panel: p,
         missingPrice: c.warnings.some((w) => w.code === 'MISSING_PRICE'),
       });
@@ -94,6 +97,7 @@ export function poLinesFromDesign(
         qty: n * opts.itemQty,
         unitCost: price ? price.cost.mulFrac(BigInt(feet), 1n) : Money.zero(),
         sku,
+        lengthTicks: lengthTicks ?? null,
         panel: null,
         missingPrice: !price,
       });

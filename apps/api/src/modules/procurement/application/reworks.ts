@@ -61,6 +61,7 @@ export function createReworkService(prisma: PrismaClient): ReworkService {
                 unitCostCents: l.unitCostCents,
                 jobItemId: l.jobItemId,
                 sku: l.sku,
+                lengthTicks: l.lengthTicks,
                 panel: l.panel === null ? Prisma.DbNull : (l.panel as Prisma.InputJsonValue),
                 designId: l.designId,
                 designResultHash: l.designResultHash,
@@ -116,7 +117,11 @@ export function createReworkService(prisma: PrismaClient): ReworkService {
         quoted: accepted && { sell: accepted.sell.toJSON(), cost: accepted.cost.toJSON() },
         ordered: sum((l) => lineTotal(l.qty, l.unitCostCents)).toJSON(),
         actual: actual.toJSON(),
-        actualMarginBp: accepted && String(marginBp(actual, accepted.sell)),
+        // No margin until something is received: a $0 actual would read as +100%.
+        actualMarginBp:
+          accepted && lines.some((l) => l.receivedQty > 0)
+            ? String(marginBp(actual, accepted.sell))
+            : null,
       };
     },
   };

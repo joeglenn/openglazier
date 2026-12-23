@@ -56,8 +56,11 @@ export interface StoredQuote {
   createdAt: string;
   updatedAt: string;
 }
-/** `cut`: mock-only, the whole pinned Panel, so the DXF draws what was ordered. */
-export type StoredPoLine = Omit<PoLine, 'stale'> & { cut: unknown };
+/**
+ * Mock-only: `cut` is the whole pinned Panel, so the DXF draws what was ordered; `lengthTicks` is a
+ * hardware line's cut length, as the api's column.
+ */
+export type StoredPoLine = Omit<PoLine, 'stale'> & { cut: unknown; lengthTicks: number | null };
 export type StoredPo = Omit<
   PurchaseOrder,
   'jobNumber' | 'supplierName' | 'supplierEmail' | 'overdue' | 'lines' | 'total'
