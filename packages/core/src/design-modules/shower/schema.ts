@@ -47,6 +47,22 @@ export const HARDWARE_FINISHES = [
 /** Omitted: the hardware style's own finish (the generic style is polished chrome). */
 export const HardwareFinish = z.enum(HARDWARE_FINISHES).optional();
 
+const offset = z.int().nonnegative().max(MAX_COORD_TICKS).optional();
+
+/**
+ * Where the hinges or clamps on one panel sit, overriding the placement rule, and an optional notch
+ * cut at each. Offsets are to the fitting's centre from the ends of the glass edge it sits on: a
+ * side edge's bottom and top, the curb's left and right.
+ */
+export const FittingOverride = z.object({
+  panelId: id,
+  role: z.enum(['hinge', 'clamp']),
+  fromBottomTicks: offset,
+  fromTopTicks: offset,
+  notch: z.object({ widthTicks: size, depthTicks: size }).optional(),
+});
+export type FittingOverride = z.infer<typeof FittingOverride>;
+
 export const ShowerInput = z.object({
   layout: z.enum(['inline', 'corner-90', 'neo-angle', 'custom']),
   system: z.enum(['frameless', 'semi-frameless', 'sliding-bypass', 'sliding-barn']),
@@ -88,5 +104,13 @@ export const ShowerInput = z.object({
     .array(z.object({ id, panelId: id, corner: z.enum(NIB_CORNERS), width: size, height: size }))
     .default([]),
   edgework: z.enum(['flat-polish', 'pencil']).default('flat-polish'),
+  fittings: z
+    .array(FittingOverride)
+    .max(40)
+    .refine(
+      (os) => new Set(os.map((o) => `${o.panelId}|${o.role}`)).size === os.length,
+      'one override per panel and role',
+    )
+    .optional(),
 });
 export type ShowerInput = z.infer<typeof ShowerInput>;

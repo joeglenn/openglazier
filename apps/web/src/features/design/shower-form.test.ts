@@ -1,6 +1,6 @@
 import { DESIGN_MODULES, type ShowerInput } from '@openglazier/core/design-modules';
 import { describe, expect, it } from 'vitest';
-import { fieldsOf, parseField, setField, shapeOf } from './shower-form.js';
+import { fieldsOf, fittingFields, parseField, setField, shapeOf } from './shower-form.js';
 
 const IN = 8128;
 const template = (id: string): ShowerInput => {
@@ -142,5 +142,36 @@ describe('shower form', () => {
         ),
       ),
     ).toBe('shaped');
+  });
+
+  it('hardware locations: hinges per door, clamps per fixed panel; set, notch, clear', () => {
+    const base = template('door-panel');
+    expect(fittingFields(base).map((f) => f.key)).toEqual([
+      'fit:d1:hinge:fromBottomTicks',
+      'fit:d1:hinge:fromTopTicks',
+      'fit:d1:hinge:notchWidth',
+      'fit:d1:hinge:notchDepth',
+      'fit:p1:clamp:fromBottomTicks',
+      'fit:p1:clamp:fromTopTicks',
+      'fit:p1:clamp:notchWidth',
+      'fit:p1:clamp:notchDepth',
+    ]);
+    expect(fittingFields(base).every((f) => f.optional && f.placeholder)).toBe(true);
+    const moved = setField(base, 'fit:d1:hinge:fromTopTicks', 10 * IN);
+    expect(moved.fittings).toEqual([{ panelId: 'd1', role: 'hinge', fromTopTicks: 10 * IN }]);
+    // A width alone starts a square notch; the depth then edits on its own.
+    const notched = setField(
+      setField(moved, 'fit:d1:hinge:notchWidth', 2 * IN),
+      'fit:d1:hinge:notchDepth',
+      IN,
+    );
+    expect(notched.fittings?.[0]?.notch).toEqual({ widthTicks: 2 * IN, depthTicks: IN });
+    expect(fittingFields(notched).find((f) => f.key === 'fit:d1:hinge:notchDepth')?.ticks).toBe(IN);
+    const cleared = setField(
+      setField(notched, 'fit:d1:hinge:notchWidth', undefined),
+      'fit:d1:hinge:fromTopTicks',
+      undefined,
+    );
+    expect(cleared.fittings).toEqual([]);
   });
 });

@@ -79,7 +79,7 @@ export function solveShower(input: ShowerInput, ctx: SolveContext): DesignResult
     : { bom: [], ...sizePanels(input, topo, rules) };
   const fitted = fitToOpening(input, sized.panels, rules);
   const notched = addNotches(input, fitted.panels, rules);
-  const hw = placeHardware(notched.panels, topo, style, ctx);
+  const hw = placeHardware(notched.panels, topo, style, ctx, input.fittings);
   const header = headerLine(input, rules, style);
   const rails = [
     ...sized.bom.map((l) => ({ role: 'track' as const, lengthTicks: l.lengthTicks ?? 0 })),

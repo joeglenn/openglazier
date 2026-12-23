@@ -26,7 +26,7 @@ import {
   type Start,
 } from './designer-shell.js';
 import { FinishSelect } from './finish.js';
-import { fieldsOf, setField, type ShowerSection } from './shower-form.js';
+import { fieldsOf, fittingFields, setField, type ShowerSection } from './shower-form.js';
 
 const TEMPLATES = DESIGN_MODULES.shower.templates();
 const IN = 8128;
@@ -36,6 +36,7 @@ const SECTIONS: readonly [ShowerSection | 'hardware', string][] = [
   ['glass', 'Glass'],
   ['door', 'Door'],
   ['hardware', 'Hardware style'],
+  ['fittings', 'Hardware locations'],
 ];
 const parse = (raw: unknown) => {
   const r = ShowerInput.safeParse(raw);
@@ -91,11 +92,17 @@ function Designer({
             multiple
             variant="separated"
             transitionDuration={0}
-            defaultValue={desktop ? SECTIONS.map(([v]) => v) : ['opening']}
+            defaultValue={
+              desktop ? SECTIONS.flatMap(([v]) => (v === 'fittings' ? [] : [v])) : ['opening']
+            }
           >
             {SECTIONS.map(([section, title]) => {
-              const fields = fieldsOf(input).filter((f) => f.section === section);
-              if (section === 'door' && fields.length === 0) return null;
+              const fields =
+                section === 'fittings'
+                  ? fittingFields(input)
+                  : fieldsOf(input).filter((f) => f.section === section);
+              if ((section === 'door' || section === 'fittings') && fields.length === 0)
+                return null;
               return (
                 <Accordion.Item key={section} value={section}>
                   <Accordion.Control>{title}</Accordion.Control>

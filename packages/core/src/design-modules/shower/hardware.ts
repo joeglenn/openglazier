@@ -4,7 +4,8 @@ import type { Panel } from '../../design-engine/validation.js';
 import { applyFeatures, type Feature } from '../../geometry/features.js';
 import type { Vec2 } from '../../geometry/types.js';
 import { toTicks } from '../../units/length.js';
-import { ruleMissing } from './rules.js';
+import { paramTicks, ruleMissing } from './rules.js';
+import type { FittingOverride } from './schema.js';
 import type { Topology } from './topology.js';
 
 type Role = HardwareSpec['role'];
@@ -18,6 +19,9 @@ export interface HardwareStyle {
 
 type Edge = 'left' | 'right' | 'bottom';
 const ROTATION = { left: 0, right: 180, bottom: 90 } as const;
+/** The outline edge each side is: [bl, br, tr, tl] runs bottom 0, right 1, top 2, left 3. */
+const EDGE_INDEX = { bottom: 0, right: 1, left: 3 } as const;
+const inches = (t: number) => `${(t / 8128).toFixed(3)}"`;
 
 /** Edge end points of the [bottom-left, bottom-right, top-right, top-left] outline. */
 function ends(p: Panel, edge: Edge): readonly [Vec2, Vec2] {
@@ -60,17 +64,62 @@ function standing(p: Panel, edge: Edge): readonly [Vec2, Vec2] | null {
 }
 
 /**
- * Fittings along an edge: `offset` in from each end (measured up a side edge, across the bottom), or
- * one in the middle. Points snap to ticks so the result stays integer.
+ * Fittings along an edge: `start` in from its bottom (left) end and `end` from its top (right) end,
+ * measured up a side edge or across the bottom, or one midway. Points snap to ticks so the result
+ * stays integer.
  */
-function positions(edge: Edge, [a, b]: readonly [Vec2, Vec2], n: number, offset: number): Vec2[] {
+function positions(
+  edge: Edge,
+  [a, b]: readonly [Vec2, Vec2],
+  n: number,
+  start: number,
+  end: number,
+): Vec2[] {
   const span = edge === 'bottom' ? b.x - a.x : b.y - a.y;
   const at = (s: number): Vec2 => ({
     x: toTicks(a.x + ((b.x - a.x) * s) / span, 'nearest'),
     y: toTicks(a.y + ((b.y - a.y) * s) / span, 'nearest'),
   });
-  if (n === 1) return [at(span / 2)];
-  return Array.from({ length: n }, (_, i) => at(offset + (i * (span - 2 * offset)) / (n - 1)));
+  if (n === 1) return [at((start + span - end) / 2)];
+  return Array.from({ length: n }, (_, i) => at(start + (i * (span - start - end)) / (n - 1)));
+}
+
+type Notch = Extract<Feature, { kind: 'notch' }>;
+
+/** A `w` × `depth` notch centred on each point, on the outline edge `edge`. */
+function notchesAt(
+  p: Panel,
+  edge: Edge,
+  points: readonly Vec2[],
+  ids: readonly string[],
+  size: NonNullable<FittingOverride['notch']>,
+  radiusTicks: number,
+): Notch[] {
+  const i = EDGE_INDEX[edge];
+  const from = p.shape.outer.vertices[i] ?? { x: 0, y: 0 };
+  return points.map((at, k) => ({
+    kind: 'notch',
+    id: ids[k] ?? '',
+    edge: i,
+    offsetTicks: toTicks(Math.hypot(at.x - from.x, at.y - from.y) - size.widthTicks / 2, 'nearest'),
+    widthTicks: size.widthTicks,
+    depthTicks: size.depthTicks,
+    radiusTicks,
+  }));
+}
+
+/** Glass left between each notch and the edge's ends, and between neighbours, below `min`. */
+function tooClose(p: Panel, edge: Edge, notches: readonly Notch[], min: number): string[] {
+  const v = p.shape.outer.vertices;
+  const i = EDGE_INDEX[edge];
+  const [a, b] = [v[i], v[(i + 1) % v.length]];
+  const len = a && b ? toTicks(Math.hypot(b.x - a.x, b.y - a.y), 'nearest') : 0;
+  const sorted = [...notches].sort((x, y) => x.offsetTicks - y.offsetTicks);
+  return sorted.flatMap((n, k) => {
+    const before = n.offsetTicks - (k === 0 ? 0 : (sorted[k - 1]?.offsetTicks ?? 0) + n.widthTicks);
+    const after = k === sorted.length - 1 ? len - n.offsetTicks - n.widthTicks : Infinity;
+    return Math.min(before, after) < min ? [n.id] : [];
+  });
 }
 
 /**
@@ -83,6 +132,7 @@ export function placeHardware(
   topo: Topology,
   style: HardwareStyle,
   ctx: SolveContext,
+  overrides: readonly FittingOverride[] = [],
 ): {
   readonly bom: readonly BomLine[];
   readonly panels: readonly Panel[];
@@ -115,6 +165,7 @@ export function placeHardware(
 
   const cutouts = new Map<string, Feature[]>();
   const fittings = new Map<string, SceneFitting[]>();
+  const used = new Set<FittingOverride>();
   /** Fits `role` along an edge; returns how many. */
   const fit = (p: Panel, role: 'hinge' | 'clamp' | 'handle', edge: Edge): number => {
     const spec = specFor(role);
@@ -129,16 +180,43 @@ export function placeHardware(
     if (!spec) return n;
     const key = `${p.id}|${spec.sku}`;
     qty.set(key, { sku: spec.sku, panelId: p.id, qty: (qty.get(key)?.qty ?? 0) + n });
-    const points = positions(edge, seg, n, rule.edgeOffsetTicks);
+    const o = overrides.find((x) => x.panelId === p.id && x.role === role);
+    if (o) used.add(o);
+    let start = o?.fromBottomTicks ?? rule.edgeOffsetTicks;
+    let end = o?.fromTopTicks ?? rule.edgeOffsetTicks;
+    if (n > 1 && start + end >= length) {
+      error(
+        'FITTING_OFFSET_TOO_LARGE',
+        `The ${role}s on panel ${p.id} sit ${inches(start)} and ${inches(end)} from the ends of a ${inches(length)} edge; the rule positions are used`,
+      );
+      start = end = rule.edgeOffsetTicks;
+    }
+    const points = positions(edge, seg, n, start, end);
     fittings.set(p.id, [...(fittings.get(p.id) ?? []), ...points.map((at) => ({ role, at }))]);
     const { cutoutDefId } = spec;
-    if (cutoutDefId !== undefined) {
-      const list = cutouts.get(p.id) ?? [];
-      const prior = list.filter((f) => f.id.startsWith(`${role}-`)).length;
+    const list = cutouts.get(p.id) ?? [];
+    const prior = list.filter((f) => f.id.startsWith(`${role}-`)).length;
+    const ids = points.map((_, i) => `${role}-${String(prior + i + 1)}`);
+    if (o?.notch) {
+      const radius = paramTicks(ctx.rules, 'shower.notchRadiusTicks', diagnostics);
+      const notches = notchesAt(p, edge, points, ids, o.notch, radius);
+      const v = ctx.rules.validation;
+      const min = Math.max(v.holeEdgeMinTicks, v.holeEdgeThicknessFactor * p.glass.thicknessTicks);
+      const close = tooClose(p, edge, notches, min);
+      if (close.length) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'NOTCH_TOO_CLOSE_TO_EDGE',
+          message: `Notches ${close.join(', ')} on panel ${p.id} leave less than ${inches(min)} of glass to a corner or the next notch`,
+          target: { panelId: p.id, featureIds: close },
+        });
+      }
+      cutouts.set(p.id, [...list, ...notches]);
+    } else if (cutoutDefId !== undefined) {
       points.forEach((at, i) => {
         list.push({
           kind: 'cutout',
-          id: `${role}-${String(prior + i + 1)}`,
+          id: ids[i] ?? '',
           defId: cutoutDefId,
           at,
           rotation: ROTATION[edge],
@@ -164,6 +242,18 @@ export function placeHardware(
       if (right === 'wall-glass') fit(p, 'clamp', 'right');
     }
     // shortcut: no fittings for sliders and transoms here (sliders.ts adds the track); add per job type.
+  }
+
+  for (const o of overrides) {
+    if (used.has(o)) continue;
+    const known = panels.some((p) => p.id === o.panelId);
+    diagnostics.push({
+      severity: known ? 'warning' : 'error',
+      code: known ? 'FITTING_OVERRIDE_UNUSED' : 'FITTING_PANEL_UNKNOWN',
+      message: known
+        ? `Panel ${o.panelId} has no ${o.role}s, so its ${o.role} positions are not used`
+        : `The ${o.role} positions are for panel ${o.panelId}, which is not in this shower`,
+    });
   }
 
   const out = panels.map((p) => {

@@ -5,7 +5,7 @@ import { parseLength, type UnitSystem } from '@openglazier/core/units';
 type Measure = NonNullable<ShowerInput['opening']['widthTop']>;
 type OpeningKey = 'widthTop' | 'widthMid' | 'widthBottom' | 'heightLeft' | 'heightRight';
 
-export type ShowerSection = 'opening' | 'glass' | 'door';
+export type ShowerSection = 'opening' | 'glass' | 'door' | 'fittings';
 
 export interface ShowerField {
   readonly key: string;
@@ -115,6 +115,70 @@ export function fieldsOf(input: ShowerInput): readonly ShowerField[] {
   ];
 }
 
+type Override = NonNullable<ShowerInput['fittings']>[number];
+const FIT_PROPS = [
+  ['fromBottomTicks', 'from bottom', 'rule position'],
+  ['fromTopTicks', 'from top', 'rule position'],
+  ['notchWidth', 'notch width', 'no notch'],
+  ['notchDepth', 'notch depth', 'no notch'],
+] as const;
+
+/** Hinge positions per door and clamp positions per fixed panel or return, each with a notch. */
+export function fittingFields(input: ShowerInput): readonly ShowerField[] {
+  if (input.system === 'sliding-bypass' || input.system === 'sliding-barn') return [];
+  return input.elements.flatMap((e) => {
+    const role =
+      e.kind === 'door' ? 'hinge' : e.kind === 'fixed' || e.kind === 'return' ? 'clamp' : null;
+    if (role === null) return [];
+    const o = input.fittings?.find((x) => x.panelId === e.id && x.role === role);
+    const value = {
+      fromBottomTicks: o?.fromBottomTicks,
+      fromTopTicks: o?.fromTopTicks,
+      notchWidth: o?.notch?.widthTicks,
+      notchDepth: o?.notch?.depthTicks,
+    };
+    return FIT_PROPS.map(([prop, label, placeholder]) => ({
+      key: `fit:${e.id}:${role}:${prop}`,
+      label: `${role === 'hinge' ? 'Hinges' : 'Clamps'} on ${e.id}: ${label}`,
+      ticks: value[prop],
+      optional: true,
+      section: 'fittings' as const,
+      placeholder,
+      ...(prop === 'fromBottomTicks'
+        ? { description: 'To the centre of the end fitting; along the curb, from the left.' }
+        : {}),
+    }));
+  });
+}
+
+function setFitting(input: ShowerInput, key: string, ticks: number | undefined): ShowerInput {
+  const [, panelId = '', role, prop] = key.split(':');
+  if (role !== 'hinge' && role !== 'clamp') return input;
+  const list = input.fittings ?? [];
+  const at = list.findIndex((x) => x.panelId === panelId && x.role === role);
+  const { notch, ...old }: Override = list[at] ?? { panelId, role };
+  let next: Override = old;
+  if (prop === 'fromBottomTicks' || prop === 'fromTopTicks') {
+    const { fromBottomTicks, fromTopTicks, ...base } = old;
+    const ends = { fromBottomTicks, fromTopTicks, [prop]: ticks };
+    next = {
+      ...base,
+      ...(ends.fromBottomTicks === undefined ? {} : { fromBottomTicks: ends.fromBottomTicks }),
+      ...(ends.fromTopTicks === undefined ? {} : { fromTopTicks: ends.fromTopTicks }),
+      ...(notch ? { notch } : {}),
+    };
+  } else {
+    // A notch needs both sides; whichever is typed first starts a square one.
+    const w = prop === 'notchWidth' ? ticks : (notch?.widthTicks ?? ticks);
+    const d = prop === 'notchDepth' ? ticks : (notch?.depthTicks ?? ticks);
+    if (w !== undefined && d !== undefined)
+      next = { ...old, notch: { widthTicks: w, depthTicks: d } };
+  }
+  const keep = next.fromBottomTicks !== undefined || next.fromTopTicks !== undefined || next.notch;
+  const others = list.filter((_, i) => i !== at);
+  return { ...input, fittings: keep ? [...others, next] : others };
+}
+
 /** Keeps a measure's accuracy flag; a new measure is accurate. */
 const measure = (old: Measure | undefined, valueTicks: number): Measure => ({
   accuracy: old?.accuracy ?? 'accurate',
@@ -124,6 +188,7 @@ const measure = (old: Measure | undefined, valueTicks: number): Measure => ({
 /** The input with one field changed; `ticks` undefined clears an optional measure. */
 export function setField(input: ShowerInput, key: string, ticks: number | undefined): ShowerInput {
   const [kind, id] = key.split(':');
+  if (kind === 'fit') return setFitting(input, key, ticks);
   if (kind === 'finishedHeight') {
     return { ...input, opening: { ...input.opening, finishedHeightTicks: ticks ?? 0 } };
   }
