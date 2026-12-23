@@ -33,7 +33,7 @@ export function RootLayout() {
         )}
       </Affix>
       {MOCK_API && (
-        <Affix position={{ top: 12, right: 12 }} zIndex={300}>
+        <Affix position={{ bottom: 12, left: 12 }} zIndex={300}>
           <Badge color="orange">Mock API</Badge>
         </Affix>
       )}

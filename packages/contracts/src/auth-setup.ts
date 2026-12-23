@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Zod mirror of docs/contracts/auth-setup.md v1.1. Routes are relative to `/api`. */
+/** Zod mirror of docs/contracts/auth-setup.md v1.2. Routes are relative to `/api` unless noted. */
 
 export const PASSWORD_MIN_LENGTH = 12;
 export const DEFAULT_TIMEZONE = 'America/Edmonton';
@@ -31,7 +31,7 @@ function isTimeZone(tz: string): boolean {
 
 export const TimezoneSchema = z.string().refine(isTimeZone, 'Unknown time zone');
 export const UnitsSchema = z.enum(['imperial', 'metric']);
-/** The contract also lists USD; OpenGlazier is CAD-only (money decision), so only CAD is valid. */
+/** CAD only (ADR-004). */
 export const CurrencySchema = z.literal('CAD');
 const Email = z.email();
 const Password = z.string().min(PASSWORD_MIN_LENGTH, `At least ${PASSWORD_MIN_LENGTH} characters`);
@@ -129,6 +129,11 @@ export const ProblemSchema = z.object({
   errors: z.array(z.object({ path: z.string(), message: z.string(), code: z.string() })),
   details: z.record(z.string(), z.unknown()).optional(),
 });
+
+// GET /healthz, GET /readyz (not under /api; readyz answers 503 with the same shape when not ready)
+const Check = z.enum(['ok', 'error']);
+export const HealthSchema = z.object({ status: z.literal('ok') });
+export const ReadySchema = z.object({ db: Check, storage: Check, pdf: Check });
 
 /** Error codes this contract names. */
 export const AuthErrorCode = {

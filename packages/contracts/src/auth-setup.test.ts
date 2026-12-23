@@ -4,6 +4,7 @@ import {
   DomainSchema,
   LoginRequestSchema,
   ProblemSchema,
+  ReadySchema,
   SetupRequestSchema,
   TimezoneSchema,
 } from './auth-setup.js';
@@ -90,5 +91,12 @@ describe('ProblemSchema', () => {
       errors: [{ path: 'owner.email', message: 'Invalid email', code: 'invalid_format' }],
     };
     expect(ProblemSchema.parse(problem)).toEqual(problem);
+  });
+});
+
+describe('ReadySchema', () => {
+  it('has exactly db, storage and pdf (v1.2)', () => {
+    expect(ReadySchema.parse({ db: 'ok', storage: 'error', pdf: 'ok' })).toBeTruthy();
+    expect(ReadySchema.safeParse({ db: 'ok', storage: 'ok' }).success).toBe(false);
   });
 });

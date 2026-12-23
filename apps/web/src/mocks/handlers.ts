@@ -2,9 +2,11 @@ import {
   CompanySettingsUpdateSchema,
   DomainCheckRequestSchema,
   DomainUpdateSchema,
+  HealthSchema,
   LOGO_MAX_BYTES,
   LoginRequestSchema,
   PasswordChangeSchema,
+  ReadySchema,
   SetupRequestSchema,
   TotpConfirmSchema,
   TotpDisableSchema,
@@ -148,8 +150,10 @@ function authed(fn: (db: MockDb, request: Request) => Promise<Response> | Respon
 const noContent = () => new HttpResponse(null, { status: 204 });
 
 export const handlers: HttpHandler[] = [
-  http.get('/healthz', () => HttpResponse.json({ status: 'ok' })),
-  http.get('/readyz', () => HttpResponse.json({ db: 'ok', storage: 'ok', pdf: 'ok' })),
+  http.get('/healthz', () => HttpResponse.json(HealthSchema.parse({ status: 'ok' }))),
+  http.get('/readyz', () =>
+    HttpResponse.json(ReadySchema.parse({ db: 'ok', storage: 'ok', pdf: 'ok' })),
+  ),
 
   http.get(
     '/api/setup/status',

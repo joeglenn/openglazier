@@ -147,7 +147,7 @@ export function SetupPage() {
   }
 
   return (
-    <Container size="sm" py="xl" px="md">
+    <Container size="md" py="xl" px="md">
       <Stack>
         <Text c="dimmed" size="sm">
           Set up OpenGlazier

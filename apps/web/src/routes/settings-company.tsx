@@ -194,13 +194,20 @@ function LogoUpload({ logoUrl }: { logoUrl: string | undefined }) {
 
 export function UnitsPanel() {
   const { data: company } = useSuspenseQuery(companyQuery);
+  // Local state so the radio moves on click, not after the save round-trip.
+  const [units, setUnits] = useState(company.units);
   const save = useSaveCompany();
   return (
     <UnitsInput
-      value={save.isPending ? save.variables.units : company.units}
+      value={units}
       description="How lengths are shown and typed. Stored measurements do not change."
-      onChange={(units) => {
-        save.mutate(CompanySettingsUpdateSchema.parse({ ...company, units }));
+      onChange={(next) => {
+        setUnits(next);
+        save.mutate(CompanySettingsUpdateSchema.parse({ ...company, units: next }), {
+          onError: () => {
+            setUnits(company.units);
+          },
+        });
       }}
     />
   );
