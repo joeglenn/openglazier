@@ -99,6 +99,7 @@ Every row is sourced from a crawled page.
 | Q4 | **Live cost / price / margin** shown while designing, with a **minimum-margin warning** | B | 2 |
 | Q5 | **Vendor comparison**: price the same design against every supplier | B | 2 |
 | Q6 | **Bulk % price-book updates** | B | 2 |
+| Q6b | **Per-supplier price-sheet import profiles** (the owner, 2026-12-22). Each supplier gets its own declarative import rule covering columns, units, transforms, row filters, kind rules and a SKU key. The import shows a preview diff (added/changed/removed, % change) before committing a new price-book version. Sources: CSV, XLSX, and PDF tables | B | 2 / ⏳ profiles per supplier when sheets arrive |
 | Q7 | Customer-specific pricing and price levels | B | 5 |
 | Q8 | **Branded quotes** (logo, cover notes, terms); itemised or summary display; control over showing dimensions, breakdown and terms | B | 5 |
 | Q9 | **Multiple options** per quote and **revisions** with full history; duplicate and adjust | B | 5 |
@@ -617,6 +618,9 @@ Each phase ends with a deployable build on the VPS and a green CI. Tasks are lis
 |---|---|---|
 | 2.1 Catalogue aggregates + CRUD UI: suppliers, glass products, hardware (with geometry metadata), cutouts, styles | `modules/catalog/**`, `apps/web/src/features/catalog/**` | CRUD e2e |
 | 2.2 Price books: versioned, effective dates, **CSV import with row-level error report**, **bulk % update** | `modules/catalog/application/price-book-import.ts` | malformed row 7 → report lists row 7 reason, valid rows imported in 1 tx or none (user choice) |
+| 2.2a Import engine: `ImportProfile` schema (versioned, per supplier) + pure `runImport(rows, profile, existingBook)` → lines, row-level errors, and a diff vs the current book | `packages/pricing/src/import/**` | synthetic glass-grid and hardware-list fixtures; bad rows reported, never thrown |
+| 2.2b File readers in api: CSV, XLSX (exceljs), PDF tables (pdfjs text-position grouping into rows/columns; profile can set column x-ranges). Import UI: upload → pick supplier profile → preview diff → commit as new price-book version, or discard. Import history | `apps/api/src/modules/catalog/application/import/**`, `apps/web/src/features/catalog/import/**` | upload the same sheet twice → second diff is all `unchanged` |
+| 2.2c ⏳ One profile per real supplier when the owner sends the sheets, each with the real sheet as a test fixture | `packages/pricing/src/import/profiles/<supplier>.ts` | importing the real sheet gives zero errors and spot-checked prices |
 | 2.3 Pricing strategies `CostPlus`, `FixedPrice`, `TargetMargin` + `MinBillableArea`, per-edge linft processing, per-each items | `packages/pricing/src/strategies/*.ts` | golden tests on a hand-calculated synthetic price book; ⏳ add real-sheet goldens when the owner supplies sheets |
 | 2.3b Synthetic seed catalogue + price book (clearly labelled SAMPLE, 3/8" & 1/2" clear/low-iron tempered, polish/holes/notches) so everything is usable before real sheets arrive | `apps/api/prisma/seed/sample-catalog.ts` | seed idempotent (run twice → same rows) |
 | 2.4 `priceDesign(result, priceBook, customerLevel) → Costing{cost, sell, marginBp, lines[], warnings[]}` incl. min-margin warning | `packages/pricing/src/price-design.ts` | margin below threshold → warning code `MARGIN_BELOW_MIN` |
