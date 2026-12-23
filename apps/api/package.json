@@ -13,18 +13,22 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@openglazier/contracts": "workspace:*",
     "@openglazier/core": "workspace:*",
+    "@prisma/client": "^6.19.3",
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
     "pino": "^10.4.0",
+    "prisma": "^6.19.3",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

@@ -1,0 +1,157 @@
+// Spec §3, account block. Every table carries id (uuid v7), timestamps, version and created_by
+// unless the spec notes otherwise.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  totpSecretEnc Bytes?    @map("totp_secret_enc")
+  totpEnabled   Boolean   @default(false) @map("totp_enabled")
+  totpLastStep  BigInt?   @map("totp_last_step")
+  /// Exactly one owner: unique, and CHECK (singleton) in the migration.
+  singleton     Boolean   @unique @default(true)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version       Int       @default(0)
+  createdBy     String?   @map("created_by") @db.Uuid
+  sessions      Session[]
+
+  @@map("users")
+}
+
+/// No version or created_by (spec §3).
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  idHash     String   @unique @map("id_hash")
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  ip         String
+  userAgent  String   @map("user_agent")
+
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Lockout counters; `key` is an IP or an email.
+model LoginAttempt {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique
+  windowStart DateTime @map("window_start") @db.Timestamptz
+  count       Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int      @default(0)
+  createdBy   String?  @map("created_by") @db.Uuid
+
+  @@map("login_attempts")
+}
+
+model CompanyProfile {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  name         String?
+  logoKey      String?  @map("logo_key")
+  address      String?
+  phone        String?
+  email        String?
+  gstNumber    String?  @map("gst_number")
+  defaultTerms String   @default("") @map("default_terms")
+  units        String   @default("imperial")
+  timezone     String   @default("America/Edmonton")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int      @default(0)
+  createdBy    String?  @map("created_by") @db.Uuid
+
+  @@map("company_profile")
+}
+
+model InstanceSettings {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  publicBaseUrl    String?   @map("public_base_url")
+  domain           String?
+  setupCompletedAt DateTime? @map("setup_completed_at") @db.Timestamptz
+  setupTokenHash   String    @map("setup_token_hash")
+  dashboard        Json      @default("{}")
+  reminders        Json      @default("{}")
+  surcharge        Json      @default("{}")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version          Int       @default(0)
+  createdBy        String?   @map("created_by") @db.Uuid
+
+  @@map("instance_settings")
+}
+
+/// Gapless document numbers: see modules/account/numbering.ts.
+model NumberingSequence {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  kind      String   @unique
+  prefix    String
+  next      Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@map("numbering_sequences")
+}
+
+model TaxCode {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  code      String   @unique
+  name      String
+  rateBp    Int      @map("rate_bp")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@map("tax_codes")
+}
+
+/// Money and documents only (G4).
+model AuditLog {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String   @map("entity_id")
+  diff      Json
+  ip        String?
+  at        DateTime @default(now()) @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@index([entity, entityId])
+  @@map("audit_log")
+}
+
+model IdempotencyKey {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique
+  requestHash String   @map("request_hash")
+  response    Json
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int      @default(0)
+  createdBy   String?  @map("created_by") @db.Uuid
+
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}

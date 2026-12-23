@@ -2,6 +2,14 @@ packages:
   - apps/*
   - packages/*
 
+allowBuilds:
+  '@prisma/client': false
+  '@prisma/engines': false
+  cpu-features: false
+  prisma: false
+  protobufjs: false
+  ssh2: false
+
 catalog:
   '@eslint/js': ^10.0.1
   '@types/node': ^22.20.8
