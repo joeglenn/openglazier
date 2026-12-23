@@ -6,7 +6,8 @@ export type AuditAction =
   | 'settings.company.update'
   | 'settings.domain.update'
   | 'auth.password.change'
-  | 'auth.totp.change';
+  | 'auth.totp.change'
+  | 'pricebook.commit';
 
 /** Who did it: the owner's id (null from the CLI) and the client IP. */
 export interface Actor {

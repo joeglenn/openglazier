@@ -78,19 +78,19 @@ model CompanyProfile {
 }
 
 model InstanceSettings {
-  id               String    @id @default(uuid(7)) @db.Uuid
-  publicBaseUrl    String?   @map("public_base_url")
-  domain           String?
-  setupCompletedAt DateTime? @map("setup_completed_at") @db.Timestamptz
-  setupTokenHash   String    @map("setup_token_hash")
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  publicBaseUrl       String?   @map("public_base_url")
+  domain              String?
+  setupCompletedAt    DateTime? @map("setup_completed_at") @db.Timestamptz
+  setupTokenHash      String    @map("setup_token_hash")
   setupTokenExpiresAt DateTime? @map("setup_token_expires_at") @db.Timestamptz
-  dashboard        Json      @default("{}")
-  reminders        Json      @default("{}")
-  surcharge        Json      @default("{}")
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  version          Int       @default(0)
-  createdBy        String?   @map("created_by") @db.Uuid
+  dashboard           Json      @default("{}")
+  reminders           Json      @default("{}")
+  surcharge           Json      @default("{}")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version             Int       @default(0)
+  createdBy           String?   @map("created_by") @db.Uuid
 
   @@map("instance_settings")
 }
@@ -192,4 +192,202 @@ model DesignRevision {
 
   @@unique([designId, version])
   @@map("design_revisions")
+}
+
+// ── catalog (0003_catalog) ── keep this block contiguous for easy merges.
+
+enum SupplierKind {
+  glass
+  hardware
+  both
+
+  @@map("supplier_kind")
+}
+
+enum PriceBookStatus {
+  draft
+  active
+  retired
+
+  @@map("price_book_status")
+}
+
+enum PriceUnit {
+  sqft
+  linft
+  each
+  hour
+
+  @@map("price_unit")
+}
+
+enum ImportRunStatus {
+  previewed
+  committed
+  discarded
+
+  @@map("import_run_status")
+}
+
+model Supplier {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  name           String          @unique
+  emailOrders    String?         @map("email_orders")
+  kind           SupplierKind
+  leadDays       Int             @default(0) @map("lead_days")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  version        Int             @default(0)
+  createdBy      String?         @map("created_by") @db.Uuid
+  glassProducts  GlassProduct[]
+  hardwareItems  HardwareItem[]
+  priceBooks     PriceBook[]
+  importProfiles ImportProfile[]
+
+  @@map("suppliers")
+}
+
+model GlassProduct {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  supplierId     String   @map("supplier_id") @db.Uuid
+  supplier       Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  glassType      String   @map("glass_type")
+  thicknessTicks Int      @map("thickness_ticks")
+  tempered       Boolean  @default(true)
+  laminated      Boolean  @default(false)
+  lowIron        Boolean  @default(false) @map("low_iron")
+  iguSpec        Json?    @map("igu_spec")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version        Int      @default(0)
+  createdBy      String?  @map("created_by") @db.Uuid
+
+  @@unique([supplierId, glassType, thicknessTicks])
+  @@map("glass_products")
+}
+
+model HardwareItem {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  supplierId    String?   @map("supplier_id") @db.Uuid
+  supplier      Supplier? @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  sku           String    @unique
+  name          String
+  finish        String    @default("")
+  geometry      Json      @default("{}")
+  weightRatingG Int?      @map("weight_rating_g")
+  onHand        Int       @default(0) @map("on_hand")
+  reorderPoint  Int?      @map("reorder_point")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version       Int       @default(0)
+  createdBy     String?   @map("created_by") @db.Uuid
+
+  @@map("hardware_items")
+}
+
+model HardwareStyle {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  moduleId  String   @map("module_id")
+  mapping   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version   Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@map("hardware_styles")
+}
+
+model CutoutDef {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  name               String   @unique
+  shape              Json     @default("{}")
+  templateDiagramKey String?  @map("template_diagram_key")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  version            Int      @default(0)
+  createdBy          String?  @map("created_by") @db.Uuid
+
+  @@map("cutout_defs")
+}
+
+/// One active version per supplier (partial unique index in the migration).
+model PriceBook {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  supplierId        String          @map("supplier_id") @db.Uuid
+  supplier          Supplier        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  /// The book's version number (books are immutable, so no lock column).
+  version           Int
+  status            PriceBookStatus
+  effectiveFrom     DateTime        @map("effective_from") @db.Timestamptz
+  sourceImportRunId String?         @unique @map("source_import_run_id") @db.Uuid
+  sourceImportRun   ImportRun?      @relation(fields: [sourceImportRunId], references: [id], onDelete: Restrict)
+  minBillable       Json?           @map("min_billable")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy         String?         @map("created_by") @db.Uuid
+  lines             PriceBookLine[]
+
+  @@unique([supplierId, version])
+  @@map("price_books")
+}
+
+model PriceBookLine {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  priceBookId String    @map("price_book_id") @db.Uuid
+  priceBook   PriceBook @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+  targetKind  String    @map("target_kind")
+  targetKey   String    @map("target_key")
+  unit        PriceUnit
+  costCents   BigInt    @map("cost_cents")
+  minQty      Int?      @map("min_qty")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int       @default(0)
+  createdBy   String?   @map("created_by") @db.Uuid
+
+  @@unique([priceBookId, targetKind, targetKey])
+  @@map("price_book_lines")
+}
+
+/// `profile` is ImportProfileRules (packages/pricing); `version` bumps on every edit.
+model ImportProfile {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  supplierId String      @map("supplier_id") @db.Uuid
+  supplier   Supplier    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  name       String      @unique
+  profile    Json
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  version    Int         @default(0)
+  createdBy  String?     @map("created_by") @db.Uuid
+  runs       ImportRun[]
+
+  @@map("import_profiles")
+}
+
+/// A parsed upload. `lines` are what commit writes, so the book is exactly the preview.
+model ImportRun {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  profileId       String          @map("profile_id") @db.Uuid
+  profile         ImportProfile   @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  profileVersion  Int             @map("profile_version")
+  /// The ObjectStorage key, which is the file's sha256.
+  fileKey         String          @map("file_key")
+  fileName        String          @map("file_name")
+  status          ImportRunStatus
+  summary         Json
+  diff            Json
+  lines           Json
+  errors          Json
+  minBillable     Json?           @map("min_billable")
+  basePriceBookId String?         @map("base_price_book_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  version         Int             @default(0)
+  createdBy       String?         @map("created_by") @db.Uuid
+  priceBook       PriceBook?
+
+  @@index([profileId, fileKey])
+  @@map("import_runs")
 }

@@ -46,5 +46,8 @@
     "@types/node": "catalog:",
     "tsx": "^4.23.16",
     "typescript": "catalog:"
+  },
+  "prisma": {
+    "seed": "tsx src/cli.ts seed-sample"
   }
 }

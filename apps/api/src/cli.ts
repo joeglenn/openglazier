@@ -8,6 +8,7 @@ import { loadConfig } from './config.js';
 import { setPassword } from './modules/account/auth.service.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
 import { createPrisma } from './shared/db/prisma.js';
 
 export interface CliIo {
@@ -17,7 +18,8 @@ export interface CliIo {
   readonly readStdin: () => Promise<string>;
 }
 
-const USAGE = 'usage: openglazier setup-token | openglazier reset-password <email> < new-password';
+const USAGE =
+  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample';
 
 async function resetPassword(email: string | undefined, io: CliIo): Promise<number> {
   const user =
@@ -50,6 +52,11 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
       return 1;
     }
     io.print(token);
+    return 0;
+  }
+  if (command === 'seed-sample') {
+    await seedSampleCatalog(io.prisma);
+    io.print('SAMPLE catalogue loaded (suppliers, SYNTHETIC import profiles, one price book).');
     return 0;
   }
   io.print(USAGE);

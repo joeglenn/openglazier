@@ -82,6 +82,9 @@ export const ImportProfile = z.object({
     .optional(),
 });
 export type ImportProfile = z.infer<typeof ImportProfile>;
+/** A profile as stored and edited: the database row holds its id, supplier and version. */
+export const ImportProfileRules = ImportProfile.omit({ id: true, supplierId: true, version: true });
+export type ImportProfileRules = z.infer<typeof ImportProfileRules>;
 
 export type RowErrorCode =
   | 'BAD_PRICE'

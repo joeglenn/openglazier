@@ -1,5 +1,24 @@
 import {
+  CommitResultSchema,
   CompanySettingsSchema,
+  CutoutDefInputSchema,
+  CutoutDefSchema,
+  GlassProductInputSchema,
+  GlassProductSchema,
+  HardwareItemInputSchema,
+  HardwareItemSchema,
+  HardwareStyleInputSchema,
+  HardwareStyleSchema,
+  ImportCheckSchema,
+  ImportProfileSchema,
+  ImportRunSchema,
+  ImportRunSummarySchema,
+  PriceBookSchema,
+  PriceBookSummarySchema,
+  SupplierInputSchema,
+  SupplierSchema,
+  TaxCodeInputSchema,
+  TaxCodeSchema,
   CompanySettingsUpdateSchema,
   DesignCreateSchema,
   DesignListSchema,
@@ -25,16 +44,19 @@ import {
   TotpEnrollSchema,
 } from '@openglazier/contracts';
 import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Secret, TOTP } from 'otpauth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
 import { startTestDb, type TestDb } from './shared/db/test-db.js';
 import { OWNER, authOf, buildDbTestApp, type Auth, type DbTestApp } from './test-app.js';
 
 /**
- * docs/contracts/auth-setup.md v1.3 and design.md v1 against the real api: every request is built with the
+ * docs/contracts/auth-setup.md v1.3, catalog.md v1 and design.md v1 against the real api: every request is built with the
  * contract's request schema and every answer is parsed with its response schema.
  */
 let db: TestDb;
@@ -52,7 +74,7 @@ afterAll(async () => {
 });
 
 interface Call {
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   url: string;
   route?: string;
   payload?: unknown;
@@ -65,7 +87,7 @@ async function call({ method = 'GET', url, route, payload, headers = {}, auth: a
   const res = await t.app.inject({
     method,
     url,
-    ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }),
+    ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> | Buffer }),
     headers: { ...a?.headers, ...headers },
     ...(a ? { cookies: a.cookies } : {}),
   });
@@ -384,6 +406,186 @@ describe('auth-setup contract v1.3', () => {
       auth,
     });
     expect([dxf.statusCode, dxf.headers['content-type']]).toEqual([200, 'application/dxf']);
+  });
+
+  it('catalog CRUD and price books', async () => {
+    const crud = async <I extends z.ZodType>(
+      res: string,
+      input: I,
+      dto: z.ZodType,
+      body: z.input<I>,
+    ) => {
+      const url = `/api/catalog/${res}`;
+      const created = await ok({ method: 'POST', url, payload: input.parse(body), auth }, 201, dto);
+      const { id, version } = created as { id: string; version: number };
+      await ok({ url, auth }, 200, dto.array());
+      const route = `${url}/:id`;
+      const put = {
+        method: 'PUT' as const,
+        url: `${url}/${id}`,
+        route,
+        payload: { ...(input.parse(body) as object), version },
+        auth,
+      };
+      await ok(put, 200, dto);
+      await problem(put, 409, 'CONFLICT');
+      await noContent({ method: 'DELETE', url: `${url}/${id}`, route, auth });
+      await problem({ method: 'DELETE', url: `${url}/${id}`, route, auth }, 404, 'NOT_FOUND');
+    };
+    const supplier = await ok(
+      {
+        method: 'POST',
+        url: '/api/catalog/suppliers',
+        payload: SupplierInputSchema.parse({ name: 'Contract Glass', kind: 'glass' }),
+        auth,
+      },
+      201,
+      SupplierSchema,
+    );
+    await crud('suppliers', SupplierInputSchema, SupplierSchema, { name: 'Gone', kind: 'both' });
+    await crud('glass-products', GlassProductInputSchema, GlassProductSchema, {
+      supplierId: supplier.id,
+      glassType: 'clear',
+      thicknessTicks: 3048,
+    });
+    await crud('hardware', HardwareItemInputSchema, HardwareItemSchema, {
+      sku: 'X-1',
+      name: 'Example pull',
+    });
+    await crud('cutouts', CutoutDefInputSchema, CutoutDefSchema, { name: 'Outlet' });
+    await crud('styles', HardwareStyleInputSchema, HardwareStyleSchema, {
+      name: 'Brushed nickel',
+      moduleId: 'shower',
+    });
+
+    const [gst] = await ok({ url: '/api/settings/tax-codes', auth }, 200, TaxCodeSchema.array());
+    expect(gst).toMatchObject({ code: 'GST', rateBp: '500' });
+    const tax = TaxCodeInputSchema.parse({ code: 'PST', name: 'PST 7%', rateBp: '700' });
+    const pst = await ok(
+      { method: 'POST', url: '/api/settings/tax-codes', payload: tax, auth },
+      201,
+      TaxCodeSchema,
+    );
+    await ok(
+      {
+        method: 'PUT',
+        url: `/api/settings/tax-codes/${pst.id}`,
+        route: '/api/settings/tax-codes/:id',
+        payload: { ...tax, active: false, version: pst.version },
+        auth,
+      },
+      200,
+      TaxCodeSchema,
+    );
+    await problem(
+      { method: 'POST', url: '/api/settings/tax-codes', payload: tax, auth },
+      409,
+      'CONFLICT',
+    );
+  });
+
+  it('catalog imports', async () => {
+    await seedSampleCatalog(db.prisma);
+    const profiles = await ok(
+      { url: '/api/catalog/import-profiles', auth },
+      200,
+      ImportProfileSchema.array(),
+    );
+    const prairie = profiles.find((p) => p.name.includes('Prairie'));
+    const profilesUrl = '/api/catalog/import-profiles';
+    const copy = await ok(
+      {
+        method: 'POST',
+        url: profilesUrl,
+        payload: { supplierId: prairie?.supplierId, name: 'Copy', profile: prairie?.profile },
+        auth,
+      },
+      201,
+      ImportProfileSchema,
+    );
+    const route = `${profilesUrl}/:id`;
+    await ok(
+      {
+        method: 'PUT',
+        url: `${profilesUrl}/${copy.id}`,
+        route,
+        payload: { ...copy, version: copy.version },
+        auth,
+      },
+      200,
+      ImportProfileSchema,
+    );
+    await noContent({ method: 'DELETE', url: `${profilesUrl}/${copy.id}`, route, auth });
+
+    const sheet = readFileSync(
+      join(
+        import.meta.dirname,
+        '../../../fixtures/price-sheets/prairie-glass-supply_2026-q4_glass-grid.csv',
+      ),
+    );
+    const boundary = 'c';
+    const form = (fields: Record<string, string>) =>
+      Buffer.concat([
+        Buffer.from(
+          Object.entries(fields)
+            .map(
+              ([k, v]) =>
+                `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`,
+            )
+            .join('') +
+            `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="p.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+        ),
+        sheet,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]);
+    const multipart = { 'content-type': `multipart/form-data; boundary=${boundary}` };
+    await ok(
+      {
+        method: 'POST',
+        url: `${profilesUrl}/check`,
+        payload: form({ profile: JSON.stringify(prairie?.profile) }),
+        headers: multipart,
+        auth,
+      },
+      200,
+      ImportCheckSchema,
+    );
+    const upload = () => ({
+      method: 'POST' as const,
+      url: '/api/catalog/imports',
+      payload: form({ profileId: prairie?.id ?? '' }),
+      headers: multipart,
+      auth,
+    });
+    const run = await ok(upload(), 201, ImportRunSchema);
+    expect(run.diff.changed.some((c) => c.suspicious)).toBe(true);
+    await ok(upload(), 200, ImportRunSchema);
+    const runUrl = (action: string) => ({
+      method: 'POST' as const,
+      url: `/api/catalog/imports/${run.id}/${action}`,
+      route: `/api/catalog/imports/:id/${action}`,
+      auth,
+    });
+    const { priceBookId } = await ok(runUrl('commit'), 201, CommitResultSchema);
+    await problem(runUrl('commit'), 409, 'CONFLICT');
+    await problem(runUrl('discard'), 409, 'CONFLICT');
+    await ok({ url: '/api/catalog/imports', auth }, 200, ImportRunSummarySchema.array());
+    await ok({ url: '/api/catalog/price-books', auth }, 200, PriceBookSummarySchema.array());
+    await ok(
+      {
+        url: `/api/catalog/price-books/${priceBookId}`,
+        route: '/api/catalog/price-books/:id',
+        auth,
+      },
+      200,
+      PriceBookSchema,
+    );
+    const fresh = await ok(
+      { ...upload(), payload: form({ profileId: copy.id }) },
+      404,
+      ProblemSchema,
+    );
+    expect(fresh.code).toBe('NOT_FOUND');
   });
 
   it('covers every route the api registers', () => {

@@ -33,6 +33,7 @@ export { normaliseHeader, parseMoneyCell, slug } from './import/cells.js';
 export {
   ImportFormatError,
   ImportProfile,
+  ImportProfileRules,
   type ImportResult,
   type RawTable,
   type RowError,

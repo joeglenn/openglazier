@@ -15,6 +15,10 @@ import { createSettingsService } from './modules/account/settings.service.js';
 import { setupRoutes } from './modules/account/setup.routes.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { createDesignRepo, createDesignService, designRoutes } from './modules/design/index.js';
+import { importRoutes } from './modules/catalog/import.routes.js';
+import { createImportService } from './modules/catalog/import.service.js';
+import { catalogRoutes } from './modules/catalog/routes.js';
+import { createCatalogService } from './modules/catalog/service.js';
 import type { CpuPool } from './shared/cpu/cpu-pool.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
@@ -52,7 +56,7 @@ export function createServer(log: Logger): FastifyInstance {
 
 /** Routes load on `ready()`, so a caller (the route-table test) can still add an onRoute hook. */
 export function buildApp(deps: AppDeps): FastifyInstance {
-  const { config, prisma, clock, storage } = deps;
+  const { config, prisma, clock, storage, cpu } = deps;
   const app = createServer(deps.log);
   const sessions = createSessionStore(prisma);
   const setup = createSetupService(prisma, sessions, clock);
@@ -81,5 +85,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     units: async () => (await settings.company()).units,
   });
   void app.register(designRoutes, { designs });
+  void app.register(catalogRoutes, { catalog: createCatalogService(prisma) });
+  void app.register(importRoutes, {
+    imports: createImportService(prisma, cpu, storage, clock),
+    config,
+  });
   return app;
 }
