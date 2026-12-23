@@ -1,4 +1,5 @@
-import { DEFAULT_RULES, type RuleSet } from '../../design-engine/rules.js';
+import type { Diagnostic } from '../../design-engine/diagnostics.js';
+import { DEFAULT_RULES, type JunctionKind, type RuleSet } from '../../design-engine/rules.js';
 import { MAX_COORD_TICKS } from '../../geometry/types.js';
 
 const IN = 8128;
@@ -51,3 +52,27 @@ export const SHOWER_DEFAULT_RULES: RuleSet = {
     'shower.notchRadiusTicks': (3 * IN) / 16,
   },
 };
+
+function ruleMissing(sink: Diagnostic[], what: string): number {
+  const message = `The design rules have no ${what}; add it in Settings → Design rules`;
+  if (!sink.some((d) => d.message === message)) {
+    sink.push({ severity: 'error', code: 'RULE_MISSING', message });
+  }
+  return 0;
+}
+
+/** The junction's gap: the style-specific deduction first, then the generic one. */
+export function gapTicks(
+  rules: RuleSet,
+  junction: JunctionKind,
+  sink: Diagnostic[],
+  hardwareStyle?: string,
+): number {
+  const of = (style: string | undefined) =>
+    rules.deductions.find((d) => d.junction === junction && d.hardwareStyle === style);
+  return (of(hardwareStyle) ?? of(undefined))?.gapTicks ?? ruleMissing(sink, `${junction} gap`);
+}
+
+export function paramTicks(rules: RuleSet, key: string, sink: Diagnostic[]): number {
+  return rules.params[key] ?? ruleMissing(sink, key);
+}
