@@ -55,6 +55,19 @@ describe('drawPlanSvg', () => {
     );
   });
 
+  it('prints plan labels as escaped text and keeps them in view', () => {
+    const r = solve('door-panel');
+    const svg = drawPlanSvg({
+      ...r,
+      plan: { ...r.plan, labels: [{ text: 'R1 <&>', at: { x: 8128, y: -40 * 8128 } }] },
+    });
+    expect(svg).toContain(
+      '<text class="label" x="16" y="640" text-anchor="middle">R1 &lt;&amp;&gt;</text>',
+    );
+    expect(inside(svg, { x: 16, y: 640 })).toBe(true); // 1/16" units
+    expect(drawPlanSvg(r)).not.toContain('class="label"');
+  });
+
   it('no panels: an empty but valid drawing', () => {
     const r = solve('door-panel');
     const svg = drawPlanSvg({ ...r, plan: { segments: [] } });

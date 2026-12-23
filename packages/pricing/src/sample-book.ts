@@ -9,7 +9,7 @@ const line = (
 ): PriceBookLine => ({ targetKind, targetKey, unit, cost: Money.cents(cents) });
 
 /**
- * SAMPLE prices for the generic shower and entrance hardware and common glass, so a
+ * SAMPLE prices for the generic shower, entrance and railing hardware and common glass, so a
  * design shows a price before the owner imports a price book. TODO(real-data): never quote from it.
  */
 export const SAMPLE_BOOK: PriceBook = {
@@ -56,5 +56,22 @@ export const SAMPLE_BOOK: PriceBook = {
     line('hardware', 'GENERIC-SLIDE-CARRIER', 'each', 5_500n),
     line('hardware', 'GENERIC-FLOOR-GUIDE', 'each', 2_500n),
     line('hardware', 'GENERIC-FLUSH-PULL', 'each', 3_200n),
+    // Railing, balustrade and pool fence hardware (railing module).
+    line('hardware', 'GENERIC-BASE-SHOE', 'linft', 9_500n),
+    line('hardware', 'GENERIC-SHOE-DRY-SHIMS', 'each', 1_200n),
+    line('hardware', 'GENERIC-GLAZING-CEMENT', 'each', 2_800n),
+    line('hardware', 'GENERIC-SHOE-END-CAP', 'each', 2_400n),
+    line('hardware', 'GENERIC-STANDOFF', 'each', 4_200n),
+    line('hardware', 'GENERIC-SPIGOT', 'each', 11_500n),
+    line('hardware', 'GENERIC-POST', 'each', 16_000n),
+    line('hardware', 'GENERIC-RAIL-CLAMP', 'each', 2_600n),
+    line('hardware', 'GENERIC-CAP-SQUARE', 'linft', 2_200n),
+    line('hardware', 'GENERIC-HANDRAIL-ROUND', 'linft', 3_100n),
+    line('hardware', 'GENERIC-CAP-END', 'each', 1_500n),
+    line('hardware', 'GENERIC-CAP-WALL-BRACKET', 'each', 2_000n),
+    line('hardware', 'GENERIC-CAP-RAKE-CONNECTOR', 'each', 3_500n),
+    line('hardware', 'GENERIC-POOL-HINGE-G2G', 'each', 14_500n),
+    line('hardware', 'GENERIC-POOL-HINGE-W2G', 'each', 13_500n),
+    line('hardware', 'GENERIC-POOL-LATCH', 'each', 18_000n),
   ],
 };

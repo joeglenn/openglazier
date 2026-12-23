@@ -36,8 +36,17 @@ const FITTING_IN = {
   clamp: [2, 2],
   handle: [0.75, 8],
   patch: [6.5, 2], // 164 × 51 mm (dormakaba PT10/PT20)
+  standoff: [2, 2],
+  spigot: [2, 8],
 } as const;
-const RAIL_IN = { height: 1.5, depth: 1 };
+/** Rail cross-sections, height × depth in inches (SYNTHETIC look); a post is a square of `depth`. */
+const RAIL_IN = {
+  header: { height: 1.5, depth: 1 },
+  track: { height: 1.5, depth: 1 },
+  shoe: { height: 4, depth: 2.5 },
+  cap: { height: 1.5, depth: 1.5 },
+  post: { height: 1.5, depth: 1.5 },
+} as const;
 const inches = (ticks: number) => ticks / TICKS_PER_INCH;
 const points = (r: Ring) => tessellate(r).map((v) => new THREE.Vector2(inches(v.x), inches(v.y)));
 
@@ -83,18 +92,25 @@ function fitting(f: SceneFitting, name: string, thicknessIn: number, mat: THREE.
 function rail(r: NonNullable<SceneGraph['rails']>[number], name: string, mat: THREE.Material) {
   const dx = inches(r.to.x - r.from.x);
   const dy = inches(r.to.y - r.from.y);
+  const [h0, h1] = [inches(r.heightTicks), inches(r.toHeightTicks ?? r.heightTicks)];
+  const { height, depth } = RAIL_IN[r.role];
+  const post = r.role === 'post';
+  const run = Math.hypot(dx, dy);
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(Math.hypot(dx, dy), RAIL_IN.height, RAIL_IN.depth),
+    post
+      ? new THREE.BoxGeometry(depth, h1 - h0, depth)
+      : new THREE.BoxGeometry(Math.hypot(run, h1 - h0), height, depth),
     mat,
   );
   mesh.name = name;
   // Plan y runs back into the shower, which is world −z.
   mesh.position.set(
     inches(r.from.x) + dx / 2,
-    inches(r.heightTicks) + RAIL_IN.height / 2,
+    post ? (h0 + h1) / 2 : (h0 + h1) / 2 + height / 2,
     -(inches(r.from.y) + dy / 2),
   );
-  mesh.rotation.y = Math.atan2(dy, dx);
+  // Yaw to the plan direction, then pitch up the rise.
+  if (!post) mesh.rotation.set(0, Math.atan2(dy, dx), Math.atan2(h1 - h0, run), 'YZX');
   return mesh;
 }
 

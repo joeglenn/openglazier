@@ -169,4 +169,66 @@ describe('buildScene', () => {
     expect(box.getSize(new THREE.Vector3()).y).toBeCloseTo(26, 6);
     expect(box.getCenter(new THREE.Vector3()).y).toBeCloseTo(15, 6);
   });
+
+  it('a cap rail with toHeightTicks is pitched; a post is vertical; standoff and spigot boxes are named fitting:<role>:<panel>:<i>', () => {
+    const [placed] = result20x30.scene.panels;
+    if (!placed) throw new Error('no scene panel');
+    const railing: DesignResult = {
+      ...result20x30,
+      scene: {
+        panels: [
+          {
+            ...placed,
+            fittings: [
+              { role: 'standoff', at: { x: 4 * IN, y: 2 * IN } },
+              { role: 'spigot', at: { x: 5 * IN, y: 0 } },
+            ],
+          },
+        ],
+        rails: [
+          {
+            role: 'cap',
+            from: { x: 0, y: 0 },
+            to: { x: 11 * IN, y: 0 },
+            heightTicks: 30 * IN,
+            toHeightTicks: 37 * IN,
+          },
+          {
+            role: 'post',
+            from: { x: 0, y: 0 },
+            to: { x: 0, y: 0 },
+            heightTicks: 0,
+            toHeightTicks: 43 * IN,
+          },
+          { role: 'shoe', from: { x: 0, y: 0 }, to: { x: 0, y: 20 * IN }, heightTicks: 0 },
+        ],
+      },
+    };
+    const g = buildScene(railing, 'colour');
+    g.updateMatrixWorld(true);
+    const box = (name: string) => {
+      const o = g.getObjectByName(name);
+      if (!(o instanceof THREE.Mesh)) throw new Error(`no ${name}`);
+      return o as THREE.Mesh<THREE.BoxGeometry>;
+    };
+    // 11" along, 7" up: the box runs √170" along its pitch, which is atan(7/11).
+    const cap = box('rail:cap:0');
+    expect(cap.geometry.parameters.width).toBeCloseTo(Math.sqrt(170), 6);
+    expect([cap.geometry.parameters.height, cap.geometry.parameters.depth]).toEqual([1.5, 1.5]);
+    expect(cap.rotation.z).toBeCloseTo(Math.atan2(7, 11), 6);
+    expect(cap.position.x).toBeCloseTo(5.5, 6);
+    expect(cap.position.y).toBeCloseTo(33.5 + 0.75, 6);
+    const post = new THREE.Box3().setFromObject(box('rail:post:1'));
+    expect(
+      post
+        .getSize(new THREE.Vector3())
+        .toArray()
+        .map((v) => Number(v.toFixed(6))),
+    ).toEqual([1.5, 43, 1.5]);
+    expect(post.min.y).toBeCloseTo(0, 6);
+    const shoe = box('rail:shoe:2').geometry.parameters;
+    expect([shoe.width, shoe.height, shoe.depth]).toEqual([20, 4, 2.5]);
+    expect(size(box('fitting:standoff:p1:0').geometry)).toMatchObject({ x: 2, y: 2 });
+    expect(size(box('fitting:spigot:p1:1').geometry)).toMatchObject({ x: 2, y: 8 });
+  });
 });

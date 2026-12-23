@@ -46,4 +46,31 @@ describe('SAMPLE_BOOK', () => {
       expect([k, keys.has(k)]).toEqual([k, true]);
     }
   });
+
+  it('prices every railing SKU (lin ft for shoe, cap and handrail)', () => {
+    // Pinned against the railing templates in core's railing/module.test.ts.
+    const keys = new Map(SAMPLE_BOOK.lines.map((l) => [`${l.targetKind}:${l.targetKey}`, l.unit]));
+    const linft = ['GENERIC-BASE-SHOE', 'GENERIC-CAP-SQUARE', 'GENERIC-HANDRAIL-ROUND'];
+    for (const sku of [
+      ...linft,
+      'GENERIC-CAP-END',
+      'GENERIC-CAP-RAKE-CONNECTOR',
+      'GENERIC-CAP-WALL-BRACKET',
+      'GENERIC-GLAZING-CEMENT',
+      'GENERIC-POOL-HINGE-G2G',
+      'GENERIC-POOL-HINGE-W2G',
+      'GENERIC-POOL-LATCH',
+      'GENERIC-POST',
+      'GENERIC-RAIL-CLAMP',
+      'GENERIC-SHOE-DRY-SHIMS',
+      'GENERIC-SHOE-END-CAP',
+      'GENERIC-SPIGOT',
+      'GENERIC-STANDOFF',
+    ]) {
+      expect([sku, keys.get(`hardware:${sku}`)]).toEqual([
+        sku,
+        linft.includes(sku) ? 'linft' : 'each',
+      ]);
+    }
+  });
 });

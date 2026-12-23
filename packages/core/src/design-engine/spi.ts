@@ -39,6 +39,8 @@ export interface BomLine {
   readonly panelId?: string;
   /** Per piece, for hardware cut to length (a track, a header). */
   readonly lengthTicks?: number;
+  /** A cut piece: its plan mark and the mitre at each end, tenths of a degree off square. */
+  readonly cut?: { readonly mark: string; readonly mitreDeciDeg: readonly [number, number] };
 }
 
 export interface LabourLine {
@@ -48,7 +50,7 @@ export interface LabourLine {
 
 /** A fitting drawn in 3D, in panel-local ticks (x along the panel, y up). */
 export interface SceneFitting {
-  readonly role: 'hinge' | 'clamp' | 'handle' | 'patch';
+  readonly role: 'hinge' | 'clamp' | 'handle' | 'patch' | 'standoff' | 'spigot';
   readonly at: Vec2;
 }
 
@@ -60,12 +62,17 @@ export interface SceneGraph {
     readonly hinge?: { readonly axis: readonly [Vec2, Vec2]; readonly swingDeg?: number };
     readonly fittings?: readonly SceneFitting[];
   }[];
-  /** Headers and tracks: plan points in ticks (as in PlanView), `heightTicks` above the curb. */
+  /**
+   * Headers, tracks, shoes, caps and posts: plan points in ticks (as in PlanView), `heightTicks`
+   * above the floor at `from`; `toHeightTicks` is the height at `to` (a pitched rail). A post
+   * stands at `from`, from `heightTicks` up to `toHeightTicks`.
+   */
   readonly rails?: readonly {
-    readonly role: 'header' | 'track';
+    readonly role: 'header' | 'track' | 'shoe' | 'cap' | 'post';
     readonly from: Vec2;
     readonly to: Vec2;
     readonly heightTicks: number;
+    readonly toHeightTicks?: number;
   }[];
 }
 
@@ -75,6 +82,8 @@ export interface PlanView {
     readonly from: Vec2;
     readonly to: Vec2;
   }[];
+  /** Text at plan points: run marks that match the cut list. */
+  readonly labels?: readonly { readonly text: string; readonly at: Vec2 }[];
 }
 
 export interface DesignResult {

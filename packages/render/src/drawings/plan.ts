@@ -68,6 +68,12 @@ export function drawPlanSvg(r: DesignResult): string {
       `<path class="swing" d="M ${X(free.x)} ${Y(free.y)} A ${num(len)} ${num(len)} 0 0 ${deg > 0 ? 0 : 1} ${X(open.x)} ${Y(open.y)}"/>`,
     );
   }
+  for (const l of r.plan.labels ?? []) {
+    points.push(l.at);
+    els.push(
+      `<text class="label" x="${X(l.at.x)}" y="${Y(l.at.y)}" text-anchor="middle">${esc(l.text)}</text>`,
+    );
+  }
   return svg(points, els);
 }
 
