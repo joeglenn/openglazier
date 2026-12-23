@@ -6,7 +6,12 @@ export { readSettings as readQuotingSettings } from './infrastructure/quote.repo
 export { jobProgress } from './infrastructure/progress.repo.js';
 export { createStatusService } from './application/statuses.js';
 export { createTaskService, dueTasks } from './application/tasks.js';
-export { createWorkOrderService, syncScheduledFor } from './application/work-orders.js';
+export {
+  createWorkOrderService,
+  syncScheduledFor,
+  type WorkOrderService,
+  type WorkOrderSheet,
+} from './application/work-orders.js';
 export { salesRoutes } from './interface/routes.js';
 export { createPortalService, findToken } from './application/portal.js';
 export { baseUrl, companyBranding, hashToken, mintToken } from './application/links.js';

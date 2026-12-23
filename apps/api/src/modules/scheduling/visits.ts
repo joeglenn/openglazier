@@ -23,6 +23,7 @@ import { addEntry } from '../diary/index.js';
 import { jobProgress, syncScheduledFor } from '../sales/index.js';
 import type { LatLng, RoutingService } from './routing.js';
 import { companyZone, readSchedulingSettings } from './service.js';
+import { seedVisitTasks } from './visit-tasks.js';
 
 export type VisitEvent = 'confirm' | 'request-change' | 'reschedule' | 'cancel';
 const LIVE_FLOW = {
@@ -45,6 +46,7 @@ const HOUR_MS = 3_600_000;
 
 export const VISIT_INCLUDE = {
   workOrder: { include: { job: { include: { customer: true, site: true } } } },
+  tasks: { select: { outcome: true } },
 } satisfies Prisma.VisitInclude;
 export type VisitRow = Prisma.VisitGetPayload<{ include: typeof VISIT_INCLUDE }>;
 
@@ -101,8 +103,10 @@ function toVisit(r: VisitRow, conflicts: Conflict[]): Visit {
         : null,
     conflicts,
     doneAt: r.doneAt?.toISOString() ?? null,
-    // TODO(Task 6): count the visit's tasks once booking seeds them.
-    tasks: { total: 0, open: 0 },
+    tasks: {
+      total: r.tasks.length,
+      open: r.tasks.filter((t) => t.outcome === 'pending').length,
+    },
     signedBy: r.signedBy,
   };
 }
@@ -337,6 +341,7 @@ export function createVisitService(deps: VisitDeps): VisitService {
             endsAt: new Date(input.endsAt),
           },
         });
+        await seedVisitTasks(tx, v.id, { ...wo, kind: wo.kind as WorkOrderKind });
         const tz = await companyZone(tx);
         await syncScheduledFor(tx, woId, tz);
         await diary(tx, wo.jobId, line('Visit booked', wo, v.startsAt, tz));

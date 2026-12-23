@@ -4,6 +4,8 @@ import {
   type WorkOrderInput,
   type WorkOrderKind,
   type WorkOrderStatus,
+  type GlassRow,
+  type PickingRow,
 } from '@openglazier/contracts';
 import type { DesignResult } from '@openglazier/core/design-engine';
 import type { UnitSystem } from '@openglazier/core/units';
@@ -82,11 +84,27 @@ export function pickingList(
   return [...rows.values()];
 }
 
+/** The installation report's data: the WO PDF prints it and the field app shows it. */
+export interface WorkOrderSheet {
+  readonly job: {
+    number: string;
+    title: string;
+    customer: string;
+    site: string | null;
+    access: string;
+  };
+  readonly glass: GlassRow[];
+  readonly picking: PickingRow[];
+  readonly views: { item: string; plan: string; elevation: string }[];
+  readonly designs: { designId: string; item: string }[];
+}
+
 export interface WorkOrderService {
   create(jobId: string, input: WorkOrderInput, actorId: string): Promise<WorkOrder>;
   get(id: string): Promise<WorkOrder>;
   update(id: string, version: number, input: WorkOrderInput): Promise<WorkOrder>;
   move(id: string, version: number, ev: WorkOrderEvent, actor: Actor): Promise<WorkOrder>;
+  sheet(id: string): Promise<WorkOrderSheet>;
   pdf(id: string): Promise<{ bytes: Uint8Array; filename: string }>;
   /** One design's install sheet, with the job it was last added to. */
   installSheet(designId: string): Promise<{ bytes: Uint8Array; filename: string }>;
@@ -137,6 +155,63 @@ export function createWorkOrderService(deps: {
       return woDto(await find(tx, id));
     });
 
+  /** The installation report's data, plus what the PDF header needs. */
+  async function build(id: string) {
+    const w = await find(prisma, id);
+    const job = await prisma.job.findUniqueOrThrow({
+      where: { id: w.jobId },
+      include: {
+        customer: { select: { name: true } },
+        site: { select: { address: true, accessNotes: true } },
+      },
+    });
+    const items = await prisma.jobItem.findMany({
+      where: { jobId: w.jobId, ...(w.jobItemIds.length > 0 ? { id: { in: w.jobItemIds } } : {}) },
+      orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
+    });
+    const units = await deps.units();
+    const cut = (t: number) => formatCut(t, 16, units);
+    const designed = await Promise.all(
+      items.flatMap((i) =>
+        i.designId === null
+          ? []
+          : [
+              deps.designs
+                .get(i.designId)
+                .then((d) => ({ designId: d.id, item: i, result: d.result })),
+            ],
+      ),
+    );
+    const views = await Promise.all(
+      designed.map(async ({ item, result }) => ({
+        item: item.description,
+        ...(await deps.cpu.run('svg.views', { result, units })),
+      })),
+    );
+    const sheet: WorkOrderSheet = {
+      job: {
+        number: job.number,
+        title: job.title,
+        customer: job.customer.name,
+        site: job.site?.address ?? null,
+        access: job.site?.accessNotes ?? '',
+      },
+      glass: designed.flatMap(({ item, result }) =>
+        result.panels.map((p) => ({
+          item: item.description,
+          panelId: p.id,
+          widthTicks: p.cutSize.widthTicks,
+          heightTicks: p.cutSize.heightTicks,
+          glass: `${p.glass.type} ${cut(p.glass.thicknessTicks)}`,
+        })),
+      ),
+      picking: pickingList(designed.map(({ item, result }) => ({ result, qty: item.qty }))),
+      views,
+      designs: designed.map(({ designId, item }) => ({ designId, item: item.description })),
+    };
+    return { w, units, sheet };
+  }
+
   return {
     create: (jobId, input, actorId) =>
       prisma.$transaction(async (tx) => {
@@ -178,53 +253,16 @@ export function createWorkOrderService(deps: {
         };
       }),
 
+    sheet: async (id) => (await build(id)).sheet,
+
     async pdf(id) {
-      const w = await find(prisma, id);
-      const job = await prisma.job.findUniqueOrThrow({
-        where: { id: w.jobId },
-        include: {
-          customer: { select: { name: true } },
-          site: { select: { address: true, accessNotes: true } },
-        },
-      });
-      const items = await prisma.jobItem.findMany({
-        where: { jobId: w.jobId, ...(w.jobItemIds.length > 0 ? { id: { in: w.jobItemIds } } : {}) },
-        orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
-      });
-      const units = await deps.units();
-      const cut = (t: number) => formatCut(t, 16, units);
-      const designed = await Promise.all(
-        items.flatMap((i) =>
-          i.designId === null
-            ? []
-            : [deps.designs.get(i.designId).then((d) => ({ item: i, result: d.result }))],
-        ),
-      );
-      const views = await Promise.all(
-        designed.map(async ({ item, result }) => ({
-          item: item.description,
-          ...(await deps.cpu.run('svg.views', { result, units })),
-        })),
-      );
+      const { w, units, sheet } = await build(id);
+      const { job, glass, picking, views } = sheet;
       const html = workOrderHtml(woDto(w), await companyBranding(prisma, deps.storage), {
-        job: {
-          number: job.number,
-          title: job.title,
-          customer: job.customer.name,
-          site: job.site?.address ?? null,
-          access: job.site?.accessNotes ?? '',
-        },
+        job,
         units,
-        glass: designed.flatMap(({ item, result }) =>
-          result.panels.map((p) => ({
-            item: item.description,
-            panelId: p.id,
-            widthTicks: p.cutSize.widthTicks,
-            heightTicks: p.cutSize.heightTicks,
-            glass: `${p.glass.type} ${cut(p.glass.thicknessTicks)}`,
-          })),
-        ),
-        picking: pickingList(designed.map(({ item, result }) => ({ result, qty: item.qty }))),
+        glass,
+        picking,
         views,
       });
       return { bytes: await deps.pdf.render(html), filename: `${w.number}.pdf` };

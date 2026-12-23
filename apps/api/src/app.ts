@@ -167,6 +167,15 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     pdf: deps.pdf,
     clock,
   });
+  const workOrders = createWorkOrderService({
+    prisma,
+    designs,
+    cpu,
+    storage,
+    pdf: deps.pdf,
+    units,
+    clock,
+  });
   void app.register(salesRoutes, {
     jobs: createJobService(
       prisma,
@@ -176,15 +185,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     quotes,
     statuses: createStatusService(prisma),
     tasks: createTaskService(prisma, clock),
-    workOrders: createWorkOrderService({
-      prisma,
-      designs,
-      cpu,
-      storage,
-      pdf: deps.pdf,
-      units,
-      clock,
-    }),
+    workOrders,
     config,
   });
   void app.register(portalRoutes, {
@@ -221,9 +222,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const routing =
     deps.routing ??
     createRoutingService({ apiKey: config.orsApiKey, baseUrl: config.orsBaseUrl, log: deps.log });
+  const visits = createVisitService({ prisma, routing, jobs: deps.jobs, clock });
   void app.register(schedulingRoutes, {
     scheduling: createSchedulingService({ prisma }),
-    visits: createVisitService({ prisma, routing, jobs: deps.jobs, clock }),
+    visits,
     appointments: createAppointmentService({ prisma, jobs: deps.jobs, clock }),
     feed: createFeedService({ prisma, clock }),
     runSheet: createRunSheetService({ prisma, storage, pdf: deps.pdf }),
@@ -232,7 +234,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // ── field (Phase 8 lane B)
   void app.register(fieldRoutes, {
     devices: createDeviceService({ prisma, clock }),
-    field: createFieldService({ prisma }),
+    field: createFieldService({ prisma, visits, workOrders, designs, storage, clock }),
     config,
   });
   return app;

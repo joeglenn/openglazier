@@ -76,8 +76,9 @@ const include = {
 type Row = Prisma.DiaryEntryGetPayload<{ include: typeof include }>;
 const newest = [{ createdAt: 'desc' }, { id: 'desc' }] as const;
 
-export function createDiaryService(prisma: PrismaClient, storage: ObjectStorage): DiaryService {
-  const dto = (r: Row): DiaryEntry => ({
+const toEntry =
+  (storage: ObjectStorage) =>
+  (r: Row): DiaryEntry => ({
     id: r.id,
     jobId: r.jobId,
     jobNumber: r.job.number,
@@ -94,6 +95,31 @@ export function createDiaryService(prisma: PrismaClient, storage: ObjectStorage)
       url: storage.signedUrl(a.objectKey, SIGNED_SECONDS),
     })),
   });
+
+/** One entry as the API shows it; inside a transaction, pass `tx` to see the uncommitted row. */
+export const readEntry = async (
+  db: Tx | PrismaClient,
+  storage: ObjectStorage,
+  id: string,
+): Promise<DiaryEntry> =>
+  toEntry(storage)(await db.diaryEntry.findUniqueOrThrow({ where: { id }, include }));
+
+/** Every entry carrying `tag` (e.g. `visit:<id>`), newest first. */
+export async function taggedEntries(
+  db: Tx | PrismaClient,
+  storage: ObjectStorage,
+  tag: string,
+): Promise<DiaryEntry[]> {
+  const rows = await db.diaryEntry.findMany({
+    where: { tags: { has: tag } },
+    orderBy: [...newest],
+    include,
+  });
+  return rows.map(toEntry(storage));
+}
+
+export function createDiaryService(prisma: PrismaClient, storage: ObjectStorage): DiaryService {
+  const dto = toEntry(storage);
   const read = async (id: string) =>
     dto(await prisma.diaryEntry.findUniqueOrThrow({ where: { id }, include }));
   const jobExists = async (id: string) => {

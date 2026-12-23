@@ -120,7 +120,9 @@ import {
   VisitSchema,
   VisitUpdateSchema,
   FieldMeSchema,
+  FieldVisitSchema,
   PairedSchema,
+  zonedParts,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -2244,6 +2246,8 @@ describe('auth-setup contract v1.3', () => {
   });
 
   describe('field contract v1', () => {
+    const noFieldId = '01900000-0000-7000-8000-000000000000';
+    const fieldCtx = {} as { crewId: string; device: Auth; visitId: string };
     it('pairing a crew phone and who am I', async () => {
       const crew = await ok(
         {
@@ -2272,6 +2276,58 @@ describe('auth-setup contract v1.3', () => {
       );
       expect((await ok({ url: '/api/field/me', auth }, 200, FieldMeSchema)).kind).toBe('owner');
       await problem({ url: '/api/field/me' }, 401, 'UNAUTHENTICATED');
+      fieldCtx.crewId = crew.id;
+      fieldCtx.device = device;
+    });
+
+    it('field visits and the visit bundle', async () => {
+      const { crewId, device } = fieldCtx;
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Field Contract', type: 'residential' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-FC1', customerId: customer.id, title: 'Field' },
+      });
+      const wo = await db.prisma.workOrder.create({
+        data: { jobId: job.id, number: 'WO-FC1', kind: 'install', status: 'ISSUED' },
+      });
+      const startsAt = new Date(Date.now() + 3_600_000);
+      const v = await ok(
+        {
+          method: 'POST',
+          url: `/api/work-orders/${wo.id}/visits`,
+          route: '/api/work-orders/:id/visits',
+          payload: VisitCreateSchema.parse({
+            startsAt: startsAt.toISOString(),
+            endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
+            crewMemberIds: [crewId],
+          }),
+          auth,
+        },
+        201,
+        VisitSchema,
+      );
+      const tz = (await db.prisma.companyProfile.findFirst())?.timezone ?? 'America/Edmonton';
+      const date = zonedParts(startsAt, tz).date;
+      const day = (d: string, a: Auth | undefined) => ({
+        url: `/api/field/visits?date=${d}`,
+        route: '/api/field/visits',
+        auth: a,
+      });
+      expect((await ok(day(date, device), 200, z.array(VisitSchema))).map((x) => x.id)).toEqual([
+        v.id,
+      ]);
+      await ok(day(date, auth), 200, z.array(VisitSchema));
+      await problem(day('2020-01-01', device), 404, 'NOT_FOUND');
+      await problem(day('tomorrow', device), 400, 'VALIDATION_FAILED');
+      const bundle = (id: string) => ({
+        url: `/api/field/visits/${id}`,
+        route: '/api/field/visits/:id',
+        auth: device,
+      });
+      expect((await ok(bundle(v.id), 200, FieldVisitSchema)).tasks).toHaveLength(1);
+      await problem(bundle(noFieldId), 404, 'NOT_FOUND');
+      fieldCtx.visitId = v.id;
     });
   });
 
