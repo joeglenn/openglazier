@@ -1503,6 +1503,7 @@ Then check the roadmap's Phase 8 exit criteria:
 - The crew test pairs through the office's Pair a phone dialog against the real api and reads the link from it. `/api/jobs` → `401` and another crew's visit → `404` (same code as a random id) are asserted with the device's own cookies sent explicitly, since a browser never sends the `og_field` cookie (`Path=/api/field`) to `/api/jobs`.
 - An extra real-stack test covers the office side: a visit's outcome (with its note), time and signature through the field UI, then the visit dialog's On site section (the signature image loads through Caddy) and Labour `1:30` in job costing (`labour.minutes` 90 from the api).
 - Mock half: `e2e/field.spec.ts` gains the fresh-context pairing test. The mock api lives in localStorage, so the phone context gets a copy of the data without the owner session. On a crew phone `/jobs` goes to the login page (office routes have no pairing hint; the plan said "redirects to the pairing hint").
+- `e2e/phone-office.spec.ts` (Task 13) raced the schedule dialog: it checked for the warnings' Done button before Save had answered and could read the visit list too early (flaky on the phone project). It now polls the visit list until the booking exists.
 
 ---
 
