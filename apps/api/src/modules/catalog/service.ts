@@ -37,6 +37,7 @@ import type { PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { dbConflicts } from '../../shared/db/conflicts.js';
 import type { z } from 'zod';
+import { audit, type Actor } from '../../shared/audit.js';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
 import { isSampleSupplier } from './sample-catalog.js';
@@ -112,6 +113,9 @@ export interface CatalogService {
   priceBook(id: string): Promise<PriceBookDto>;
   /** Every supplier's active book, ready for `priceDesign`, oldest supplier first. */
   activeBooks(): Promise<PriceBook[]>;
+  /** Takes an active book out of pricing; `restore` makes a retired one active again. */
+  retireBook(id: string, actor: Actor): Promise<PriceBookSummary>;
+  restoreBook(id: string, actor: Actor): Promise<PriceBookSummary>;
 }
 
 export function createCatalogService(prisma: PrismaClient, storage: ObjectStorage): CatalogService {
@@ -121,6 +125,39 @@ export function createCatalogService(prisma: PrismaClient, storage: ObjectStorag
       ...row,
       imageUrl: row.imageKey && storage.signedUrl(row.imageKey, IMAGE_URL_TTL_S),
     });
+  const setStatus = (id: string, to: 'active' | 'retired', actor: Actor) =>
+    dbConflicts(
+      prisma.$transaction(async (tx) => {
+        const b = await tx.priceBook.findUnique({
+          where: { id },
+          include: { _count: { select: { lines: true } } },
+        });
+        if (b === null) throw new NotFoundError('Price book', id);
+        const from = to === 'active' ? 'retired' : 'active';
+        if (b.status !== from)
+          throw new ConflictError(`This price book is ${b.status}, not ${from}.`);
+        // The partial unique index also refuses a second active book if two restores race.
+        const active = await tx.priceBook.count({
+          where: { supplierId: b.supplierId, status: 'active' },
+        });
+        if (to === 'active' && active > 0) {
+          throw new ConflictError('This supplier has an active price book; retire it first.');
+        }
+        const { count } = await tx.priceBook.updateMany({
+          where: { id, status: from },
+          data: { status: to },
+        });
+        if (count === 0) throw new ConflictError('This price book just changed; reload it.');
+        await audit(tx, {
+          action: to === 'active' ? 'pricebook.restore' : 'pricebook.retire',
+          entity: 'price_book',
+          entityId: id,
+          diff: { supplierId: b.supplierId, version: b.version },
+          ...actor,
+        });
+        return PriceBookSummarySchema.parse(bookDto({ ...b, status: to }, b._count.lines));
+      }),
+    );
   return {
     suppliers: resource('Supplier', parser(SupplierSchema), {
       list: () => prisma.supplier.findMany(byName),
@@ -286,6 +323,9 @@ export function createCatalogService(prisma: PrismaClient, storage: ObjectStorag
         };
       });
     },
+
+    retireBook: (id, actor) => setStatus(id, 'retired', actor),
+    restoreBook: (id, actor) => setStatus(id, 'active', actor),
   };
 }
 

@@ -47,6 +47,26 @@ test('import Prairie CSV: preview flags suspicious rows, commit makes 3/8" clear
   await shot(page, 'catalog-price-book');
 });
 
+test('retire a price book after a confirmation, then restore it', async ({ page }) => {
+  await page.goto('/catalog?tab=price-books');
+  const heading = (status: string) =>
+    page.getByRole('heading', { name: new RegExp(`Version 1 ${status}`) });
+  await expect(heading('active')).toBeVisible();
+  await page.getByRole('button', { name: 'Retire price book' }).click();
+  const retire = page.getByRole('dialog', { name: 'Retire version 1?' });
+  await expect(retire).toContainText('you can restore it later');
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await shot(page, 'catalog-price-book-retire');
+  await retire.getByRole('button', { name: 'Retire', exact: true }).click();
+  await expect(heading('retired')).toBeVisible();
+  await page.getByRole('button', { name: 'Restore price book' }).click();
+  await page
+    .getByRole('dialog', { name: 'Restore version 1?' })
+    .getByRole('button', { name: 'Restore', exact: true })
+    .click();
+  await expect(heading('active')).toBeVisible();
+});
+
 test('a renamed column fails the whole import with COLUMN_NOT_FOUND', async ({ page }) => {
   await page.goto('/catalog/import');
   await page.getByRole('combobox', { name: 'Supplier import profile' }).click();

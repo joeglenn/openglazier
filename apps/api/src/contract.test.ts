@@ -774,6 +774,16 @@ describe('auth-setup contract v1.3', () => {
       200,
       PriceBookSchema,
     );
+    const bookUrl = (action: string, id = priceBookId) => ({
+      method: 'POST' as const,
+      url: `/api/catalog/price-books/${id}/${action}`,
+      route: `/api/catalog/price-books/:id/${action}`,
+      auth,
+    });
+    await ok(bookUrl('retire'), 200, PriceBookSummarySchema);
+    await problem(bookUrl('retire'), 409, 'CONFLICT');
+    await ok(bookUrl('restore'), 200, PriceBookSummarySchema);
+    await problem(bookUrl('restore', '00000000-0000-7000-8000-000000000000'), 404, 'NOT_FOUND');
     const fresh = await ok(
       { ...upload(), payload: form({ profileId: copy.id }) },
       404,

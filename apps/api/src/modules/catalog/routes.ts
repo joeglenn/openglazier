@@ -15,7 +15,9 @@ import { ImportProfileRules } from '@openglazier/pricing';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { Config } from '../../config.js';
 import { fieldError } from '../../shared/errors.js';
+import { actorOf } from '../../shared/http/auth-hook.js';
 import { sniffImage } from '../../shared/media/sniff.js';
 import type { CatalogService, Resource } from './service.js';
 
@@ -47,7 +49,7 @@ export function crudRoutes<S extends z.ZodObject>(
 
 export async function catalogRoutes(
   app: FastifyInstance,
-  { catalog }: { catalog: CatalogService },
+  { catalog, config }: { catalog: CatalogService; config: Config },
 ): Promise<void> {
   await app.register(multipart, { limits: { fileSize: LOGO_MAX_BYTES, files: 1 } });
   crudRoutes(app, '/api/catalog/suppliers', SupplierInputSchema, catalog.suppliers);
@@ -75,5 +77,11 @@ export async function catalogRoutes(
   });
   r.get('/api/catalog/price-books/:id', { schema: { params: IdParams } }, (req) =>
     catalog.priceBook(req.params.id),
+  );
+  r.post('/api/catalog/price-books/:id/retire', { schema: { params: IdParams } }, (req) =>
+    catalog.retireBook(req.params.id, actorOf(req, config)),
+  );
+  r.post('/api/catalog/price-books/:id/restore', { schema: { params: IdParams } }, (req) =>
+    catalog.restoreBook(req.params.id, actorOf(req, config)),
   );
 }

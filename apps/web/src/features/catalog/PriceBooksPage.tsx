@@ -1,8 +1,21 @@
-import { Badge, Select, Stack, Table, Text, Title } from '@mantine/core';
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Modal,
+  Select,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { priceBookQuery, priceBooksQuery, suppliersQuery } from './api.js';
+import { errorMessage } from '../../api/client.js';
+import { catalogApi, priceBookQuery, priceBooksQuery, suppliersQuery } from './api.js';
 import { lineLabel, priceLabel } from './format.js';
+import { useCatalogMutation } from './RowsTable.js';
 
 /** One supplier's price-book versions and the lines of the one picked (the active one first). */
 export function PriceBooksPage() {
@@ -17,6 +30,15 @@ export function PriceBooksPage() {
     versions.find((b) => b.status === 'active')?.id ??
     versions[0]?.id;
   const book = useQuery({ ...priceBookQuery(bookId ?? ''), enabled: bookId !== undefined });
+  const action = book.data?.status === 'active' ? 'retire' : 'restore';
+  // Fixed when the dialog opens, so the refetch after the change cannot flip its wording.
+  const [confirm, setConfirm] = useState<typeof action | null>(null);
+  const setBook = useCatalogMutation(
+    (v: { id: string; action: typeof action }) => catalogApi.setBook(v.id, v.action),
+    () => {
+      setConfirm(null);
+    },
+  );
 
   if (withBooks.length === 0) {
     return <Text>No price books yet. Import a supplier&apos;s price sheet to make one.</Text>;
@@ -48,6 +70,55 @@ export function PriceBooksPage() {
             Version {book.data.version} {book.data.status}{' '}
             <Badge variant="light">{book.data.lineCount} prices</Badge>
           </Title>
+          {book.data.status !== 'draft' && (
+            <Group>
+              <Button
+                variant="light"
+                color={action === 'retire' ? 'red' : 'blue'}
+                onClick={() => {
+                  setBook.reset();
+                  setConfirm(action);
+                }}
+              >
+                {action === 'retire' ? 'Retire price book' : 'Restore price book'}
+              </Button>
+            </Group>
+          )}
+          <Modal
+            opened={confirm !== null}
+            onClose={() => {
+              setConfirm(null);
+            }}
+            title={`${confirm === 'retire' ? 'Retire' : 'Restore'} version ${String(book.data.version)}?`}
+          >
+            <Stack gap="sm">
+              <Text size="sm">
+                {confirm === 'retire'
+                  ? 'New designs and quote lines stop pricing from it. Saved designs and quotes keep their prices, and you can restore it later.'
+                  : 'New designs and quote lines price from it again. A supplier has one active book, so retire its active one first.'}
+              </Text>
+              {setBook.error && <Alert color="red">{errorMessage(setBook.error)}</Alert>}
+              <Group justify="flex-end">
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    setConfirm(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  color={confirm === 'retire' ? 'red' : 'blue'}
+                  loading={setBook.isPending}
+                  onClick={() => {
+                    if (confirm !== null) setBook.mutate({ id: bookId ?? '', action: confirm });
+                  }}
+                >
+                  {confirm === 'retire' ? 'Retire' : 'Restore'}
+                </Button>
+              </Group>
+            </Stack>
+          </Modal>
           {book.data.minBillable && (
             <Text size="sm">
               Minimum billable area {book.data.minBillable.minSqftQuarters / 4} sq ft per lite,

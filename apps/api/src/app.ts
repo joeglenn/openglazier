@@ -150,7 +150,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     units,
   });
   void app.register(designRoutes, { designs });
-  void app.register(catalogRoutes, { catalog });
+  void app.register(catalogRoutes, { catalog, config });
   void app.register(importRoutes, {
     imports: createImportService(prisma, cpu, storage, clock),
     config,

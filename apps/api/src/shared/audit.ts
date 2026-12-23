@@ -10,6 +10,8 @@ export type AuditAction =
   | 'auth.password.change'
   | 'auth.totp.change'
   | 'pricebook.commit'
+  | 'pricebook.retire'
+  | 'pricebook.restore'
   | 'quote.send'
   | 'quote.revise'
   | 'quote.accept'

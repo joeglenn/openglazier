@@ -46,16 +46,18 @@ Job items that are not designs (D20): a category names the fields an item of it 
 
 The migration seeds five SYNTHETIC categories (Framed shower, Window / door glass, Cabinet glass, Framed storefront, Security screen), each with `width` (length), `height` (length) and `notes` (text). They are editable.
 
-## Price books (read-only)
+## Price books
 
-A price book is one supplier's prices at one `version`. Versions are made only by committing an import; they are never edited. At most one version per supplier is `active`; committing retires the previous one (`retired` versions stay for quotes that used them).
+A price book is one supplier's prices at one `version`. Versions are made only by committing an import; their lines are never edited. At most one version per supplier is `active`; committing retires the previous one (`retired` versions stay for quotes that used them). The owner can also retire the active version (the supplier then has none) and restore a retired one; both are audited (`pricebook.retire`, `pricebook.restore`). Saved designs and quote lines keep their prices; a draft quote line priced from a retired book shows `stale: price-book-changed`.
 
-A supplier whose name starts `SAMPLE – ` (the SAMPLE seed) is a SAMPLE supplier: its prices are made up, and a real book's price always wins over them, and a price they give is flagged `SAMPLE_PRICE` (design.md v1.7, sales.md v1.3).
+A supplier whose name starts `SAMPLE – ` (the SAMPLE seed) is a SAMPLE supplier: its prices are made up, a real book's price always wins over them, and a price they give is flagged `SAMPLE_PRICE` (design.md v1.7, sales.md v1.3).
 
-| Route                          | Response                                                          |
-| ------------------------------ | ----------------------------------------------------------------- |
-| `GET /catalog/price-books`     | `200 PriceBookSummaryDto[]`, newest first; `?supplierId=` filters |
-| `GET /catalog/price-books/:id` | `200 PriceBookDto` (with `lines`) · `404`                         |
+| Route                                   | Response                                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `GET /catalog/price-books`              | `200 PriceBookSummaryDto[]`, newest first; `?supplierId=` filters                                                    |
+| `GET /catalog/price-books/:id`          | `200 PriceBookDto` (with `lines`) · `404`                                                                            |
+| `POST /catalog/price-books/:id/retire`  | `200 PriceBookSummaryDto` (`retired`) · `404` · `409 CONFLICT` (not `active`)                                        |
+| `POST /catalog/price-books/:id/restore` | `200 PriceBookSummaryDto` (`active`) · `404` · `409 CONFLICT` (not `retired`, or the supplier has an active version) |
 
 Line keys follow `packages/pricing`: glass `<glassType>|<thicknessTicks>` (`clear|3048` is 3/8" clear), processes such as `edge:flat-polish` and `notch:hinge`, hardware by SKU.
 
@@ -130,4 +132,4 @@ Parsing is inline in the request (in the CPU pool, so the event loop stays free)
 - v1 (2026-12-23): first version.
 - v1.1 (2026-12-23): item categories.
 - v1.2 (2026-12-23): profile `matrix` layout, `notAvailable`, `per_linin`, `pricePattern`, positional `#n` columns, table `priceUnit`, `pdfRowTolerancePt`, `pdfSpanColumns`; band and family keys; commit `effectiveFrom`.
-- v1.3 (2026-12-23): SAMPLE suppliers (`SAMPLE – ` names) lose every key a real book prices.
+- v1.3 (2026-12-23): `POST /catalog/price-books/:id/retire` and `/restore`; SAMPLE suppliers (`SAMPLE – ` names) lose every key a real book prices.

@@ -293,6 +293,25 @@ export const catalogHandlers: HttpHandler[] = [
       return book ? HttpResponse.json(book) : notFound('Price book');
     }),
   ),
+  ...(['retire', 'restore'] as const).map((action) =>
+    http.post(
+      `/api/catalog/price-books/:id/${action}`,
+      authed((c) => {
+        const book = c.db.books.find((b) => b.id === param(c));
+        if (!book) return notFound('Price book');
+        const [from, to] =
+          action === 'retire' ? (['active', 'retired'] as const) : (['retired', 'active'] as const);
+        if (book.status !== from)
+          return conflict(`This price book is ${book.status}, not ${from}.`);
+        const active = c.db.books.some((b) => b.supplierId === book.supplierId && b.status === to);
+        if (to === 'active' && active) {
+          return conflict('This supplier has an active price book; retire it first.');
+        }
+        book.status = to;
+        return HttpResponse.json(PriceBookSummarySchema.parse(book));
+      }),
+    ),
+  ),
 
   http.post(
     '/api/catalog/import-profiles/check',

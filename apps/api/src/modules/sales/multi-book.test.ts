@@ -1,11 +1,18 @@
-import type { Design, Job, JobItem, PurchaseOrder, Quote } from '@openglazier/contracts';
+import type {
+  Design,
+  Job,
+  JobItem,
+  PriceBookSummary,
+  PurchaseOrder,
+  Quote,
+} from '@openglazier/contracts';
 import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import { SAMPLE_BOOK } from '@openglazier/pricing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import { buildDbTestApp, completeSetup, type DbTestApp } from '../../test-app.js';
 import { seedSampleCatalog } from '../catalog/sample-catalog.js';
-import { first, ownerClient, seedCustomer } from './sales.test-support.js';
+import { codeOf, first, ownerClient, seedCustomer } from './sales.test-support.js';
 
 let db: TestDb;
 let t: DbTestApp;
@@ -74,6 +81,8 @@ const lineOf = async (id: string) =>
   first(first((await api.get<Quote>(`/api/quotes/${id}`)).revision.options).lines);
 const codes = (d: { price: { diagnostics: { code: string }[] } }) =>
   d.price.diagnostics.map((x) => x.code);
+const book = (id: string, action: 'retire' | 'restore') =>
+  api.raw('POST', `/api/catalog/price-books/${id}/${action}`);
 
 describe('quotes price glass and hardware from different suppliers', () => {
   let before: Awaited<ReturnType<typeof showerQuote>>;
@@ -124,5 +133,36 @@ describe('quotes price glass and hardware from different suppliers', () => {
     expect(hw.lines.length).toBeGreaterThan(0);
     expect(hw.lines.every((l) => l.kind === 'hardware')).toBe(true);
     expect([...glass.lines, ...hw.lines].every((l) => BigInt(l.unitCost.cents) > 0n)).toBe(true);
+  });
+
+  it('retire takes a book out of pricing (audited), restore puts it back; never two active per supplier', async () => {
+    const priced = await showerQuote();
+    const res = await book(real.glass.book.id, 'retire');
+    expect([res.statusCode, res.json<PriceBookSummary>().status]).toEqual([200, 'retired']);
+    expect((await lineOf(priced.quote.id)).stale).toBe('price-book-changed');
+    expect((await showerQuote()).line.warnings).toContain('SAMPLE_PRICE');
+    expect(codeOf(await book(real.glass.book.id, 'retire'))).toBe('CONFLICT');
+
+    const v2 = await db.prisma.priceBook.create({
+      data: {
+        supplierId: real.glass.supplier.id,
+        version: 2,
+        status: 'active',
+        effectiveFrom: new Date(),
+      },
+    });
+    const clash = await book(real.glass.book.id, 'restore');
+    expect([clash.statusCode, codeOf(clash)]).toEqual([409, 'CONFLICT']);
+    await db.prisma.priceBook.delete({ where: { id: v2.id } });
+
+    const back = await book(real.glass.book.id, 'restore');
+    expect([back.statusCode, back.json<PriceBookSummary>().status]).toEqual([200, 'active']);
+    expect((await showerQuote()).line.design?.priceBookId).toBe(real.glass.book.id);
+    const logs = await db.prisma.auditLog.findMany({
+      where: { entityId: real.glass.book.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(logs.map((l) => l.action)).toEqual(['pricebook.retire', 'pricebook.restore']);
+    expect((await book('00000000-0000-7000-8000-000000000000', 'retire')).statusCode).toBe(404);
   });
 });

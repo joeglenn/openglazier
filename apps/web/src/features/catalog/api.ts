@@ -72,4 +72,10 @@ export const catalogApi = {
       ...(effectiveFrom !== '' && { body: { effectiveFrom } }),
     }),
   discard: (runId: string) => apiFetch(`/catalog/imports/${runId}/discard`, { method: 'POST' }),
+  /** `retire` takes the active book out of pricing; `restore` makes a retired one active again. */
+  setBook: (id: string, action: 'retire' | 'restore') =>
+    apiFetch(`/catalog/price-books/${id}/${action}`, {
+      method: 'POST',
+      schema: PriceBookSummarySchema,
+    }),
 };
