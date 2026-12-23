@@ -105,7 +105,8 @@ export function solveShower(input: ShowerInput, ctx: SolveContext): DesignResult
 
 export const showerModule: DesignModule<ShowerInput> = {
   id: 'shower',
-  version: 1,
+  // 2: knee-wall clamps sit only on the edges the notch leaves.
+  version: 2,
   inputSchema: ShowerInput,
   templates: () => SHOWER_TEMPLATES,
   solve: solveShower,

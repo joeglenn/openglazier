@@ -100,6 +100,23 @@ describe('placeHardware', () => {
     expect(qty(place(DOOR_PANEL_60), 'CLAMP-A', 'p1')).toBe(6);
   });
 
+  // Knee wall 36" × 4 1/2" on the right: the notch is 4 3/4" wide and 36 1/4" deep (¼" gap each), so
+  // p1 keeps 35 1/4 − 4 3/4 = 30 1/2" of curb edge (2 clamps) and 72 − 36 1/4 = 35 3/4" of wall edge (2).
+  it('a knee-wall panel: clamps only on the edges the notch leaves, counted by their cut length', () => {
+    const knee: ShowerInput = {
+      ...DOOR_PANEL_60,
+      kneeWall: { side: 'right', height: m(36 * IN), thickness: m(4.5 * IN), steps: [] },
+    };
+    const r = place(knee);
+    const clamps = r.fittings.get('p1')?.filter((f) => f.role === 'clamp') ?? [];
+    const bottom = clamps.filter((f) => f.at.y === 0);
+    const wall = clamps.filter((f) => f.at.y > 0);
+    expect(qty(r, 'CLAMP-A', 'p1')).toBe(4);
+    expect([bottom.length, wall.length]).toEqual([2, 2]);
+    expect(bottom.every((f) => f.at.x <= 30.5 * IN)).toBe(true);
+    expect(wall.every((f) => f.at.y >= 36.25 * IN)).toBe(true);
+  });
+
   it('corner: the glass-to-glass joint is clamped once, on the return', () => {
     // p1 47 ½" × 72": curb 3 + left wall 4; r1 35 ½" × 72": curb 2 + 90° joint 4 + right wall 4
     const r = place(CORNER);

@@ -29,11 +29,41 @@ function ends(p: Panel, edge: Edge): readonly [Vec2, Vec2] {
 }
 
 /**
+ * The longest stretch of an outline edge that the panel's notches leave standing, in the edge's own
+ * direction; null when the notches cut the whole edge away.
+ */
+function standing(p: Panel, edge: Edge): readonly [Vec2, Vec2] | null {
+  const [a, b] = ends(p, edge);
+  const notches = p.features.filter((f) => f.kind === 'notch');
+  if (notches.length === 0) return [a, b];
+  const cut = applyFeatures(p.shape, notches, new Map()).shape.outer.vertices;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  const along = (v: Vec2) => ((v.x - a.x) * dx + (v.y - a.y) * dy) / (len * len);
+  // Within a tick of the edge line and between its ends.
+  const on = (v: Vec2) =>
+    Math.abs((v.x - a.x) * dy - (v.y - a.y) * dx) / len <= 1 &&
+    along(v) > -1 / len &&
+    along(v) < 1 + 1 / len;
+  let best: [number, number] | null = null;
+  for (const [i, v] of cut.entries()) {
+    const w = cut[(i + 1) % cut.length];
+    if (!w || !on(v) || !on(w)) continue;
+    const s: [number, number] = [Math.min(along(v), along(w)), Math.max(along(v), along(w))];
+    if (!best || s[1] - s[0] > best[1] - best[0]) best = s;
+  }
+  if (!best) return null;
+  const [s0, s1] = best;
+  const at = (s: number): Vec2 => ({ x: a.x + dx * s, y: a.y + dy * s });
+  return [at(s0), at(s1)];
+}
+
+/**
  * Fittings along an edge: `offset` in from each end (measured up a side edge, across the bottom), or
  * one in the middle. Points snap to ticks so the result stays integer.
  */
-function positions(p: Panel, edge: Edge, n: number, offset: number): Vec2[] {
-  const [a, b] = ends(p, edge);
+function positions(edge: Edge, [a, b]: readonly [Vec2, Vec2], n: number, offset: number): Vec2[] {
   const span = edge === 'bottom' ? b.x - a.x : b.y - a.y;
   const at = (s: number): Vec2 => ({
     x: toTicks(a.x + ((b.x - a.x) * s) / span, 'nearest'),
@@ -90,14 +120,16 @@ export function placeHardware(
     const spec = specFor(role);
     const rule = ctx.rules.placements.find((r) => r.role === role);
     if (!rule) return ruleMissing(diagnostics, `${role} placement rule`);
-    const [a, b] = ends(p, edge);
+    const seg = standing(p, edge);
+    if (!seg) return 0;
+    const [a, b] = seg;
     const length = edge === 'bottom' ? b.x - a.x : b.y - a.y;
     const n =
       (rule.bands.find((band) => length <= band.upToTicks) ?? rule.bands.at(-1))?.count ?? 0;
     if (!spec) return n;
     const key = `${p.id}|${spec.sku}`;
     qty.set(key, { sku: spec.sku, panelId: p.id, qty: (qty.get(key)?.qty ?? 0) + n });
-    const points = positions(p, edge, n, rule.edgeOffsetTicks);
+    const points = positions(edge, seg, n, rule.edgeOffsetTicks);
     fittings.set(p.id, [...(fittings.get(p.id) ?? []), ...points.map((at) => ({ role, at }))]);
     const { cutoutDefId } = spec;
     if (cutoutDefId !== undefined) {

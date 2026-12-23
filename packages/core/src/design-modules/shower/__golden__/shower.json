@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "hashes": {
     "inline-door": "a334e5ecc2d76e97",
     "door-panel": "8043095fa32b3a54",
@@ -7,7 +7,7 @@
     "neo-angle": "2b46f65c5bba6a24",
     "sliding-bypass": "0dd1e7432867111f",
     "sliding-barn": "310ec8154cbb6e6e",
-    "knee-wall-notched": "848530db4e336d70",
+    "knee-wall-notched": "3e96a6fc4865e919",
     "steam-transom": "975252949205952a"
   }
 }

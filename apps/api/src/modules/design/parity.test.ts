@@ -41,7 +41,7 @@ describe('hash parity', () => {
     async (_, input) => {
       const server = await pool.run('design.solve', { moduleId: 'shower', input, ctx: showerCtx });
       const browser = resultHash(solveById('shower', input, showerCtx));
-      expect([server.hash, server.moduleVersion]).toEqual([browser, 1]);
+      expect([server.hash, server.moduleVersion]).toEqual([browser, 2]);
       expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     },
   );

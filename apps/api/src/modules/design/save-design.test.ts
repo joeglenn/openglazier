@@ -151,6 +151,35 @@ describe('design context', () => {
     ]);
   });
 
+  it('a design saved by shower v1 re-solves with its pinned rules and records module version 2', async () => {
+    const knee = DESIGN_MODULES.shower.templates().find((x) => x.id === 'knee-wall-notched');
+    if (!knee) throw new Error('no knee-wall template');
+    const res = await send('POST', '/api/designs', { moduleId: 'shower', input: knee.input });
+    const { id } = res.json<{ id: string }>();
+    // As v1 stored it: its own (wider-gap) rules snapshot, the v1 hash and module version 1.
+    const pinned = {
+      ...SHOWER_DEFAULT_RULES,
+      params: { ...SHOWER_DEFAULT_RULES.params, 'shower.kneeWallGapTicks': IN / 2 },
+    };
+    await db.prisma.design.update({
+      where: { id },
+      data: { rules: pinned, moduleVersion: 1, resultHash: '848530db4e336d70' },
+    });
+    const solved = await send('POST', `/api/designs/${id}/solve`, {});
+    const expected = resultHash(
+      solveById('shower', knee.input, {
+        rules: pinned,
+        catalog: GENERIC_SHOWER_CATALOG,
+        units: 'imperial',
+      }),
+    );
+    expect(solved.json()).toMatchObject({ version: 1, moduleVersion: 2, resultHash: expected });
+    const revision = await db.prisma.designRevision.findFirstOrThrow({
+      where: { designId: id, version: 1 },
+    });
+    expect([revision.moduleVersion, revision.resultHash]).toEqual([2, expected]);
+  });
+
   it('a solve that times out → 422 DESIGN_TIMEOUT problem+json', async () => {
     const slow: CpuPool = {
       run: () => Promise.reject(new CpuTimeoutError('design.solve', 5_000)),
