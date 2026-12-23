@@ -185,3 +185,21 @@ describe('mergeBooks', () => {
     expect(mergeBooks([]).lines).toEqual([]);
   });
 });
+
+describe('hardware finish', () => {
+  const hinge = { targetKind: 'hardware', unit: 'each' } as const;
+  const b = book([
+    { ...hinge, targetKey: 'HINGE', cost: Money.cents(6_500n) },
+    { ...hinge, targetKey: 'HINGE|matte-black', cost: Money.cents(7_200n) },
+  ]);
+  it('a finish the book prices picks its finish-specific key; any other falls back to the SKU', () => {
+    const hw = (finish?: string) =>
+      toPricingInput(
+        result([], [{ sku: 'HINGE', qty: 2, ...(finish === undefined ? {} : { finish }) }]),
+        b,
+      ).hardware;
+    expect(hw('matte-black')).toEqual([{ sku: 'HINGE|matte-black', qty: 2 }]);
+    expect(hw('brushed-brass')).toEqual([{ sku: 'HINGE', qty: 2 }]);
+    expect(hw()).toEqual([{ sku: 'HINGE', qty: 2 }]);
+  });
+});

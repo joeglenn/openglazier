@@ -5,7 +5,7 @@ import type {
   SolveContext,
 } from '../../design-engine/spi.js';
 import { validate } from '../../design-engine/validation.js';
-import { dedupe } from '../shower/module.js';
+import { dedupe, withFinish } from '../shower/module.js';
 import { fitHardware } from './fittings.js';
 import { layoutRun } from './layout.js';
 import { sizePanels, type PlacedPanel } from './panels.js';
@@ -36,25 +36,28 @@ export function solveEntrance(input: EntranceInput, { rules }: SolveContext): De
   const sized = sizePanels(input, run.slots, rules);
   const hw = fitHardware(input, sized.panels, rules);
   const { scene, plan } = entranceScene(hw.panels, input, hw.fittings, rules);
-  return {
-    panels: hw.panels,
-    hardware: hw.bom,
-    labour: labour(hw.panels),
-    diagnostics: dedupe([
-      ...run.diagnostics,
-      ...sized.diagnostics,
-      ...hw.diagnostics,
-      // Measures were checked in layoutRun.
-      ...validate(hw.panels, {
-        rules,
-        hingeRatingGrams: hw.ratings,
-        requiredMeasures: [],
-        measures: [],
-      }),
-    ]),
-    scene,
-    plan,
-  };
+  return withFinish(
+    {
+      panels: hw.panels,
+      hardware: hw.bom,
+      labour: labour(hw.panels),
+      diagnostics: dedupe([
+        ...run.diagnostics,
+        ...sized.diagnostics,
+        ...hw.diagnostics,
+        // Measures were checked in layoutRun.
+        ...validate(hw.panels, {
+          rules,
+          hingeRatingGrams: hw.ratings,
+          requiredMeasures: [],
+          measures: [],
+        }),
+      ]),
+      scene,
+      plan,
+    },
+    input.finish,
+  );
 }
 
 export const entranceModule: DesignModule<EntranceInput> = {

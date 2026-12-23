@@ -39,6 +39,16 @@ export function dedupe(list: readonly Diagnostic[]): Diagnostic[] {
   });
 }
 
+/** The finish onto every hardware line and the scene; no finish leaves the result untouched. */
+export function withFinish(r: DesignResult, finish: string | undefined): DesignResult {
+  if (finish === undefined) return r;
+  return {
+    ...r,
+    hardware: r.hardware.map((l) => ({ ...l, finish })),
+    scene: { ...r.scene, finish },
+  };
+}
+
 function labour(panels: readonly Panel[]): LabourLine[] {
   const minutes = new Map<string, number>();
   for (const p of panels) {
@@ -78,29 +88,32 @@ export function solveShower(input: ShowerInput, ctx: SolveContext): DesignResult
       : []),
   ];
   const { scene, plan } = showerScene(fitted.panels, topo, hw.fittings, rails);
-  return {
-    panels: hw.panels,
-    hardware: [...sized.bom, ...hw.bom, ...(header.line ? [header.line] : [])],
-    labour: labour(hw.panels),
-    diagnostics: dedupe([
-      ...styleDiagnostics,
-      ...topo.diagnostics,
-      ...sized.diagnostics,
-      ...fitted.diagnostics,
-      ...notched.diagnostics,
-      ...hw.diagnostics,
-      ...header.diagnostics,
-      // Measures were checked upstream: topology (missing) and fitToOpening (approximate).
-      ...validate(hw.panels, {
-        rules,
-        hingeRatingGrams: hw.ratings,
-        requiredMeasures: [],
-        measures: [],
-      }),
-    ]),
-    scene,
-    plan,
-  };
+  return withFinish(
+    {
+      panels: hw.panels,
+      hardware: [...sized.bom, ...hw.bom, ...(header.line ? [header.line] : [])],
+      labour: labour(hw.panels),
+      diagnostics: dedupe([
+        ...styleDiagnostics,
+        ...topo.diagnostics,
+        ...sized.diagnostics,
+        ...fitted.diagnostics,
+        ...notched.diagnostics,
+        ...hw.diagnostics,
+        ...header.diagnostics,
+        // Measures were checked upstream: topology (missing) and fitToOpening (approximate).
+        ...validate(hw.panels, {
+          rules,
+          hingeRatingGrams: hw.ratings,
+          requiredMeasures: [],
+          measures: [],
+        }),
+      ]),
+      scene,
+      plan,
+    },
+    input.finish,
+  );
 }
 
 export const showerModule: DesignModule<ShowerInput> = {

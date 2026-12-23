@@ -35,6 +35,13 @@ export const SAMPLE_BOOK: PriceBook = {
     line('hardware', 'GENERIC-PULL', 'each', 4_495n),
     line('hardware', 'GENERIC-HEADER', 'linft', 1_200n),
     line('hardware', 'GENERIC-TRACK', 'linft', 2_100n),
+    // Finish variants (`<sku>|<finish>`); a finish with no line here prices as the plain SKU.
+    line('hardware', 'GENERIC-HINGE|matte-black', 'each', 7_200n),
+    line('hardware', 'GENERIC-HINGE|brushed-brass', 'each', 8_400n),
+    line('hardware', 'GENERIC-CLAMP|matte-black', 'each', 2_000n),
+    line('hardware', 'GENERIC-CLAMP|brushed-brass', 'each', 2_350n),
+    line('hardware', 'GENERIC-PULL|matte-black', 'each', 4_995n),
+    line('hardware', 'GENERIC-PULL|brushed-brass', 'each', 5_850n),
     // Entrance and partition hardware (entrance module).
     line('glass', 'clear|6096', 'sqft', 3_980n),
     line('process', 'notch:patch', 'each', 2_200n),

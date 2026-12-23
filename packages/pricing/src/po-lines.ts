@@ -1,7 +1,7 @@
 import type { DesignResult, Panel } from '@openglazier/core/design-engine';
 import { formatCut, Money, type UnitSystem } from '@openglazier/core/units';
 import { TICKS_PER_FOOT } from './area.js';
-import { toPricingInput } from './from-design.js';
+import { hardwareKey, toPricingInput } from './from-design.js';
 import { priceDesign, type PriceOptions } from './price-design.js';
 import type { PriceBook } from './types.js';
 
@@ -79,13 +79,19 @@ export function poLinesFromDesign(
     });
   }
   if (opts.kinds.includes('hardware')) {
-    const qty = new Map<string, { sku: string; lengthTicks: number | undefined; qty: number }>();
+    const qty = new Map<
+      string,
+      { sku: string; label: string; lengthTicks: number | undefined; qty: number }
+    >();
     for (const l of r.hardware) {
-      const k = `${l.sku}|${String(l.lengthTicks)}`;
-      const q = qty.get(k) ?? { sku: l.sku, lengthTicks: l.lengthTicks, qty: 0 };
+      const sku = hardwareKey(l, book);
+      // A finish the book has no SKU for still reaches the supplier, in the description.
+      const label = l.finish !== undefined && sku === l.sku ? `${sku} ${l.finish}` : sku;
+      const k = `${label}|${String(l.lengthTicks)}`;
+      const q = qty.get(k) ?? { sku, label, lengthTicks: l.lengthTicks, qty: 0 };
       qty.set(k, { ...q, qty: q.qty + l.qty });
     }
-    for (const { sku, lengthTicks, qty: n } of qty.values()) {
+    for (const { sku, label, lengthTicks, qty: n } of qty.values()) {
       const price = book.lines.find((l) => l.targetKind === 'hardware' && l.targetKey === sku);
       const feet =
         price?.unit === 'linft' && lengthTicks !== undefined
@@ -93,7 +99,7 @@ export function poLinesFromDesign(
           : 1;
       out.push({
         kind: 'hardware',
-        description: lengthTicks === undefined ? sku : `${sku} × ${cut(lengthTicks)}`,
+        description: lengthTicks === undefined ? label : `${label} × ${cut(lengthTicks)}`,
         qty: n * opts.itemQty,
         unitCost: price ? price.cost.mulFrac(BigInt(feet), 1n) : Money.zero(),
         sku,

@@ -35,7 +35,7 @@ A new design snapshots every supplier's **active** price book (like `rules`), an
 | `warnings`    | array             | `{ code: "MISSING_PRICE", key }` per glass, process or SKU key the books lack; `{ code: "MARGIN_BELOW_MIN", marginBp, minBp }`. |
 | `diagnostics` | Diagnostic[]      | `CATALOG_SAMPLE` (info); `PRICE_FAILED` (error) when a book line cannot price the design (cost and sell are then 0).            |
 
-Keys follow `toPricingInput` in `packages/pricing`: glass `<type>|<thicknessTicks>`, `edge:<kind>` with the cut outline's length, `hole:upto-1in` / `hole:1in-2in` / `hole:over-2in`, `notch:<id stem>` (`notch:knee-wall`), `cutout:<defId>`, `clip:corner`, hardware by SKU (a lin-ft SKU buys whole feet of each cut piece).
+Keys follow `toPricingInput` in `packages/pricing`: glass `<type>|<thicknessTicks>`, `edge:<kind>` with the cut outline's length, `hole:upto-1in` / `hole:1in-2in` / `hole:over-2in`, `notch:<id stem>` (`notch:knee-wall`), `cutout:<defId>`, `clip:corner`, hardware by SKU (a lin-ft SKU buys whole feet of each cut piece); a hardware line with a `finish` buys `<sku>|<finish>` when the books price that key, else the plain SKU.
 
 ## Hash parity
 

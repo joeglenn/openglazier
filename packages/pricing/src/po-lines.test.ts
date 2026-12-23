@@ -163,3 +163,20 @@ describe('poLinesFromDesign', () => {
     ]);
   });
 });
+
+describe('poLinesFromDesign: hardware finish', () => {
+  it('a priced finish orders its own SKU; an unpriced one keeps the finish in the description', () => {
+    const r: DesignResult = {
+      ...DOOR_PANEL,
+      hardware: [
+        { sku: 'GENERIC-HINGE', panelId: 'd1', qty: 2, finish: 'matte-black' },
+        { sku: 'GENERIC-PULL', panelId: 'd1', qty: 1, finish: 'oil-rubbed-bronze' },
+      ],
+    };
+    const hw = poLinesFromDesign(r, SAMPLE_BOOK, { ...BOTH, kinds: ['hardware'] });
+    expect(hw.map((l) => [l.sku, l.description, l.unitCost.toJSON().cents])).toEqual([
+      ['GENERIC-HINGE|matte-black', 'GENERIC-HINGE|matte-black', '7200'],
+      ['GENERIC-PULL', 'GENERIC-PULL oil-rubbed-bronze', '4495'],
+    ]);
+  });
+});

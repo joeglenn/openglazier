@@ -72,8 +72,9 @@ export function pickingList(
   for (const { result, qty } of designs) {
     for (const h of result.hardware) {
       const lengthTicks = h.lengthTicks ?? null;
-      const key = `${h.sku}\u0000${String(lengthTicks)}`;
-      const row = rows.get(key) ?? { sku: h.sku, qty: 0, lengthTicks };
+      const sku = h.finish === undefined ? h.sku : `${h.sku} ${h.finish}`;
+      const key = `${sku}\u0000${String(lengthTicks)}`;
+      const row = rows.get(key) ?? { sku, qty: 0, lengthTicks };
       row.qty += h.qty * qty;
       rows.set(key, row);
     }

@@ -429,7 +429,7 @@ function Bom({ result, units }: { result: DesignResult; units: UnitSystem }) {
           {result.hardware.map((l, i) => (
             // A design may list the same SKU twice (a wall bracket at each end).
             <Table.Tr key={`${l.sku}|${l.panelId ?? ''}|${String(i)}`}>
-              <Table.Td>{l.sku}</Table.Td>
+              <Table.Td>{l.finish === undefined ? l.sku : `${l.sku} · ${l.finish}`}</Table.Td>
               <Table.Td>{l.qty}</Table.Td>
               <Table.Td>{l.panelId ?? ''}</Table.Td>
               {lengths && (

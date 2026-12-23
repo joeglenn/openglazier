@@ -156,4 +156,21 @@ describe('shower module', () => {
       { numRuns: 300 },
     );
   });
+
+  it('a hardware finish rides on every hardware line and the scene; no finish adds nothing', () => {
+    const plain = solveById('shower', template('sliding-bypass'), ctx);
+    expect(plain.hardware.some((l) => 'finish' in l)).toBe(false);
+    expect('finish' in plain.scene).toBe(false);
+    const black = solveById(
+      'shower',
+      { ...template('sliding-bypass'), finish: 'matte-black' },
+      ctx,
+    );
+    expect(black.hardware.length).toBeGreaterThan(0);
+    expect(black.hardware.every((l) => l.finish === 'matte-black')).toBe(true);
+    expect(black.scene.finish).toBe('matte-black');
+    expect(errors({ ...template('door-panel'), finish: 'gold-leaf' }).map((d) => d.code)).toEqual([
+      'INPUT_INVALID',
+    ]);
+  });
 });

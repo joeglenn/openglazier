@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_COORD_TICKS } from '../../geometry/types.js';
-import { MeasureInput } from '../shower/schema.js';
+import { HardwareFinish, MeasureInput } from '../shower/schema.js';
 
 const size = z.int().positive().max(MAX_COORD_TICKS);
 const id = z.string().min(1);
@@ -39,6 +39,7 @@ export const EntranceInput = z
     fins: z.array(Fin).max(20).default([]),
     /** For fixed lites and the transom. */
     fixing: z.enum(['u-channel', 'clamps']).default('u-channel'),
+    finish: HardwareFinish,
     edgework: z.enum(['flat-polish', 'pencil']).default('flat-polish'),
   })
   .refine(

@@ -42,6 +42,7 @@ import {
   type Draft,
   type Start,
 } from './designer-shell.js';
+import { FinishSelect } from './finish.js';
 import { addElement, fieldsOf, moveElement, removeElement, setField } from './entrance-form.js';
 import { nextId } from './flat-form.js';
 
@@ -339,6 +340,12 @@ function GlassInputs({ d, units }: { d: Draft<EntranceInput>; units: UnitSystem 
         onChange={(v) => {
           if (v !== null)
             setInput((i) => ({ ...i, glass: { ...i.glass, thicknessTicks: Number(v) } }));
+        }}
+      />
+      <FinishSelect
+        value={input.finish}
+        onChange={(finish) => {
+          setInput((i) => ({ ...i, finish }));
         }}
       />
       <Pick

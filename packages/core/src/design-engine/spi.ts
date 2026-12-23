@@ -41,6 +41,8 @@ export interface BomLine {
   readonly lengthTicks?: number;
   /** A cut piece: its plan mark and the mitre at each end, tenths of a degree off square. */
   readonly cut?: { readonly mark: string; readonly mitreDeciDeg: readonly [number, number] };
+  /** The hardware finish the design asked for; pricing picks `<sku>|<finish>` when the book has it. */
+  readonly finish?: string;
 }
 
 export interface LabourLine {
@@ -55,6 +57,8 @@ export interface SceneFitting {
 }
 
 export interface SceneGraph {
+  /** The hardware finish, for the fittings' colour; omitted = the style's own (chrome). */
+  readonly finish?: string;
   readonly panels: readonly {
     readonly panelId: string;
     readonly transform: readonly number[]; // 4×4 column-major, inches

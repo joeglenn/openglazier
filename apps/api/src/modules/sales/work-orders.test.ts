@@ -57,6 +57,16 @@ describe('work orders', () => {
       { sku: 'HINGE', qty: 5, lengthTicks: null },
       { sku: 'TRACK', qty: 1, lengthTicks: 200 },
     ]);
+    // A finish is its own row: the installer picks matte-black hinges, not chrome ones.
+    expect(
+      pickingList([
+        { result: { hardware: [{ sku: 'HINGE', qty: 2, finish: 'matte-black' }] }, qty: 1 },
+        { result: { hardware: [{ sku: 'HINGE', qty: 1 }] }, qty: 1 },
+      ]),
+    ).toEqual([
+      { sku: 'HINGE matte-black', qty: 2, lengthTicks: null },
+      { sku: 'HINGE', qty: 1, lengthTicks: null },
+    ]);
   });
 
   it('create → WO-000001 DRAFT for every item; issue → ISSUED, diary + audit; complete → COMPLETED', async () => {

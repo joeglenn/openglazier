@@ -36,11 +36,23 @@ const step = z.object({ height: MeasureInput, thickness: MeasureInput });
 
 export const NIB_CORNERS = ['bottom-left', 'bottom-right', 'top-right', 'top-left'] as const;
 
+export const HARDWARE_FINISHES = [
+  'polished-chrome',
+  'brushed-nickel',
+  'polished-nickel',
+  'matte-black',
+  'brushed-brass',
+  'oil-rubbed-bronze',
+] as const;
+/** Omitted: the hardware style's own finish (the generic style is polished chrome). */
+export const HardwareFinish = z.enum(HARDWARE_FINISHES).optional();
+
 export const ShowerInput = z.object({
   layout: z.enum(['inline', 'corner-90', 'neo-angle', 'custom']),
   system: z.enum(['frameless', 'semi-frameless', 'sliding-bypass', 'sliding-barn']),
   glass: z.object({ type: id, thicknessTicks: size }),
   hardwareStyleId: z.string().optional(),
+  finish: HardwareFinish,
   /** In plan order, left to right, facing the shower. */
   elements: z
     .array(ShowerElement)

@@ -232,3 +232,25 @@ describe('buildScene', () => {
     expect(size(box('fitting:spigot:p1:1').geometry)).toMatchObject({ x: 2, y: 8 });
   });
 });
+
+describe('hardware finish', () => {
+  const metal = (finish?: string) => {
+    const r: DesignResult = {
+      ...result20x30,
+      scene: {
+        ...result20x30.scene,
+        ...(finish === undefined ? {} : { finish }),
+        rails: [{ role: 'header', from: { x: 0, y: 0 }, to: { x: 20 * IN, y: 0 }, heightTicks: 0 }],
+      },
+    };
+    const o = buildScene(r, 'colour').getObjectByName('rail:header:0');
+    if (!(o instanceof THREE.Mesh)) throw new Error('no rail');
+    return (o.material as THREE.MeshStandardMaterial).color.getHex();
+  };
+  it('the metal colour follows the finish; none or unknown stays chrome', () => {
+    expect(metal()).toBe(0xc0c4c8);
+    expect(metal('nonsense')).toBe(0xc0c4c8);
+    expect(metal('matte-black')).not.toBe(metal());
+    expect(metal('brushed-brass')).not.toBe(metal('matte-black'));
+  });
+});

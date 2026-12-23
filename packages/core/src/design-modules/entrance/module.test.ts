@@ -224,4 +224,11 @@ describe('entrance module', () => {
       { numRuns: 300 },
     );
   });
+
+  it('a hardware finish rides on the entrance hardware too', () => {
+    const r = solve({ ...DOOR_2_SIDELITES_TRANSOM, finish: 'brushed-brass' });
+    expect(r.hardware.length).toBeGreaterThan(0);
+    expect(r.hardware.every((l) => l.finish === 'brushed-brass')).toBe(true);
+    expect(r.scene.finish).toBe('brushed-brass');
+  });
 });

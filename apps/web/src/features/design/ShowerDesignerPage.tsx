@@ -25,6 +25,7 @@ import {
   useOpenSaved,
   type Start,
 } from './designer-shell.js';
+import { FinishSelect } from './finish.js';
 import { fieldsOf, setField, type ShowerSection } from './shower-form.js';
 
 const TEMPLATES = DESIGN_MODULES.shower.templates();
@@ -130,6 +131,14 @@ function Designer({
                           allowDeselect={false}
                           onChange={(v) => {
                             if (v !== null) setInput((i) => ({ ...i, hardwareStyleId: v }));
+                          }}
+                        />
+                      )}
+                      {section === 'hardware' && (
+                        <FinishSelect
+                          value={input.finish}
+                          onChange={(finish) => {
+                            setInput((i) => ({ ...i, finish }));
                           }}
                         />
                       )}

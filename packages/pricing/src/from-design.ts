@@ -1,4 +1,4 @@
-import type { DesignResult, Panel } from '@openglazier/core/design-engine';
+import type { BomLine, DesignResult, Panel } from '@openglazier/core/design-engine';
 import { applyFeatures, area, edgeLengths, perimeter } from '@openglazier/core/geometry';
 import { TICKS_PER_FOOT } from './area.js';
 import type { GlassPiece, PricingInput } from './price-design.js';
@@ -85,6 +85,12 @@ function processes(p: Panel, cutPerimeter: number, resolve: Resolve): GlassPiece
   return out;
 }
 
+/** The book's key for a hardware line: `<sku>|<finish>` when the book prices that finish, else the SKU. */
+export function hardwareKey(l: BomLine, book: PriceBook): string {
+  const key = l.finish === undefined ? l.sku : `${l.sku}|${l.finish}`;
+  return book.lines.some((b) => b.targetKind === 'hardware' && b.targetKey === key) ? key : l.sku;
+}
+
 /**
  * A solved design as priceable quantities. Glass is the cut outline (notches, clips and holes off);
  * `book` says which hardware is bought by the lin ft, so a cut piece buys whole feet.
@@ -114,11 +120,12 @@ export function toPricingInput(r: DesignResult, book: PriceBook): PricingInput {
   });
   const hardware = new Map<string, number>();
   for (const l of r.hardware) {
+    const sku = hardwareKey(l, book);
     const qty =
-      linft.has(l.sku) && l.lengthTicks !== undefined
+      linft.has(sku) && l.lengthTicks !== undefined
         ? l.qty * Math.ceil(l.lengthTicks / TICKS_PER_FOOT)
         : l.qty;
-    hardware.set(l.sku, (hardware.get(l.sku) ?? 0) + qty);
+    hardware.set(sku, (hardware.get(sku) ?? 0) + qty);
   }
   return {
     glass,
