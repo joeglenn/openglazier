@@ -1,5 +1,6 @@
 import {
   PoLineWriteSchema,
+  PoReceiveSchema,
   PoStatusSchema,
   PurchaseOrderCreateSchema,
   PurchaseOrderUpdateSchema,
@@ -9,7 +10,8 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requireSession } from '../../../shared/http/auth-hook.js';
+import type { Config } from '../../../config.js';
+import { actorOf, requireSession } from '../../../shared/http/auth-hook.js';
 import type { PurchaseOrderService } from '../application/purchase-orders.js';
 
 const params = z.object({ id: z.uuid() });
@@ -18,7 +20,7 @@ const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() }
 /** docs/contracts/procurement.md v1. */
 export function procurementRoutes(
   app: FastifyInstance,
-  { pos }: { pos: PurchaseOrderService },
+  { pos, config }: { pos: PurchaseOrderService; config: Config },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -75,4 +77,36 @@ export function procurementRoutes(
     { schema: { params, body: SelfCheckWriteSchema } },
     (req) => pos.setSelfCheck(req.params.id, req.body),
   );
+
+  r.post('/api/purchase-orders/:id/send', { schema: { params, body: VersionSchema } }, (req) =>
+    pos.send(req.params.id, req.body.version, actorOf(req, config)),
+  );
+  r.post(
+    '/api/purchase-orders/:id/acknowledge',
+    { schema: { params, body: VersionSchema } },
+    (req) => pos.acknowledge(req.params.id, req.body.version),
+  );
+  r.post('/api/purchase-orders/:id/receive', { schema: { params, body: PoReceiveSchema } }, (req) =>
+    pos.receive(req.params.id, req.body, actorOf(req, config)),
+  );
+  r.post('/api/purchase-orders/:id/cancel', { schema: { params, body: VersionSchema } }, (req) =>
+    pos.cancel(req.params.id, req.body.version, actorOf(req, config)),
+  );
+  r.get('/api/purchase-orders/:id/pdf', { schema: { params } }, async (req, reply) => {
+    const { bytes, filename } = await pos.pdf(req.params.id);
+    return reply
+      .type('application/pdf')
+      .header('content-disposition', `inline; filename="${filename}"`)
+      .header('cache-control', 'private, no-store')
+      .header('x-content-type-options', 'nosniff')
+      .send(Buffer.from(bytes));
+  });
+  r.get('/api/purchase-orders/:id/dxf', { schema: { params } }, async (req, reply) => {
+    const { text, filename } = await pos.dxf(req.params.id);
+    return reply
+      .type('application/dxf')
+      .header('content-disposition', `attachment; filename="${filename}"`)
+      .header('cache-control', 'private, no-store')
+      .send(text);
+  });
 }

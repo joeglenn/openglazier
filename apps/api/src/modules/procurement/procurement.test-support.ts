@@ -1,4 +1,10 @@
-import type { Job, PurchaseOrder, Quote } from '@openglazier/contracts';
+import {
+  jobStatus,
+  type Job,
+  type JobProgress,
+  type PurchaseOrder,
+  type Quote,
+} from '@openglazier/contracts';
 import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import type { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll } from 'vitest';
@@ -100,6 +106,41 @@ export async function acceptQuote(
   });
   await prisma.quote.update({ where: { id: q.id }, data: { status: 'ACCEPTED' } });
   return quote;
+}
+
+/** The job's derived status, read from `v_job_progress` (sales' repo is not ours to import). */
+export async function autoStatus(prisma: PrismaClient, jobId: string): Promise<string> {
+  const [row] = await prisma.$queryRaw<Record<string, Date | null>[]>`
+    SELECT created_at AS "createdAt", closed_at AS "closedAt", quote_sent_at AS "quoteSentAt",
+      accepted_at AS "acceptedAt", measured_at AS "measuredAt", ordered_at AS "orderedAt",
+      all_acknowledged_at AS "allAcknowledgedAt", materials_ready_at AS "materialsReadyAt",
+      installed_at AS "installedAt", invoiced_at AS "invoicedAt", paid_at AS "paidAt",
+      invoice_overdue_since AS "invoiceOverdueSince"
+    FROM v_job_progress WHERE job_id = ${jobId}::uuid`;
+  if (row === undefined) throw new Error(`no progress for job ${jobId}`);
+  const p = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v?.toISOString() ?? null]));
+  return jobStatus(p as unknown as JobProgress).status;
+}
+
+/** A job with `bodies`, its PO to Prairie ticked and sent. */
+export async function sentPo(
+  api: Api,
+  prisma: PrismaClient,
+  supplierId: string,
+  bodies: readonly (object | null)[] = [DESIGN_BODY],
+) {
+  const { job, items } = await seedJob(api, prisma, bodies);
+  const draft = await api.post<PurchaseOrder>(`/api/jobs/${job.id}/purchase-orders`, {
+    supplierId,
+  });
+  const ticked = await api.put<PurchaseOrder>(`/api/purchase-orders/${draft.id}/self-check`, {
+    version: draft.version,
+    ...TICKED,
+  });
+  const { po } = await api.post<{ po: PurchaseOrder }>(`/api/purchase-orders/${draft.id}/send`, {
+    version: ticked.version,
+  });
+  return { job, items, po };
 }
 
 export const linesOf = (po: PurchaseOrder, kind: string) => po.lines.filter((l) => l.kind === kind);

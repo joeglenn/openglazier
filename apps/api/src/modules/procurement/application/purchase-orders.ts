@@ -1,29 +1,56 @@
 import type {
   PoLineWrite,
+  PoReceive,
+  PoSendResult,
   PoStatus,
   PurchaseOrder,
   PurchaseOrderCreate,
   PurchaseOrderSummary,
   PurchaseOrderUpdate,
+  SelfCheck,
   SelfCheckWrite,
 } from '@openglazier/contracts';
+import { GENERIC_SHOWER_CATALOG } from '@openglazier/core/design-modules';
 import type { UnitSystem } from '@openglazier/core/units';
+import { purchaseOrderHtml } from '@openglazier/documents';
 import { poLinesFromDesign, type PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
+import { audit, type Actor } from '../../../shared/audit.js';
+import type { CpuPool } from '../../../shared/cpu/cpu-pool.js';
 import type { Tx } from '../../../shared/db/prisma.js';
+import { transition } from '../../../shared/domain/state-machine.js';
 import { NotFoundError, fieldError } from '../../../shared/errors.js';
+import type { PdfRenderer } from '../../../shared/pdf/pdf-renderer.js';
+import type { ObjectStorage } from '../../../shared/storage/object-storage.js';
 import { next } from '../../account/numbering.js';
 import type { DesignService } from '../../design/index.js';
+import { addEntry } from '../../diary/index.js';
 import { acceptedOption } from '../../sales/application/accepted.js';
-import { lineStale, PoLockedError, todayIn } from '../domain/purchase-order.js';
+import { companyBranding } from '../../sales/application/links.js';
+import {
+  ApproximateMeasureError,
+  designHasErrors,
+  lineStale,
+  ORDERED_STATUSES,
+  overReceived,
+  PO_FLOW,
+  poEmpty,
+  PoLockedError,
+  selfCheckComplete,
+  selfCheckIncomplete,
+  stalePo,
+  todayIn,
+} from '../domain/purchase-order.js';
 import {
   guard,
   loadPo,
+  lockPo,
   overdueWhere,
   PO_INCLUDE,
   pinnedPanel,
   toPo,
   toSummary,
+  type PoRow,
 } from '../infrastructure/po.repo.js';
 
 export interface PurchaseOrderDeps {
@@ -32,6 +59,9 @@ export interface PurchaseOrderDeps {
   readonly activeBooks: () => Promise<readonly PriceBook[]>;
   readonly units: () => Promise<UnitSystem>;
   readonly clock: () => Date;
+  readonly cpu: CpuPool;
+  readonly storage: ObjectStorage;
+  readonly pdf: PdfRenderer;
 }
 
 export interface PoListFilter {
@@ -52,11 +82,27 @@ export interface PurchaseOrderService {
   removeLine(lineId: string, version: number): Promise<PurchaseOrder>;
   refreshLine(lineId: string, version: number): Promise<PurchaseOrder>;
   setSelfCheck(id: string, body: SelfCheckWrite): Promise<PurchaseOrder>;
+  send(id: string, version: number, actor: Actor): Promise<PoSendResult>;
+  acknowledge(id: string, version: number): Promise<PurchaseOrder>;
+  receive(id: string, body: PoReceive, actor: Actor): Promise<PurchaseOrder>;
+  cancel(id: string, version: number, actor: Actor): Promise<PurchaseOrder>;
+  pdf(id: string): Promise<{ bytes: Uint8Array; filename: string }>;
+  dxf(id: string): Promise<{ text: string; filename: string }>;
 }
 
 type LineData = Omit<Prisma.PoLineUncheckedCreateInput, 'poId'>;
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
+// shortcut: the SYNTHETIC generic cutouts, as the design context draws them; take them from the
+// design's catalogue snapshot when designs pin one.
+const CUTOUTS = GENERIC_SHOWER_CATALOG.cutouts;
+
+const mailtoOf = (po: PurchaseOrder): string | null =>
+  po.supplierEmail === null
+    ? null
+    : `mailto:${po.supplierEmail}?subject=${encodeURIComponent(po.number)}&body=${encodeURIComponent(
+        `Please supply purchase order ${po.number}. The PDF and the DXF are attached.`,
+      )}`;
 const noBook = (supplierId: string): PriceBook => ({ id: '', supplierId, version: 0, lines: [] });
 
 /** Today in the company timezone, for `overdue`. */
@@ -189,6 +235,37 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
     });
   }
 
+  /** The server's own check of every design line; the self-check box is never trusted alone. */
+  async function checkDesigns(lines: PoRow['lines']): Promise<void> {
+    const ids = [...new Set(lines.flatMap((l) => (l.designId === null ? [] : [l.designId])))];
+    const designs = new Map(
+      await Promise.all(ids.map(async (id) => [id, await deps.designs.get(id)] as const)),
+    );
+    const pinned = lines.flatMap((l, i) => {
+      const d = l.designId === null ? undefined : designs.get(l.designId);
+      return d === undefined ? [] : [{ l, i, d }];
+    });
+    if (pinned.some(({ l, d }) => d.resultHash !== l.designResultHash)) throw lineStale();
+    const having = (pred: (c: { severity: string; code: string }) => boolean) =>
+      pinned.filter(({ d }) => d.result.diagnostics.some(pred));
+    if (having((c) => c.severity === 'error').length > 0) throw designHasErrors();
+    const approximate = having((c) => c.code === 'MEASURE_APPROXIMATE').map(({ i }) => i);
+    if (approximate.length > 0) throw new ApproximateMeasureError(approximate);
+  }
+
+  /** Status moves that stand alone: version guard, the transition, the row, diary and audit. */
+  async function move(
+    id: string,
+    version: number,
+    run: (tx: Tx, po: PoRow) => Promise<unknown>,
+  ): Promise<PurchaseOrder> {
+    return prisma.$transaction(async (tx) => {
+      await guard(tx, id, version);
+      await run(tx, await loadPo(tx, id));
+      return view(id, tx);
+    });
+  }
+
   async function lineOf(lineId: string) {
     const l = await prisma.poLine.findUnique({
       where: { id: lineId },
@@ -311,6 +388,151 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
         (tx) => tx.purchaseOrder.update({ where: { id }, data: { selfCheck: check } }),
         { keepSelfCheck: true },
       );
+    },
+
+    async send(id, version, actor) {
+      return prisma.$transaction(async (tx) => {
+        await guard(tx, id, version);
+        const po = await loadPo(tx, id);
+        const status = transition(PO_FLOW, po.status as PoStatus, 'send');
+        if (po.lines.length === 0) throw poEmpty();
+        // Our own column, written from SelfCheck.
+        if (!selfCheckComplete(po.selfCheck as SelfCheck | null)) throw selfCheckIncomplete();
+        await checkDesigns(po.lines);
+        await tx.purchaseOrder.update({ where: { id }, data: { status, sentAt: clock() } });
+        const sent = await view(id, tx);
+        if (po.jobId !== null) {
+          await addEntry(tx, {
+            jobId: po.jobId,
+            kind: 'system',
+            body: `PO ${po.number} sent to ${po.supplier.name}`,
+          });
+        }
+        await audit(tx, {
+          action: 'po.send',
+          entity: 'PurchaseOrder',
+          entityId: id,
+          diff: { total: sent.total.cents },
+          ...actor,
+        });
+        return { po: sent, mailto: mailtoOf(sent) };
+      });
+    },
+
+    acknowledge: (id, version) =>
+      move(id, version, (tx, po) =>
+        tx.purchaseOrder.update({
+          where: { id },
+          data: {
+            status: transition(PO_FLOW, po.status as PoStatus, 'acknowledge'),
+            acknowledgedAt: po.acknowledgedAt ?? clock(),
+          },
+        }),
+      ),
+
+    // Absolute quantities: a replay (double click, second tab) finds nothing to change and is a
+    // no-op whatever its version; only a receive that changes something needs the current one.
+    async receive(id, { version, lines }, actor) {
+      return prisma.$transaction(async (tx) => {
+        await lockPo(tx, id);
+        const po = await loadPo(tx, id);
+        const status = po.status as PoStatus;
+        const changed = lines.flatMap((r, i) => {
+          const l = po.lines.find((x) => x.id === r.lineId);
+          if (l === undefined)
+            throw fieldError(`lines.${String(i)}.lineId`, 'Choose a line of this purchase order');
+          if (r.receivedQty > l.qty) throw overReceived();
+          const cost =
+            r.actualUnitCost === undefined ? l.actualUnitCostCents : BigInt(r.actualUnitCost.cents);
+          return r.receivedQty === l.receivedQty && cost === l.actualUnitCostCents
+            ? []
+            : [{ id: l.id, receivedQty: r.receivedQty, actualUnitCostCents: cost }];
+        });
+        if (changed.length === 0 && ORDERED_STATUSES.includes(status)) return view(id, tx);
+        if (po.version !== version) throw stalePo(id);
+        const qty = new Map(po.lines.map((l) => [l.id, l.receivedQty]));
+        for (const c of changed) qty.set(c.id, c.receivedQty);
+        const all = po.lines.every((l) => qty.get(l.id) === l.qty);
+        // A RECEIVED PO still takes actual-cost corrections.
+        const to =
+          status === 'RECEIVED' && all
+            ? status
+            : transition(PO_FLOW, status, all ? 'receive-all' : 'receive-part');
+        for (const { id: lineId, ...data } of changed) {
+          await tx.poLine.update({ where: { id: lineId }, data });
+        }
+        const now = clock();
+        await tx.purchaseOrder.update({
+          where: { id },
+          data: {
+            status: to,
+            version: { increment: 1 },
+            acknowledgedAt: po.acknowledgedAt ?? now,
+            receivedAt: to === 'RECEIVED' ? (po.receivedAt ?? now) : null,
+          },
+        });
+        if (to === 'RECEIVED' && status !== 'RECEIVED' && po.jobId !== null) {
+          await addEntry(tx, {
+            jobId: po.jobId,
+            kind: 'system',
+            body: `PO ${po.number}: all lines received`,
+          });
+        }
+        await audit(tx, {
+          action: 'po.receive',
+          entity: 'PurchaseOrder',
+          entityId: id,
+          diff: { lines: changed.map((c) => ({ lineId: c.id, receivedQty: c.receivedQty })) },
+          ...actor,
+        });
+        return view(id, tx);
+      });
+    },
+
+    cancel: (id, version, actor) =>
+      move(id, version, async (tx, po) => {
+        const status = transition(PO_FLOW, po.status as PoStatus, 'cancel');
+        await tx.purchaseOrder.update({ where: { id }, data: { status } });
+        if (po.jobId !== null) {
+          await addEntry(tx, {
+            jobId: po.jobId,
+            kind: 'system',
+            body: `PO ${po.number} cancelled`,
+          });
+        }
+        await audit(tx, { action: 'po.cancel', entity: 'PurchaseOrder', entityId: id, ...actor });
+      }),
+
+    async pdf(id) {
+      const row = await loadPo(prisma, id);
+      const po = toPo(row, await companyToday(prisma, clock()));
+      const opts = { units: await deps.units(), showCutouts: true, cutouts: CUTOUTS };
+      const drawings = new Map<string, string>();
+      for (const l of row.lines) {
+        const panel = pinnedPanel(l);
+        if (l.kind === 'glass' && panel !== null) {
+          drawings.set(l.id, await deps.cpu.run('svg.draw', { panel, opts }));
+        }
+      }
+      const html = purchaseOrderHtml(po, await companyBranding(prisma, deps.storage), {
+        site: row.job?.site?.address ?? null,
+        drawings,
+      });
+      return { bytes: await deps.pdf.render(html), filename: `${po.number}.pdf` };
+    },
+
+    async dxf(id) {
+      const row = await loadPo(prisma, id);
+      // Labelled by PO line number, so two designs' "p1" stay apart on the sheet.
+      const panels = row.lines.flatMap((l, i) => {
+        const p = pinnedPanel(l);
+        return l.kind === 'glass' && p !== null ? [{ ...p, id: `L${String(i + 1)} ${p.id}` }] : [];
+      });
+      const text = await deps.cpu.run('dxf.write', {
+        panels,
+        opts: { includeCutouts: true, cutouts: CUTOUTS },
+      });
+      return { text, filename: `${row.number}.dxf` };
     },
   };
 }

@@ -85,8 +85,10 @@ import {
   PortalDeclineSchema,
   PortalQuestionSchema,
   PortalQuoteSchema,
+  PoSendResultSchema,
   PurchaseOrderSchema,
   PurchaseOrderSummarySchema,
+  type PurchaseOrder,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -1454,6 +1456,113 @@ describe('auth-setup contract v1.3', () => {
         PurchaseOrderSummarySchema.array(),
       );
       expect(list.map((x) => x.id)).toEqual([po.id]);
+    });
+
+    it('send, acknowledge, receive, cancel, PDF and DXF', async () => {
+      const supplier = await db.prisma.supplier.findFirstOrThrow({ where: { kind: 'glass' } });
+      const draft = async () => {
+        const po = await ok(
+          {
+            method: 'POST',
+            url: '/api/purchase-orders',
+            payload: { supplierId: supplier.id },
+            auth,
+          },
+          201,
+          PurchaseOrderSchema,
+        );
+        const withLine = await ok(
+          {
+            method: 'POST',
+            url: `/api/purchase-orders/${po.id}/lines`,
+            route: '/api/purchase-orders/:id/lines',
+            payload: {
+              version: po.version,
+              kind: 'other',
+              description: 'Shims',
+              qty: 2,
+              unitCost: { cents: '150' },
+            },
+            auth,
+          },
+          201,
+          PurchaseOrderSchema,
+        );
+        return ok(
+          {
+            method: 'PUT',
+            url: `/api/purchase-orders/${po.id}/self-check`,
+            route: '/api/purchase-orders/:id/self-check',
+            payload: {
+              version: withLine.version,
+              drawingsConfirmed: true,
+              noApproximateMeasures: true,
+              quantitiesChecked: true,
+            },
+            auth,
+          },
+          200,
+          PurchaseOrderSchema,
+        );
+      };
+      const action = (
+        po: PurchaseOrder,
+        name: string,
+        payload: object = { version: po.version },
+      ) => ({
+        method: 'POST' as const,
+        url: `/api/purchase-orders/${po.id}/${name}`,
+        route: `/api/purchase-orders/:id/${name}`,
+        payload,
+        auth,
+      });
+      const po = await draft();
+      await problem(
+        action(po, 'receive', {
+          version: po.version,
+          lines: [{ lineId: po.lines[0]?.id, receivedQty: 1 }],
+        }),
+        409,
+        'ILLEGAL_TRANSITION',
+      );
+      const { po: sent } = await ok(action(po, 'send'), 200, PoSendResultSchema);
+      await problem(action(sent, 'send'), 409, 'ILLEGAL_TRANSITION');
+      const ack = await ok(action(sent, 'acknowledge'), 200, PurchaseOrderSchema);
+      const lines = ack.lines.map((l) => ({ lineId: l.id, receivedQty: l.qty + 1 }));
+      await problem(action(ack, 'receive', { version: ack.version, lines }), 422, 'OVER_RECEIVED');
+      const received = await ok(
+        action(ack, 'receive', {
+          version: ack.version,
+          lines: lines.map((l) => ({ ...l, receivedQty: 2 })),
+        }),
+        200,
+        PurchaseOrderSchema,
+      );
+      expect(received.status).toBe('RECEIVED');
+      await problem(action(received, 'cancel'), 409, 'ILLEGAL_TRANSITION');
+      const other = await draft();
+      expect((await ok(action(other, 'cancel'), 200, PurchaseOrderSchema)).status).toBe(
+        'CANCELLED',
+      );
+      const file = async (kind: 'pdf' | 'dxf', type: string) => {
+        const res = await call({
+          url: `/api/purchase-orders/${po.id}/${kind}`,
+          route: `/api/purchase-orders/:id/${kind}`,
+          auth,
+        });
+        expect([res.statusCode, res.headers['content-type']]).toEqual([200, type]);
+      };
+      await file('pdf', 'application/pdf');
+      await file('dxf', 'application/dxf');
+      await problem(
+        {
+          url: `/api/purchase-orders/${supplier.id}/dxf`,
+          route: '/api/purchase-orders/:id/dxf',
+          auth,
+        },
+        404,
+        'NOT_FOUND',
+      );
     });
   });
 

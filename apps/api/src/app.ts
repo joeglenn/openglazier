@@ -159,7 +159,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       activeBooks: () => catalog.activeBooks(),
       units,
       clock,
+      cpu,
+      storage,
+      pdf: deps.pdf,
     }),
+    config,
   });
   return app;
 }
