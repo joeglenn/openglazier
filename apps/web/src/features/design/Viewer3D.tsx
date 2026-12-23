@@ -70,7 +70,8 @@ export function Viewer3D({
   const [dims, setDims] = useState(true);
   const [open, setOpen] = useState(false);
   const swing = useRef(0); // 0 closed … 1 open, kept across design changes
-  const hinged = result.scene.panels.some((p) => p.hinge);
+  const doors = result.scene.panels.filter((p) => p.hinge).length;
+  const hinged = doors > 0;
   // Rebuilt only when the design changes; the camera moving never touches geometry.
   const group = useMemo(() => buildScene(result, mode, { units }), [result, mode, units]);
 
@@ -244,7 +245,7 @@ export function Viewer3D({
               setOpen((o) => !o);
             }}
           >
-            {open ? 'Close door' : 'Open door'}
+            {`${open ? 'Close' : 'Open'} door${doors > 1 ? 's' : ''}`}
           </Button>
         )}
         <Switch

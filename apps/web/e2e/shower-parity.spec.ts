@@ -15,6 +15,7 @@ const golden = (path: string) =>
 const GOLDEN = {
   shower: golden('shower/__golden__/shower.json'),
   'flat-glass': golden('flat-glass/__golden__/flat-glass.json'),
+  entrance: golden('entrance/__golden__/entrance.json'),
 };
 
 /**
@@ -22,7 +23,7 @@ const GOLDEN = {
  * Comlink). It runs on a page outside the app: under the MSW mock service worker, Firefox never
  * delivers the dedicated worker's module scripts, so the app page cannot start a worker there.
  */
-test('every shower and flat-glass template solves in the browser worker to the Node resultHash', async ({
+test('every shower, flat-glass and entrance template solves in the browser worker to the Node resultHash', async ({
   page,
 }) => {
   await page.goto('/icon.svg');
@@ -41,8 +42,9 @@ test('every shower and flat-glass template solves in the browser worker to the N
       const out = {
         shower: {} as Record<string, string>,
         'flat-glass': {} as Record<string, string>,
+        entrance: {} as Record<string, string>,
       };
-      for (const id of ['shower', 'flat-glass'] as const) {
+      for (const id of ['shower', 'flat-glass', 'entrance'] as const) {
         for (const t of m.DESIGN_MODULES[id].templates()) {
           out[id][t.id] = (await worker.solve(1, id, t.input, ctx)).hash;
         }
@@ -52,8 +54,6 @@ test('every shower and flat-glass template solves in the browser worker to the N
     },
     `/@fs${fileURLToPath(new URL('index.ts', MODULES))}`,
   );
-  expect([Object.keys(hashes.shower).length, Object.keys(hashes['flat-glass']).length]).toEqual([
-    8, 9,
-  ]);
+  expect(Object.values(hashes).map((h) => Object.keys(h).length)).toEqual([8, 9, 6]);
   expect(hashes).toEqual(GOLDEN);
 });

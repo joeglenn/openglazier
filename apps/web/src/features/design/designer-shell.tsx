@@ -45,7 +45,9 @@ export type Start<I> =
   | { readonly template?: undefined; readonly opened: { design: Design; input: I } };
 
 /** After the first save: the design opens at its own url, already in the query cache. */
-export function useOpenSaved(to: '/designs/shower/$designId' | '/designs/flat-glass/$designId') {
+export function useOpenSaved(
+  to: '/designs/shower/$designId' | '/designs/flat-glass/$designId' | '/designs/entrance/$designId',
+) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return (design: Design) => {
@@ -60,7 +62,7 @@ interface Field {
 }
 
 export function useDesignDraft<I>(
-  moduleId: 'shower' | 'flat-glass',
+  moduleId: 'shower' | 'flat-glass' | 'entrance',
   start: Start<I>,
   opts: {
     readonly units: UnitSystem;

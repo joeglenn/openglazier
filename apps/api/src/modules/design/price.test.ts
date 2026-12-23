@@ -1,4 +1,5 @@
 import {
+  DESIGN_DEFAULT_RULES,
   DESIGN_MODULES,
   GENERIC_SHOWER_CATALOG,
   SHOWER_DEFAULT_RULES,
@@ -32,6 +33,22 @@ describe('priceSummary', () => {
       expect(p.diagnostics.map((d) => [d.code, d.severity])).toEqual([['CATALOG_SAMPLE', 'info']]);
       expect(Money.fromJSON(p.sell).equals(Money.fromJSON(p.cost).mulFrac(3n, 2n))).toBe(true);
       expect(p.marginBp).toBe('3333');
+    },
+  );
+
+  it.each(DESIGN_MODULES.entrance.templates().map((t) => [t.id, t.input] as const))(
+    'entrance template %s: the SAMPLE book prices every line (fittings, notches, holes, channel)',
+    (_, input) => {
+      const r = solveById('entrance', input, {
+        rules: DESIGN_DEFAULT_RULES,
+        catalog: GENERIC_SHOWER_CATALOG,
+        units: 'imperial',
+      });
+      const p = priceSummary(r, null, OPTS);
+      expect(p.warnings).toEqual([]);
+      expect(p.diagnostics.map((d) => d.code)).toEqual(['CATALOG_SAMPLE']);
+      expect(Money.fromJSON(p.sell).equals(Money.fromJSON(p.cost).mulFrac(3n, 2n))).toBe(true);
+      expect(Money.fromJSON(p.cost).isZero()).toBe(false);
     },
   );
 

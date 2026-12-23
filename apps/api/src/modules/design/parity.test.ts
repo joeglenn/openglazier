@@ -3,6 +3,7 @@ import { DEFAULT_RULES, resultHash } from '@openglazier/core/design-engine';
 import {
   DESIGN_DEFAULT_RULES,
   DESIGN_MODULES,
+  ENTRANCE_DEFAULT_RULES,
   FLAT_DEFAULT_RULES,
   GENERIC_SHOWER_CATALOG,
   SHOWER_DEFAULT_RULES,
@@ -77,6 +78,23 @@ describe('hash parity', () => {
       );
       expect([server.hash, server.moduleVersion]).toEqual([browser, 1]);
       expect(server.hash).toBe(flatGolden[id]);
+      expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    },
+  );
+  const entranceGolden = golden('entrance/__golden__/entrance.json');
+  it.each(DESIGN_MODULES.entrance.templates().map((t) => [t.id, t.input] as const))(
+    'entrance template %s: the server (merged rules) gives the browser hash (entrance rules) and the golden',
+    async (id, input) => {
+      const server = await pool.run('design.solve', {
+        moduleId: 'entrance',
+        input,
+        ctx: serverCtx,
+      });
+      const browser = resultHash(
+        solveById('entrance', input, { ...serverCtx, rules: ENTRANCE_DEFAULT_RULES }),
+      );
+      expect([server.hash, server.moduleVersion]).toEqual([browser, 1]);
+      expect(server.hash).toBe(entranceGolden[id]);
       expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     },
   );

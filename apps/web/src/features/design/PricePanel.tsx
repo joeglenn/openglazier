@@ -19,7 +19,10 @@ export function PricePanel({ price, stale }: { price: PriceSummary | null; stale
       </Card>
     );
   }
-  const missing = price.warnings.flatMap((w) => (w.code === 'MISSING_PRICE' ? [w.key] : []));
+  // One warning per priced line: two doors miss the same notch price twice.
+  const missing = [
+    ...new Set(price.warnings.flatMap((w) => (w.code === 'MISSING_PRICE' ? [w.key] : []))),
+  ];
   const low = price.warnings.find((w) => w.code === 'MARGIN_BELOW_MIN');
   return (
     <Card withBorder padding="sm" component="section" aria-labelledby="price-heading">

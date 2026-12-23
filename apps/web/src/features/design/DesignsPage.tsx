@@ -10,6 +10,7 @@ import { designsQuery } from './api.js';
 const DESIGNERS = [
   { group: 'Shower', moduleId: 'shower', to: '/designs/shower' },
   { group: 'Flat glass', moduleId: 'flat-glass', to: '/designs/flat-glass' },
+  { group: 'Entrance & partition', moduleId: 'entrance', to: '/designs/entrance' },
 ] as const;
 const TEMPLATE_GROUPS = DESIGNERS.map(({ group, moduleId }) => ({
   group,
@@ -20,7 +21,7 @@ const TEMPLATE_GROUPS = DESIGNERS.map(({ group, moduleId }) => ({
 }));
 const MODULE_NAMES = {
   shower: 'Shower',
-  entrance: 'Entrance',
+  entrance: 'Entrance & partition',
   'flat-glass': 'Flat glass',
   'test-panel': 'Test panel',
 } as const;

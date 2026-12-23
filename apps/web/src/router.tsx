@@ -191,6 +191,24 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'SavedFlatGlassPage',
     ),
   });
+  const entranceRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/entrance',
+    validateSearch: (search: Record<string, unknown>): { template?: string } =>
+      typeof search['template'] === 'string' ? { template: search['template'] } : {},
+    component: lazyRouteComponent(
+      () => import('./features/design/EntranceDesignerPage.js'),
+      'EntranceDesignerPage',
+    ),
+  });
+  const savedEntranceRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/entrance/$designId',
+    component: lazyRouteComponent(
+      () => import('./features/design/EntranceDesignerPage.js'),
+      'SavedEntrancePage',
+    ),
+  });
   const dxfImportRoute = createRoute({
     getParentRoute: () => appRoute,
     path: 'designs/import-dxf',
@@ -300,6 +318,8 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       savedShowerRoute,
       flatGlassRoute,
       savedFlatGlassRoute,
+      entranceRoute,
+      savedEntranceRoute,
       dxfImportRoute,
       ...workRoutes,
       sectionRoute,
