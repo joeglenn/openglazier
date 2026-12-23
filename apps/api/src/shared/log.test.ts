@@ -34,6 +34,21 @@ describe('createLogger', () => {
     expect(lines.join('\n')).toContain('/api/portal/[token]');
   });
 
+  it('a field pairing request never logs its body token (Review Focus 3)', async () => {
+    const lines: string[] = [];
+    const token = 'P'.repeat(43);
+    const t = await buildDbTestApp(db, {
+      log: createLogger('info', { write: (l: string) => void lines.push(l) }),
+    });
+    try {
+      await t.app.inject({ method: 'POST', url: '/api/field/pair', payload: { token } });
+    } finally {
+      await t.close();
+    }
+    expect(lines.join('\n')).toContain('/api/field/pair');
+    expect(lines.join('\n')).not.toContain(token);
+  });
+
   it('keeps redacting secrets', () => {
     const lines: string[] = [];
     const log = createLogger('info', { write: (l: string) => void lines.push(l) });

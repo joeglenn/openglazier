@@ -20,6 +20,12 @@ import {
   createDesignService,
   designRoutes,
 } from './modules/design/index.js';
+import {
+  createDeviceService,
+  createFieldDeviceStore,
+  createFieldService,
+  fieldRoutes,
+} from './modules/field/index.js';
 import { flatGlassRoutes } from './modules/flat-glass/routes.js';
 import { createFlatGlassService } from './modules/flat-glass/service.js';
 import { importRoutes } from './modules/catalog/import.routes.js';
@@ -115,6 +121,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerAuth(app, {
     config,
     sessions,
+    devices: createFieldDeviceStore(prisma),
     clock,
     isConfigured: async () => (await setup.status()).configured,
   });
@@ -220,6 +227,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     appointments: createAppointmentService({ prisma, jobs: deps.jobs, clock }),
     feed: createFeedService({ prisma, clock }),
     runSheet: createRunSheetService({ prisma, storage, pdf: deps.pdf }),
+    config,
+  });
+  // ── field (Phase 8 lane B)
+  void app.register(fieldRoutes, {
+    devices: createDeviceService({ prisma, clock }),
+    field: createFieldService({ prisma }),
     config,
   });
   return app;

@@ -9,8 +9,8 @@ const DAY_MS = 86_400_000;
 
 export const hashToken = (raw: string): string => createHash('sha256').update(raw).digest('hex');
 
-/** `portal_tokens.subject_kind`: a quote, a visit (appointment page) or the calendar feed. */
-export type TokenKind = 'quote' | 'visit' | 'calendar';
+/** `portal_tokens.subject_kind`: a quote, a visit (appointment page), the calendar feed or a crew phone's pairing link. */
+export type TokenKind = 'quote' | 'visit' | 'calendar' | 'field-pair';
 
 /** 256 random bits for the link; only the sha256 is stored, so a database leak opens nothing. */
 export async function mintToken(

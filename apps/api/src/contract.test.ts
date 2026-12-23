@@ -119,6 +119,8 @@ import {
   VisitCreateSchema,
   VisitSchema,
   VisitUpdateSchema,
+  FieldMeSchema,
+  PairedSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -128,6 +130,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { createDeviceService } from './modules/field/index.js';
 import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
 import { startTestDb, type TestDb } from './shared/db/test-db.js';
 import { OWNER, authOf, buildDbTestApp, type Auth, type DbTestApp } from './test-app.js';
@@ -2237,6 +2240,38 @@ describe('auth-setup contract v1.3', () => {
       });
       expect([sheet.statusCode, sheet.headers['content-type']]).toEqual([200, 'application/pdf']);
       await problem({ url: '/api/run-sheet?date=tomorrow', auth }, 400, 'VALIDATION_FAILED');
+    });
+  });
+
+  describe('field contract v1', () => {
+    it('pairing a crew phone and who am I', async () => {
+      const crew = await ok(
+        {
+          method: 'POST',
+          url: '/api/crew-members',
+          payload: CrewMemberInputSchema.parse({ name: 'Field Fay', color: '#1c7ed6' }),
+          auth,
+        },
+        201,
+        CrewMemberSchema,
+      );
+      const devices = createDeviceService({ prisma: db.prisma, clock: () => new Date() });
+      const { url } = await devices.pairingLink(crew.id, 'http://localhost');
+      const pair = (token: string) => ({
+        method: 'POST' as const,
+        url: '/api/field/pair',
+        payload: { token },
+      });
+      const paired = await call(pair(url.split('#')[1] ?? ''));
+      expect(PairedSchema.parse(paired.json())).toEqual({ crewMemberName: 'Field Fay' });
+      await problem(pair(url.split('#')[1] ?? ''), 404, 'NOT_FOUND');
+      await problem(pair(''), 400, 'VALIDATION_FAILED');
+      const device = authOf(paired);
+      expect((await ok({ url: '/api/field/me', auth: device }, 200, FieldMeSchema)).kind).toBe(
+        'crew',
+      );
+      expect((await ok({ url: '/api/field/me', auth }, 200, FieldMeSchema)).kind).toBe('owner');
+      await problem({ url: '/api/field/me' }, 401, 'UNAUTHENTICATED');
     });
   });
 

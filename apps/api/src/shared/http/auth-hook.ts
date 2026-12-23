@@ -10,14 +10,40 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Set by the auth hook on every non-public route. */
     session: Session | null;
+    /** Who is asking on a field route: the owner's session or a crew device (ADR-013). */
+    principal: Principal | null;
   }
 }
+
+export const FIELD_PREFIX = '/api/field/';
+export const FIELD_COOKIE = 'og_field';
+
+export interface CrewPrincipal {
+  readonly kind: 'crew';
+  readonly deviceId: string;
+  readonly crewMemberId: string;
+  readonly name: string;
+}
+export type Principal = { readonly kind: 'owner'; readonly userId: string } | CrewPrincipal;
+
+export interface FieldDeviceStore {
+  /** Null when unknown, revoked, expired, or its crew member is inactive. */
+  read(token: string, now: Date): Promise<CrewPrincipal | null>;
+}
+
+/** Idempotency keys are namespaced by principal (field.md, idempotency). */
+export const keyScope = (p: Principal): string =>
+  p.kind === 'owner' ? 'owner' : `crew:${p.crewMemberId}`;
 
 export const SESSION_COOKIE = 'og_session';
 export const CSRF_COOKIE = 'og_csrf';
 
 /** Pre-session routes: no CSRF token exists yet, so they check Origin and the HTTPS rule instead. */
-const PRE_SESSION: ReadonlySet<string> = new Set(['POST /api/setup', 'POST /api/auth/login']);
+const PRE_SESSION: ReadonlySet<string> = new Set([
+  'POST /api/setup',
+  'POST /api/auth/login',
+  'POST /api/field/pair',
+]);
 
 export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /healthz',
@@ -45,6 +71,7 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
 export interface AuthDeps {
   readonly config: Pick<Config, 'trustedProxies' | 'plainHttpClients'>;
   readonly sessions: SessionStore;
+  readonly devices: FieldDeviceStore;
   readonly isConfigured: () => Promise<boolean>;
   readonly clock: () => Date;
 }
@@ -103,6 +130,12 @@ export function requireSession(req: FastifyRequest): Session {
   return req.session;
 }
 
+/** The owner or the crew device the auth hook attached on a field route. */
+export function requirePrincipal(req: FastifyRequest): Principal {
+  if (req.principal === null) throw new UnauthorizedError();
+  return req.principal;
+}
+
 function sameString(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
@@ -125,9 +158,13 @@ function checkPreSession(req: FastifyRequest, config: AuthDeps['config']): void 
   }
 }
 
-/** Default-deny: every route not in PUBLIC_ROUTES needs a finished setup, a session and CSRF. */
+/**
+ * Default-deny: every route not in PUBLIC_ROUTES needs a finished setup, a session and CSRF.
+ * Under FIELD_PREFIX a crew device's og_field cookie also counts; everywhere else it is ignored.
+ */
 export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
   app.decorateRequest('session', null);
+  app.decorateRequest('principal', null);
   app.addHook('onRequest', async (req) => {
     const url = req.routeOptions.url;
     if (url === undefined) return; // no such route: the 404 handler answers
@@ -137,14 +174,21 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
     if (!(await deps.isConfigured())) {
       throw new ConflictError('Finish setup first.', undefined, 'SETUP_REQUIRED');
     }
+    const now = deps.clock();
     const token = readCookie(req, SESSION_COOKIE);
-    const session = token === undefined ? null : await deps.sessions.read(token, deps.clock());
-    if (token === undefined || session === null) throw new UnauthorizedError();
+    const session = token === undefined ? null : await deps.sessions.read(token, now);
+    const device =
+      session === null && url.startsWith(FIELD_PREFIX) ? readCookie(req, FIELD_COOKIE) : undefined;
+    const crew = device === undefined ? null : await deps.devices.read(device, now);
+    // The token that authenticated is the one the CSRF value derives from.
+    const credential = session !== null ? token : crew !== null ? device : undefined;
+    if (credential === undefined) throw new UnauthorizedError();
     const sent = req.headers['x-csrf-token'];
     const safe = req.method === 'GET' || req.method === 'HEAD';
-    if (!safe && (typeof sent !== 'string' || !sameString(sent, csrfFor(token)))) {
+    if (!safe && (typeof sent !== 'string' || !sameString(sent, csrfFor(credential)))) {
       throw new ForbiddenError('CSRF_FAILED', 'Missing or invalid CSRF token.');
     }
     req.session = session;
+    req.principal = session !== null ? { kind: 'owner', userId: session.userId } : crew;
   });
 }
