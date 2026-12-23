@@ -1,1 +1,9 @@
-export { computeTax, type TaxCode, type TaxPolicy, type TaxableLine } from './tax.js';
+export {
+  computeTax,
+  TaxCodeError,
+  type TaxBreakdown,
+  type TaxCode,
+  type TaxCodeErrorKind,
+  type TaxPolicy,
+  type TaxableLine,
+} from './tax.js';

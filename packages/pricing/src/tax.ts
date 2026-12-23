@@ -14,44 +14,65 @@ export interface TaxableLine {
 }
 
 /**
- * `per-line`: round the tax on each line, then sum.
+ * `per-line`: round the tax on each line, then sum per code.
  * `per-invoice`: sum the taxable amount per tax code, then round once per code.
  */
 export type TaxPolicy = 'per-line' | 'per-invoice';
 
-function checkRate(code: TaxCode): void {
-  if (code.rateBp < 0n) throw new RangeError(`Tax code ${code.id} has a negative rate`);
+/** Tax per code id, in first-use order (invoices show GST separately; QBO needs one per code). */
+export interface TaxBreakdown {
+  readonly byCode: ReadonlyMap<string, Money>;
+  readonly total: Money;
 }
 
-export function computeTax(lines: readonly TaxableLine[], policy: TaxPolicy): Money {
-  const zero = Money.zero();
+export type TaxCodeErrorKind = 'NEGATIVE_RATE' | 'RATE_CONFLICT' | 'DUPLICATE_ON_LINE';
 
-  if (policy === 'per-line') {
-    return lines.reduce(
-      (total, l) =>
-        l.taxCodes.reduce((sum, code) => {
-          checkRate(code);
-          return sum.add(l.amount.mulBp(code.rateBp));
-        }, total),
-      zero,
-    );
+export class TaxCodeError extends RangeError {
+  constructor(
+    readonly kind: TaxCodeErrorKind,
+    readonly taxCodeId: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'TaxCodeError';
   }
+}
 
-  const byCode = new Map<string, { code: TaxCode; base: Money }>();
+export function computeTax(lines: readonly TaxableLine[], policy: TaxPolicy): TaxBreakdown {
+  const groups = new Map<string, { code: TaxCode; base: Money; perLine: Money }>();
   for (const l of lines) {
+    const onLine = new Set<string>();
     for (const code of l.taxCodes) {
-      checkRate(code);
-      const group = byCode.get(code.id);
-      if (group === undefined) {
-        byCode.set(code.id, { code, base: l.amount });
-      } else if (group.code.rateBp !== code.rateBp) {
-        throw new RangeError(`Tax code ${code.id} used with two different rates`);
-      } else {
-        group.base = group.base.add(l.amount);
+      if (code.rateBp < 0n) {
+        throw new TaxCodeError('NEGATIVE_RATE', code.id, `Tax code ${code.id} has a negative rate`);
       }
+      if (onLine.has(code.id)) {
+        throw new TaxCodeError(
+          'DUPLICATE_ON_LINE',
+          code.id,
+          `Tax code ${code.id} is on a line twice`,
+        );
+      }
+      onLine.add(code.id);
+      const g = groups.get(code.id) ?? { code, base: Money.zero(), perLine: Money.zero() };
+      if (g.code.rateBp !== code.rateBp) {
+        throw new TaxCodeError(
+          'RATE_CONFLICT',
+          code.id,
+          `Tax code ${code.id} used with two different rates`,
+        );
+      }
+      g.base = g.base.add(l.amount);
+      g.perLine = g.perLine.add(l.amount.mulBp(code.rateBp));
+      groups.set(code.id, g);
     }
   }
-  let total = zero;
-  for (const { code, base } of byCode.values()) total = total.add(base.mulBp(code.rateBp));
-  return total;
+  const byCode = new Map(
+    [...groups].map(([id, g]) => [
+      id,
+      policy === 'per-line' ? g.perLine : g.base.mulBp(g.code.rateBp),
+    ]),
+  );
+  const total = [...byCode.values()].reduce((sum, tax) => sum.add(tax), Money.zero());
+  return { byCode, total };
 }
