@@ -25,8 +25,10 @@ import { ValidationError, fieldError } from '../../shared/errors.js';
 import {
   CSRF_COOKIE,
   FIELD_COOKIE,
+  SESSION_COOKIE,
   clientOf,
   keyScope,
+  readCookie,
   requirePrincipal,
   type Principal,
 } from '../../shared/http/auth-hook.js';
@@ -34,6 +36,7 @@ import { idempotent } from '../../shared/http/idempotency.js';
 import { normaliseImage } from '../../shared/media/images.js';
 import { sniffUpload } from '../../shared/media/sniff.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
+import type { SessionStore } from '../account/sessions.js';
 import { originOf } from '../sales/index.js';
 import { DEVICE_COOKIE_MAX_AGE, type DeviceService } from './devices.js';
 import { readFieldSettings, type FieldService, type StoredFile } from './service.js';
@@ -72,13 +75,14 @@ export async function fieldRoutes(
   deps: {
     devices: DeviceService;
     field: FieldService;
+    sessions: SessionStore;
     prisma: PrismaClient;
     storage: ObjectStorage;
     config: Config;
     clock: () => Date;
   },
 ): Promise<void> {
-  const { devices, field, prisma, storage, config, clock } = deps;
+  const { devices, field, sessions, prisma, storage, config, clock } = deps;
   // toBuffer() answers 413 past the cap.
   await app.register(multipart, { limits: { fileSize: UPLOAD_MAX_BYTES, files: 1, fields: 2 } });
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -140,9 +144,12 @@ export async function fieldRoutes(
       const client = clientOf(req, config);
       const { token, csrf, crewMemberName } = await devices.pair(req.body.token, client);
       const tail = `Max-Age=${String(DEVICE_COOKIE_MAX_AGE)}${client.https ? '; Secure' : ''}`;
+      // The owner's own browser keeps his CSRF cookie: his session wins on field routes anyway.
+      const session = readCookie(req, SESSION_COOKIE);
+      const owner = session !== undefined && (await sessions.read(session, clock())) !== null;
       reply.header('set-cookie', [
         `${FIELD_COOKIE}=${token}; HttpOnly; Path=/api/field; SameSite=Strict; ${tail}`,
-        `${CSRF_COOKIE}=${csrf}; Path=/; SameSite=Lax; ${tail}`,
+        ...(owner ? [] : [`${CSRF_COOKIE}=${csrf}; Path=/; SameSite=Lax; ${tail}`]),
       ]);
       return { crewMemberName };
     },

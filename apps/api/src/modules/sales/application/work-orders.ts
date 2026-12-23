@@ -143,7 +143,12 @@ export async function completeWorkOrderInTx(
   const w = await tx.workOrder.findUnique({ where: { id } });
   if (w === null) throw new NotFoundError('Work order', id);
   const data = await moved(tx, w, 'complete', actor, now);
-  await tx.workOrder.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
+  // Guarded like `write`: an office move racing this one must not complete it twice.
+  const { count } = await tx.workOrder.updateMany({
+    where: { id, version: w.version },
+    data: { ...data, version: { increment: 1 } },
+  });
+  if (count === 0) throw stale();
 }
 
 export function createWorkOrderService(deps: {

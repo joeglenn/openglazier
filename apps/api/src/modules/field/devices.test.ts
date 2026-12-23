@@ -52,9 +52,20 @@ describe('crew device pairing (ADR-013)', () => {
     );
   });
 
-  it('the owner session is the owner on /api/field/me', async () => {
+  it('the owner session is the owner on /api/field/me; pairing in his browser keeps his CSRF cookie', async () => {
     const me = await f.api.get('/api/field/me');
     expect(me).toMatchObject({ kind: 'owner', name: 'Owner', crewMemberId: null });
+    const eve = await f.crew('Eve');
+    const link = await f.devices.pairingLink(eve.id, 'http://localhost');
+    const res = await f.t.app.inject({
+      method: 'POST',
+      url: '/api/field/pair',
+      cookies: f.owner.cookies,
+      headers: { 'x-forwarded-for': '10.0.0.8' },
+      payload: { token: tokenOf(link.url) },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.cookies.map((c) => c.name)).toEqual(['og_field']);
   });
 
   it('a pairing link after 15 min is 404; an inactive member’s link is 404; a garbage token is the same 404', async () => {
