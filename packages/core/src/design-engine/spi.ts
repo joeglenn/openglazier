@@ -37,6 +37,8 @@ export interface BomLine {
   readonly sku: string;
   readonly qty: number;
   readonly panelId?: string;
+  /** Per piece, for hardware cut to length (a track, a header). */
+  readonly lengthTicks?: number;
 }
 
 export interface LabourLine {

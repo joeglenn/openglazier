@@ -88,7 +88,10 @@ export function fitToOpening(
   const lean = leanOf(input, panels, rules, diagnostics);
   const rise = curbRise(input);
   const top = glassHeight(input, rules, []); // the sizing stage reports a missing header rule
-  const doors = new Set(input.elements.filter((e) => e.kind === 'door').map((e) => e.id));
+  // Doors and sliders move, so they stay rectangles.
+  const moving = new Set(
+    input.elements.filter((e) => e.kind === 'door' || e.kind === 'slider').map((e) => e.id),
+  );
 
   const shaped = panels.map((p): ShapedPanel => {
     if (!front.has(p.id)) return { ...p, shape: rect(p.widthTicks, p.heightTicks) };
@@ -101,8 +104,8 @@ export function fitToOpening(
       ? [wMax - wBottom, wMax, wMax, wMax - wTop]
       : [0, wBottom, wTop, 0];
     const x0 = leftLean ? p.xTicks + p.widthTicks - wMax : p.xTicks; // global x of local 0
-    const base = top - p.heightTicks; // the under-door gap, for a door
-    const door = doors.has(p.id);
+    const base = top - p.heightTicks; // the under-door gap, for a door or slider
+    const door = moving.has(p.id);
     const highest = Math.max(rise(x0 + bl), rise(x0 + br));
     const yl = base + (door ? highest : rise(x0 + bl));
     const yr = base + (door ? highest : rise(x0 + br));
