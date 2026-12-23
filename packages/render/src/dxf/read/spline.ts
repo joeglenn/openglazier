@@ -15,6 +15,7 @@ export function splineIsValid(s: SplineDef): boolean {
   return (
     Number.isInteger(p) &&
     p >= 1 &&
+    p <= 25 && // bounds de Boor's p² work per point; CAD writes far lower degrees
     P.length > p &&
     U.length === P.length + p + 1 &&
     U.every((u, i) => i === 0 || u >= (U[i - 1] ?? u)) &&
@@ -45,6 +46,8 @@ export function flattenSpline(s: SplineDef, tolerance: number): Vec2[] | 'TOO_CO
   const n = P.length;
   const spans: number[] = [];
   for (let j = p; j < n; j++) if (u(j) < u(j + 1)) spans.push(j);
+  // 4 samples per span: fail before evaluating a spline with more spans than the cap allows.
+  if (4 * spans.length >= DXF_LIMITS.splinePoints) return 'TOO_COMPLEX';
 
   const at = (t: number): Vec2 => {
     const k = spans.findLast((j) => u(j) <= t) ?? p;

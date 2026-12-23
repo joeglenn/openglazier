@@ -97,7 +97,7 @@ interface Ctx {
 /**
  * Explodes INSERTs and turns LINE, ARC, CIRCLE, LWPOLYLINE, POLYLINE and SPLINE into WCS paths in
  * drawing units. Throws DxfReadError for caps and block recursion; everything else is a diagnostic.
- * `ticksPerUnit` sets the spline tolerance (1/64").
+ * `ticksPerUnit` sets the spline and flatness tolerances (1/64").
  */
 export function toPaths(
   file: DxfFile,
@@ -108,15 +108,19 @@ export function toPaths(
   const counts = new Map<string, Map<string, number>>();
   let entityCount = 0;
   let vertexCount = 0;
+  // Laser measures write noisy z; within 1/64" counts as flat.
+  const zTolerance = ARC_TOLERANCE_TICKS / ticksPerUnit;
+  const uneven = (zs: readonly number[]) => zs.some((z) => Math.abs(z - (zs[0] ?? z)) > zTolerance);
 
   const report = (
     layer: string,
     severity: Diagnostic['severity'],
     code: string,
     message: string,
+    type = '',
   ) => {
     // One finding per layer and code, so a 3D drawing doesn't produce thousands.
-    const key = `${layer}\u0000${code}`;
+    const key = `${layer}\u0000${code}\u0000${type}`;
     if (!diagnostics.has(key)) diagnostics.set(key, { severity, code, message, layer });
   };
   const at = (e: RawEntity) => `${e.type} at line ${String(e.line)}`;
@@ -165,6 +169,13 @@ export function toPaths(
   const entity = (e: RawEntity, ctx: Ctx, vertexRecords: readonly RawEntity[]) => {
     const own = str(e, 8) || '0';
     const layer = own === '0' ? ctx.layer0 : own;
+    // INSERTs count too, so nested blocks of nothing but INSERTs can't fan out forever.
+    if (!SKIPPED.has(e.type) && ++entityCount > DXF_LIMITS.entities) {
+      throw new DxfReadError(
+        'DXF_TOO_BIG',
+        `The file has more than ${String(DXF_LIMITS.entities)} entities.`,
+      );
+    }
     if (e.type === 'INSERT') {
       insert(e, ctx, layer);
       return;
@@ -173,12 +184,6 @@ export function toPaths(
     counts.set(layer, byType);
     byType.set(e.type, (byType.get(e.type) ?? 0) + 1);
     if (SKIPPED.has(e.type)) return;
-    if (++entityCount > DXF_LIMITS.entities) {
-      throw new DxfReadError(
-        'DXF_TOO_BIG',
-        `The file has more than ${String(DXF_LIMITS.entities)} entities.`,
-      );
-    }
     const notFlat = () => {
       report(layer, 'error', 'DXF_NOT_FLAT', `${at(e)} on layer "${layer}" ${NOT_FLAT}.`);
     };
@@ -199,7 +204,7 @@ export function toPaths(
 
     switch (e.type) {
       case 'LINE': {
-        if (num(e, 30) !== num(e, 31)) {
+        if (uneven([num(e, 30), num(e, 31)])) {
           notFlat();
           return;
         }
@@ -262,7 +267,7 @@ export function toPaths(
         const vs = vertexRecords
           .filter((v) => (num(v, 70) & 16) === 0)
           .flatMap((v) => vertices(v, 10, !is3d));
-        if (is3d && vs.some((v) => v.z !== vs[0]?.z)) {
+        if (is3d && uneven(vs.map((v) => v.z))) {
           notFlat();
           return;
         }
@@ -288,7 +293,7 @@ export function toPaths(
           );
           return;
         }
-        if (control.some((v) => v.z !== control[0]?.z)) {
+        if (uneven(control.map((v) => v.z))) {
           notFlat();
           return;
         }
@@ -321,6 +326,7 @@ export function toPaths(
           'warning',
           'DXF_ENTITY_UNSUPPORTED',
           `${e.type} entities on layer "${layer}" are not read.`,
+          e.type,
         );
     }
   };

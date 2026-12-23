@@ -197,6 +197,10 @@ describe('toPaths', () => {
     ]);
   });
 
+  it('POLYLINE 3D with laser noise in z (±0.001") is flat enough', () => {
+    expect(read(polyline3d([12, 12.001, 11.999])).diagnostics).toEqual([]);
+  });
+
   it('POLYLINE 2D: OCS mirror, bulges, and spline frame control points (VERTEX 70 bit 16) skipped', () => {
     const { paths, counts } = read([
       [0, 'POLYLINE'],

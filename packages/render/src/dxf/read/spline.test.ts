@@ -141,6 +141,24 @@ describe('SPLINE entities', () => {
     expect(tilted.diagnostics.map((d) => d.code)).toEqual(['DXF_NOT_FLAT']);
   });
 
+  it('degree 26 → DXF_SPLINE_UNSUPPORTED; 2500 knot spans → DXF_TOO_BIG before evaluating', () => {
+    const n = 27;
+    const control = Array.from({ length: n }, (_, i) => ({ x: i, y: i % 2 }));
+    const knots = [...Array<number>(n).fill(0), ...Array<number>(n).fill(1)];
+    const deg26 = read(splinePairs({ degree: 26, knots, control, closed: false }));
+    expect(deg26.diagnostics.map((d) => d.code)).toEqual(['DXF_SPLINE_UNSUPPORTED']);
+    const many = Array.from({ length: 2501 }, (_, i) => ({ x: i, y: i % 2 }));
+    const wiggle = {
+      degree: 1,
+      knots: [0, ...many.map((_, i) => i), 2500],
+      control: many,
+      closed: false,
+    };
+    expect(() => read(splinePairs(wiggle))).toThrow(
+      expect.objectContaining({ code: 'DXF_TOO_BIG' }),
+    );
+  });
+
   it('10 001 points needed → DXF_TOO_BIG', () => {
     // r = 1000 miles in inches: 1/64" sag needs far more than 10 000 chords.
     const huge = {

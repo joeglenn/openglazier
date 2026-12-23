@@ -43,6 +43,15 @@ const lwpolyOf200001Vertices = dxfFile(
     ]).flat(),
   ),
 );
+// 10 INSERTs per block, 6 levels deep, of an empty block: a million INSERTs and no leaf entity.
+const insertFanOut = dxfFile(insertOf('B0'), {
+  blocks: Object.fromEntries(
+    Array.from({ length: 7 }, (_, i) => [
+      `B${String(i)}`,
+      i === 6 ? [] : Array.from({ length: 10 }, () => insertOf(`B${String(i + 1)}`)).flat(),
+    ]),
+  ),
+});
 const blockThatInsertsItself = dxfFile(insertOf('SELF'), { blocks: { SELF: insertOf('SELF') } });
 const nestedNine = dxfFile(insertOf('B0'), {
   blocks: Object.fromEntries(
@@ -69,6 +78,7 @@ describe('readGroups', () => {
     [blockOf1000LinesInserted1000Times, 'DXF_TOO_BIG'],
     [nestedNine, 'DXF_TOO_BIG'],
     [lwpolyOf200001Vertices, 'DXF_TOO_BIG'],
+    [insertFanOut, 'DXF_TOO_BIG'],
     [blockThatInsertsItself, 'DXF_BLOCK_RECURSION'],
   ])('whole-file failure %#', (text, code) => {
     expect(() => read(text)).toThrow(expect.objectContaining({ code }));
