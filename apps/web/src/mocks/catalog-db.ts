@@ -87,7 +87,7 @@ function freshCatalog(): CatalogDb {
     line('glass', 'low-iron|3048', 'sqft', '2375'),
     line('glass', 'low-iron|4064', 'sqft', '3440'),
     line('process', 'edge:flat-polish', 'linft', '235'),
-    line('process', 'edge:pencil-polish', 'linft', '205'),
+    line('process', 'edge:pencil', 'linft', '205'),
     line('process', 'hole:upto-1in', 'each', '810'),
     line('process', 'hole:1in-2in', 'each', '1210'),
     line('process', 'notch:hinge', 'each', '1100'),

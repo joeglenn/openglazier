@@ -7,9 +7,9 @@ import {
 } from '@openglazier/contracts';
 import { RuleSet, resultHash } from '@openglazier/core/design-engine';
 import {
+  DESIGN_DEFAULT_RULES,
   DESIGN_MODULES,
   GENERIC_SHOWER_CATALOG,
-  SHOWER_DEFAULT_RULES,
   solveById,
 } from '@openglazier/core/design-modules';
 import { Money } from '@openglazier/core/units';
@@ -160,7 +160,7 @@ export const designHandlers: HttpHandler[] = [
     if (refused) return refused;
     const b = await body(request, DesignCreateSchema);
     if (!b.ok) return b.res;
-    const rules = SHOWER_DEFAULT_RULES; // the seeded active rules, as in apps/api
+    const rules = DESIGN_DEFAULT_RULES; // the seeded active rules, as in apps/api
     const at = now();
     const d: Stored = {
       id: crypto.randomUUID(),
