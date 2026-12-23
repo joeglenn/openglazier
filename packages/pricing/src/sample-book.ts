@@ -9,7 +9,7 @@ const line = (
 ): PriceBookLine => ({ targetKind, targetKey, unit, cost: Money.cents(cents) });
 
 /**
- * SAMPLE prices for the generic shower hardware (`GENERIC_SHOWER_CATALOG`) and common glass, so a
+ * SAMPLE prices for the generic shower and entrance hardware and common glass, so a
  * design shows a price before the owner imports a price book. TODO(real-data): never quote from it.
  */
 export const SAMPLE_BOOK: PriceBook = {
@@ -35,5 +35,26 @@ export const SAMPLE_BOOK: PriceBook = {
     line('hardware', 'GENERIC-PULL', 'each', 4_495n),
     line('hardware', 'GENERIC-HEADER', 'linft', 1_200n),
     line('hardware', 'GENERIC-TRACK', 'linft', 2_100n),
+    // Entrance and partition hardware (entrance module).
+    line('glass', 'clear|6096', 'sqft', 3_980n),
+    line('process', 'notch:patch', 'each', 2_200n),
+    line('process', 'notch:lock', 'each', 2_200n),
+    line('hardware', 'GENERIC-PATCH-BOTTOM', 'each', 18_500n),
+    line('hardware', 'GENERIC-PATCH-TOP', 'each', 16_500n),
+    line('hardware', 'GENERIC-PATCH-LOCK', 'each', 21_000n),
+    line('hardware', 'GENERIC-PATCH-TRANSOM', 'each', 17_500n),
+    line('hardware', 'GENERIC-PATCH-CORNER', 'each', 19_500n),
+    line('hardware', 'GENERIC-FLOOR-SPRING', 'each', 62_000n),
+    line('hardware', 'GENERIC-FLOOR-PIVOT', 'each', 9_500n),
+    line('hardware', 'GENERIC-FLOOR-KEEPER', 'each', 4_500n),
+    line('hardware', 'GENERIC-TOP-PIVOT', 'each', 7_500n),
+    line('hardware', 'GENERIC-PULL-PAIR', 'each', 14_000n),
+    line('hardware', 'GENERIC-U-CHANNEL', 'linft', 1_650n),
+    line('hardware', 'GENERIC-GLASS-CLAMP', 'each', 2_400n),
+    line('hardware', 'GENERIC-FIN-CLAMP', 'each', 3_600n),
+    line('hardware', 'GENERIC-SLIDE-TRACK', 'linft', 4_800n),
+    line('hardware', 'GENERIC-SLIDE-CARRIER', 'each', 5_500n),
+    line('hardware', 'GENERIC-FLOOR-GUIDE', 'each', 2_500n),
+    line('hardware', 'GENERIC-FLUSH-PULL', 'each', 3_200n),
   ],
 };

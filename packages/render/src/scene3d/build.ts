@@ -31,7 +31,12 @@ export interface SceneOptions {
 const DIM_OFFSET_IN = 2;
 const HINGE_RADIUS_IN = 0.375;
 /** Simple stand-ins for the fittings, width × height in inches (SYNTHETIC look, not catalog sizes). */
-const FITTING_IN = { hinge: [2.5, 3.5], clamp: [2, 2], handle: [0.75, 8] } as const;
+const FITTING_IN = {
+  hinge: [2.5, 3.5],
+  clamp: [2, 2],
+  handle: [0.75, 8],
+  patch: [6.5, 2], // 164 × 51 mm (dormakaba PT10/PT20)
+} as const;
 const RAIL_IN = { height: 1.5, depth: 1 };
 const inches = (ticks: number) => ticks / TICKS_PER_INCH;
 const points = (r: Ring) => tessellate(r).map((v) => new THREE.Vector2(inches(v.x), inches(v.y)));

@@ -48,7 +48,7 @@ export interface LabourLine {
 
 /** A fitting drawn in 3D, in panel-local ticks (x along the panel, y up). */
 export interface SceneFitting {
-  readonly role: 'hinge' | 'clamp' | 'handle';
+  readonly role: 'hinge' | 'clamp' | 'handle' | 'patch';
   readonly at: Vec2;
 }
 

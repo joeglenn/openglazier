@@ -126,6 +126,23 @@ describe('buildScene', () => {
     expect(centre('rail:track:0').z).toBeCloseTo(-20, 6);
   });
 
+  it('a patch fitting is a 6.5" × 2" box named fitting:patch:<panel>:<i>', () => {
+    const [placed] = result20x30.scene.panels;
+    if (!placed) throw new Error('no scene panel');
+    const patched: DesignResult = {
+      ...result20x30,
+      scene: {
+        panels: [{ ...placed, fittings: [{ role: 'patch', at: { x: 3.5 * IN, y: 2 * IN } }] }],
+      },
+    };
+    const box = buildScene(patched, 'colour').getObjectByName('fitting:patch:p1:0');
+    if (!(box instanceof THREE.Mesh)) throw new Error('no patch box');
+    const s = size(box.geometry as THREE.BoxGeometry);
+    expect([s.x, s.y]).toEqual([6.5, 2]);
+    expect(s.z).toBeCloseTo(0.375 + 1, 6); // grips both faces
+    expect([box.position.x, box.position.y]).toEqual([3.5, 2]);
+  });
+
   it('a hinge axis becomes a hardware cylinder along it', () => {
     const [placed] = result20x30.scene.panels;
     if (!placed) throw new Error('no scene panel');
