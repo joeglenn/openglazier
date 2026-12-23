@@ -28,6 +28,7 @@
     "@openglazier/tsconfig": "workspace:*",
     "@types/three": "^0.188.0",
     "dxf-parser": "^1.1.2",
+    "fast-check": "catalog:",
     "typescript": "catalog:"
   }
 }
