@@ -45,6 +45,31 @@ describe('parseLength accepts', () => {
     ['-36 3/8', 'in', -inch(36, 3, 8)],
     ['0', 'in', 0],
     ['1/64', 'in', 127],
+    ['36 6/16', 'in', inch(36, 3, 8)],
+    ['\u221236', 'in', -inch(36)],
+    ['\u2212 3/8"', 'in', -inch(0, 3, 8)],
+    ['36⅜', 'in', inch(36, 3, 8)],
+    ['36 ⅜"', 'mm', inch(36, 3, 8)],
+    ['36-⅝', 'in', inch(36, 5, 8)],
+    ['⅛', 'mm', inch(0, 1, 8)],
+    ['¼', 'in', inch(0, 1, 4)],
+    ['½"', 'in', inch(0, 1, 2)],
+    ['¾', 'in', inch(0, 3, 4)],
+    ['⅞', 'in', inch(0, 7, 8)],
+    ["36''", 'mm', inch(36)],
+    ["3' 2''", 'mm', inch(38)],
+    ['36.', 'in', inch(36)],
+    ['36.mm', 'in', mm(36)],
+    ['36 inches', 'mm', inch(36)],
+    ['36 inch', 'mm', inch(36)],
+    ['3 feet 2 inches', 'mm', inch(38)],
+    ['1 foot', 'mm', inch(12)],
+    // Decimals that are not a whole tick round half-up on the magnitude.
+    ['0.1mm', 'in', 32],
+    ['0.001mm', 'in', 0],
+    ['0.0015625mm', 'in', 1],
+    ['-0.0015625mm', 'in', -1],
+    ['0.1', 'in', 813],
   ];
 
   it.each(cases)('%j (default %s)', (input, defaultUnit, expectedTicks) => {
@@ -69,6 +94,11 @@ describe('parseLength rejects', () => {
     ['36 1/0"', 'ZERO_DENOMINATOR'],
     ['36 9/8', 'IMPROPER_FRACTION'],
     ['99999999999999999999', 'OUT_OF_RANGE'],
+    ['.', 'INVALID_FORMAT'],
+    ['36 1/3', 'INEXACT_FRACTION'],
+    ['1/128', 'INEXACT_FRACTION'],
+    ['⅓', 'INEXACT_FRACTION'],
+    ['36⅔"', 'INEXACT_FRACTION'],
   ];
 
   it.each(cases)('%j as %s', (input, kind) => {
@@ -89,6 +119,13 @@ describe('parseLength properties', () => {
         expect(parsedTicks(length.toFractionalInches(16), 'mm')).toBe(length.ticks);
       }),
     );
+  });
+
+  it('parses every formatted 1/64" value back to the same length, both signs', () => {
+    for (let k = -64 * 120; k <= 64 * 120; k++) {
+      const length = Length.ticks(k * 127);
+      expect(parsedTicks(length.toFractionalInches(64), 'mm')).toBe(length.ticks);
+    }
   });
 
   it('parses whole millimetres exactly', async () => {

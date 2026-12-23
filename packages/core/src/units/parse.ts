@@ -7,7 +7,12 @@ export type Result<T, E> =
 export type LengthUnit = 'in' | 'ft' | 'mm' | 'cm' | 'm';
 
 export type ParseLengthErrorKind =
-  'EMPTY' | 'INVALID_FORMAT' | 'ZERO_DENOMINATOR' | 'IMPROPER_FRACTION' | 'OUT_OF_RANGE';
+  | 'EMPTY'
+  | 'INVALID_FORMAT'
+  | 'ZERO_DENOMINATOR'
+  | 'IMPROPER_FRACTION'
+  | 'INEXACT_FRACTION'
+  | 'OUT_OF_RANGE';
 
 export interface ParseLengthError {
   readonly kind: ParseLengthErrorKind;
@@ -33,10 +38,10 @@ type Quantity =
   | { readonly ok: true; readonly value: Rational; readonly fractional: boolean }
   | { readonly ok: false; readonly kind: 'ZERO_DENOMINATOR' | 'IMPROPER_FRACTION' };
 
-const DECIMAL = String.raw`\d+(?:\.\d+)?|\.\d+`;
+const DECIMAL = String.raw`\d+(?:\.\d*)?|\.\d+`;
 const NUMBER = String.raw`${DECIMAL}|\d+(?:\s*-\s*|\s+)\d+\/\d+|\d+\/\d+`;
-const INCH_MARK = String.raw`(?:"|in)`;
-const FOOT_MARK = String.raw`(?:'|ft)`;
+const INCH_MARK = String.raw`(?:"|in(?:ch(?:es)?)?)`;
+const FOOT_MARK = String.raw`(?:'|ft|feet|foot)`;
 
 const FEET_INCHES = new RegExp(
   String.raw`^(${DECIMAL})\s*${FOOT_MARK}(?:\s*-?\s*(${NUMBER})\s*${INCH_MARK}?)?$`,
@@ -84,6 +89,7 @@ const MESSAGES: Readonly<Record<ParseLengthErrorKind, string>> = {
   INVALID_FORMAT: 'Not a recognised length (e.g. 36 3/8, 924mm, 3\' 2 1/2")',
   ZERO_DENOMINATOR: 'Fraction denominator cannot be zero',
   IMPROPER_FRACTION: 'Fraction in a mixed number must be less than 1 (e.g. 36 3/8)',
+  INEXACT_FRACTION: 'Use halves, quarters … 64ths of an inch (e.g. 3/8, 5/16, 7/64)',
   OUT_OF_RANGE: 'Length is too large',
 };
 
@@ -91,17 +97,36 @@ function failure(kind: ParseLengthErrorKind, input: string): Result<Length, Pars
   return { ok: false, error: { kind, input, message: MESSAGES[kind] } };
 }
 
+// Thirds are mapped too, so they fail as INEXACT_FRACTION rather than INVALID_FORMAT.
+const VULGAR: Readonly<Record<string, string>> = {
+  '⅛': '1/8',
+  '¼': '1/4',
+  '⅜': '3/8',
+  '½': '1/2',
+  '⅝': '5/8',
+  '¾': '3/4',
+  '⅞': '7/8',
+  '⅓': '1/3',
+  '⅔': '2/3',
+};
+
 function normalise(input: string): string {
   return input
+    .replace(/[⅛¼⅜½⅝¾⅞⅓⅔]/g, (c) => ` ${VULGAR[c] ?? c}`)
+    .replace(/\u2212/g, '-')
     .replace(/[\u2033\u201C\u201D]/g, '"')
     .replace(/[\u2032\u2018\u2019]/g, "'")
+    .replace(/''/g, '"')
     .trim()
     .replace(/\s+/g, ' ');
 }
 
 /**
  * Parses user-entered lengths. Fractions and `"`/`'` marks always mean inches/feet; bare decimals
- * use `defaultUnit`. Arithmetic is exact (rationals in bigint), rounded half-up to whole ticks.
+ * use `defaultUnit`. Arithmetic is exact (rationals in bigint). Fractions must land on a whole tick
+ * (any k/64"), else INEXACT_FRACTION; decimals that do not (e.g. 0.001 mm) round half-up on the
+ * magnitude to whole ticks. Negative input is accepted (offsets, deductions): callers that need a
+ * positive glass size must reject it themselves.
  */
 export function parseLength(
   input: string,
@@ -141,6 +166,9 @@ export function parseLength(
     const q = quantity(part.text);
     if (!q.ok) return failure(q.kind, input);
     const unit = part.unit === 'default' ? (q.fractional ? 'in' : defaultUnit) : part.unit;
+    if (q.fractional && (q.value.p * TICKS_PER_UNIT[unit]) % q.value.q !== 0n) {
+      return failure('INEXACT_FRACTION', input);
+    }
     ticks += toTicks(q.value, unit);
   }
 
