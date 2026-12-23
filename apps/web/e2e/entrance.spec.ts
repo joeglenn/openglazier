@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { seededOwner } from '../src/mocks/db.js';
 import { seed, shot } from './helpers.js';
@@ -26,4 +27,16 @@ test('door, 2 sidelites and a transom: the hand-calc cut list, 3D, and the door 
   await expect(page.getByRole('button', { name: 'Close door' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shot(page, 'entrance-exit');
+
+  await page.getByLabel('Design name').fill('Lobby entrance');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/\/designs\/entrance\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download DXF' }).click(),
+  ]);
+  const dxf = await readFile(await download.path(), 'utf8');
+  // One CUT outline per glass panel: 2 sidelites, the door and the transom.
+  expect(dxf.match(/LWPOLYLINE\r?\n\s*8\r?\nCUT\r?\n/g)).toHaveLength(4);
 });

@@ -1386,7 +1386,7 @@ it('parity: every entrance template solved in the CpuPool has the core golden ha
 - Create: `apps/web/e2e/{procurement,entrance}.spec.ts`, `apps/web/e2e-real/phase6.spec.ts`
 - Modify: `docs/roadmap.md` (Phase 6 exit ticks, only if they hold)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // e2e/entrance.spec.ts (MSW, desktop + phone)
@@ -1413,9 +1413,9 @@ test('the PO PDF is a real PDF and the PO DXF starts with the DXF header', async
 });
 ```
 
-- [ ] **Step 2: Run them to verify they fail** — `pnpm --filter @openglazier/web e2e:docker` and `pnpm e2e:real` → FAIL on the new specs.
-- [ ] **Step 3: Fix what the e2e finds** in the task that owns the code; record it under a Deviations heading in this plan.
-- [ ] **Step 4: Run everything**
+- [x] **Step 2: Run them to verify they fail** — `pnpm --filter @openglazier/web e2e:docker` and `pnpm e2e:real` → FAIL on the new specs.
+- [x] **Step 3: Fix what the e2e finds** in the task that owns the code; record it under a Deviations heading in this plan.
+- [x] **Step 4: Run everything**
 
 Run: `pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck && pnpm -w build && bash scripts/dxf-audit.sh && pnpm --filter @openglazier/api test:pdf && pnpm --filter @openglazier/web e2e:docker && pnpm e2e:real`
 Expected: all exit 0. Add the entrance exit template's DXF to the audited goldens (`packages/render/src/dxf/__golden__/entrance-door-2-sidelites-transom.dxf`) so ezdxf checks it.
@@ -1428,7 +1428,17 @@ Then check the roadmap's Phase 6 exit criteria:
 - entrance: door + 2 sidelights + transom gives the hand-calculated sizes, with 3D (Tasks 17, 19, e2e);
 - **manual, by the owner:** send one real order's DXF to the fabricator and confirm it opens in their software. Record the result (software name only) in the roadmap when the owner reports it; it does not block the merge.
 
-- [ ] **Step 5: Commit** — `git add apps/web packages/render docs/roadmap.md && git commit -m "test(e2e): phase 6 entrance designer and PO flow (mock and real), PO PDF and DXF"`
+- [x] **Step 5: Commit** — `git add apps/web packages/render docs/roadmap.md && git commit -m "test(e2e): phase 6 entrance designer and PO flow (mock and real), PO PDF and DXF"`
+
+### Deviations (Task 21, branch `p6-T21-e2e-exit`)
+
+- `e2e-real/phase6.spec.ts` uses the exit entrance template (not a shower): the browser's save keeps the api's hash, then a job with an accepted quote for it gets its PO through the job page. Setup (customer, job, item, quote, send) goes through the api with the CSRF header; the customer accepts in a fresh browser. Pencil edges make the lines stale without moving a cut size; send answers `PO_LINE_STALE` and Refresh re-pins every line. An install work order is issued and completed, so the dashboard moves the job from Ready to install to Ready to invoice.
+- The PO and WO PDFs are fetched from their links' `href` (both `target=_blank`): headless Chromium downloads an inline PDF from a popup before a listener on the new tab sees it. The PO PDF names the job and supplier, not the customer.
+- Hardware PO lines store their cut length (`po_lines.length_ticks`, migration `0007b_po_line_length`; `PoLineDraft.lengthTicks`), so refreshing one SKU in several lengths keeps its own length (api and mock).
+- `companyToday`/`todayIn` live once in `apps/api/src/shared/today.ts`; the procurement and sales copies are gone. Its test uses `America/Regina`. The other tests naming `America/Edmonton` only store it or use times that are the same date at UTC−6 and −7.
+- `JobCosting.actualMarginBp` is null until something is received (procurement.md v1.2), so the panel shows "—" instead of +100%.
+- Phone: the PO lines and job items tables keep their first column sticky and always show the scrollbar (`apps/web/src/sticky.ts`); the mock e2e checks that the last button scrolls into view with the first cell still on screen.
+- The WO prints plan and elevation one under the other (each the page width, at most 4.5" tall) instead of side by side, so the elevation's labels are readable; `h2` no longer ends a page. `drawPanelSvg` labels were checked in a real PO PDF rendered to PNG and needed no change.
 
 ---
 

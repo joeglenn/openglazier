@@ -105,12 +105,12 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 - **Scope:** J2, J3, J4 (WO/PO), J5, J6, J7, P8 (cards), O1, O2, O3, O4, O5, O6, O7, D7, D17 (entrance 3D).
 - **Plan:** [`plans/phase-06-statuses-tasks-procurement-entrance.md`](plans/phase-06-statuses-tasks-procurement-entrance.md) (9 h): workflow and procurement lanes beside the entrance and partition designer (frameless storefront, patch and pivot doors, sidelites, transoms, fins, partitions, sliding partition doors).
 - **Exit criteria:**
-  - Every automatic status has a fixture.
-  - A PO can't be sent until the self-check is ticked, or while any line comes from an approximate measure.
-  - Receiving all lines flips "materials ready".
-  - One real order's DXF has been sent to the owner's fabricator and opened in their software.
-  - Entrance: door + 2 sidelights + transom gives hand-calculated sizes, with 3D.
-  - Gate green.
+  - ✅ Every automatic status has a fixture (`packages/contracts/src/phase6.test.ts`: all 12; `v_job_progress` in `apps/api/src/shared/db/job-progress.test.ts`).
+  - ✅ A PO can't be sent until the self-check is ticked, or while any line comes from an approximate measure (`procurement/send.test.ts`; `e2e-real/phase6.spec.ts` also refuses a stale line).
+  - ✅ Receiving all lines flips "materials ready" (`procurement/receive.test.ts`; `e2e-real/phase6.spec.ts`: Awaiting install and the Ready to install card).
+  - ⏳ One real order's DXF has been sent to the owner's fabricator and opened in their software (manual, by the owner; does not block the merge).
+  - ✅ Entrance: door + 2 sidelights + transom gives hand-calculated sizes, with 3D (`entrance/module.test.ts`, `e2e/entrance.spec.ts`, `e2e-real/phase6.spec.ts`).
+  - ✅ Gate green (Task 21: gate, `test:pdf`, `e2e:docker`, `e2e:real`).
 
 ## Phase 7: Scheduling and railing designer
 

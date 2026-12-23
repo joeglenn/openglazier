@@ -29,6 +29,19 @@ const shotTop = async (page: Page, name: string) => {
   await shot(page, name);
 };
 
+/** At 390 px the row's last button scrolls into view while its first cell stays on screen. */
+async function expectRowUsable(page: Page, table: string, button: string) {
+  const row = page
+    .getByRole('table', { name: table })
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: button }) })
+    .first();
+  await row.getByRole('button', { name: button }).scrollIntoViewIfNeeded();
+  await expect(row.getByRole('button', { name: button })).toBeInViewport({ ratio: 0.95 }); // subpixel edge
+  await expect(row.getByRole('cell').first()).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
 interface Row {
   id: string;
   version: number;
@@ -85,6 +98,7 @@ test('accepted quote → New PO → Send disabled → tick 3 boxes → Send → 
 
   await page.goto(`/jobs/${job.id}`);
   await expect(page.getByText('Accepted', { exact: true })).toBeVisible();
+  await expectRowUsable(page, 'Items', 'Delete');
   await expect(page.getByText('Waiting on: Book the measure')).toBeVisible();
   await shotTop(page, 'job-workflow');
 
@@ -103,6 +117,7 @@ test('accepted quote → New PO → Send disabled → tick 3 boxes → Send → 
     await page.getByRole('checkbox', { name: box }).check();
     await expect(page.getByRole('checkbox', { name: box })).toBeChecked();
   }
+  await expectRowUsable(page, 'Lines', 'Remove');
   await shotTop(page, 'po-draft');
   await expect(send).toBeEnabled();
   await send.click();
