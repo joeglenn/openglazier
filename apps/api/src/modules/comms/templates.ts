@@ -153,7 +153,7 @@ export interface CompanyContact {
 /** CASL: every message identifies the sender; reminders say how to stop them. */
 export function footer(channel: Channel, c: CompanyContact, reminder: boolean): string {
   if (channel === 'sms') {
-    return [c.name && `${c.name}.`, reminder && 'Reply STOP to stop reminders.']
+    return [c.name && `${c.name.replace(/\.$/, '')}.`, reminder && 'Reply STOP to stop reminders.']
       .filter(Boolean)
       .join(' ');
   }

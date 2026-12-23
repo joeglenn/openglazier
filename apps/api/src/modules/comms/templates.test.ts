@@ -56,6 +56,7 @@ describe('templates', () => {
       '--\nGlass Co\n1 Main St\n+15550100001 · shop@example.com\nReply to this email to stop reminders.',
     );
     expect(footer('sms', company, true)).toBe('Glass Co. Reply STOP to stop reminders.');
+    expect(footer('sms', { ...company, name: 'Glass Co.' }, false)).toBe('Glass Co.');
     expect(footer('sms', { name: null, address: null, phone: null, email: null }, false)).toBe('');
   });
 });

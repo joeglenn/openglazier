@@ -1,17 +1,21 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { PgBoss } from 'pg-boss';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-import { emailSend } from './email-worker.js';
 import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
 import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
+import { createSendHandlers } from './modules/comms/index.js';
 import { expireQuotes } from './modules/sales/index.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
 import { createLogger } from './shared/log.js';
+import { createLogMailTransport } from './shared/mail/mail-transport.js';
+import { createSmtpTransport } from './shared/mail/smtp.js';
+import { createTwilioSms } from './shared/sms/twilio.js';
 import { createJobQueue, createQueues } from './shared/jobs/job-queue.js';
 import { startWorkers } from './shared/jobs/workers.js';
 import { createChromiumPdfRenderer } from './shared/pdf/chromium.js';
@@ -43,6 +47,12 @@ const pdf = config.chromiumPath
 
 const parts = partsForRole(config.role);
 const storage = createFsStorage(config.storageRoot, deriveKey(config.encryptionKey, 'storage-url'));
+const jobs = createJobQueue(boss);
+// Without credentials nothing leaves the box: mail is logged and SMS is off (Settings shows it).
+const mail = config.smtp ? createSmtpTransport(config.smtp) : createLogMailTransport(log);
+const sms = config.twilio ? createTwilioSms(config.twilio) : null;
+if (config.smtp === null) log.warn('SMTP_URL is not set: emails are logged, not sent');
+if (sms === null) log.info('Twilio is not configured: SMS is off');
 const app = parts.http
   ? buildApp({
       config,
@@ -52,7 +62,7 @@ const app = parts.http
       storage,
       dns: createDnsLookup(),
       cpu,
-      jobs: createJobQueue(boss),
+      jobs,
       pdf,
     })
   : undefined;
@@ -69,6 +79,7 @@ if (parts.workers) {
   const sessions = createSessionStore(prisma);
   await boss.schedule('account.sweep-sessions', '0 * * * *');
   await boss.schedule('sales.expire-quotes', '0 * * * *');
+  const send = createSendHandlers({ prisma, mail, sms, pdf, storage, jobs, clock, log });
   await startWorkers(boss, {
     'account.sweep-sessions': {
       concurrency: 1,
@@ -81,7 +92,17 @@ if (parts.workers) {
       },
     },
     'sales.expire-quotes': { concurrency: 1, handler: () => expireQuotes(prisma, clock()) },
-    'email.send': emailSend(prisma, log),
+    'email.send': { concurrency: 2, handler: send.email },
+    // Spec §4: one SMS at a time, a second apart.
+    'sms.send': {
+      concurrency: 1,
+      handler: async (data, ctx) => {
+        await send.sms(data, ctx);
+        await sleep(1000);
+      },
+    },
+    'email.dead': { concurrency: 1, handler: send.emailDead },
+    'sms.dead': { concurrency: 1, handler: send.smsDead },
   });
 }
 

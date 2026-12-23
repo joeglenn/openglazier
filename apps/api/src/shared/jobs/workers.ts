@@ -4,7 +4,12 @@ import type { JobData, QueueName } from './queues.js';
 /** Delivery is at-least-once: every handler must be idempotent. */
 export type Handler<Q extends QueueName> = (
   data: JobData[Q],
-  ctx: { readonly jobId: string },
+  ctx: {
+    readonly jobId: string;
+    /** Dead letters only: the id and final output (the error) of the job that ran out of retries. */
+    readonly sourceId?: string | null;
+    readonly sourceOutput?: unknown;
+  },
 ) => Promise<void>;
 
 export type Handlers = {
@@ -16,9 +21,19 @@ async function work<Q extends QueueName>(
   name: Q,
   entry: NonNullable<Handlers[Q]>,
 ): Promise<void> {
-  await boss.work<JobData[Q]>(name, { localConcurrency: entry.concurrency }, async (jobs) => {
-    for (const job of jobs) await entry.handler(job.data, { jobId: job.id });
-  });
+  await boss.work<JobData[Q], unknown, { localConcurrency: number; includeMetadata: true }>(
+    name,
+    { localConcurrency: entry.concurrency, includeMetadata: true },
+    async (jobs) => {
+      for (const job of jobs) {
+        await entry.handler(job.data, {
+          jobId: job.id,
+          sourceId: job.sourceId,
+          sourceOutput: job.sourceOutput,
+        });
+      }
+    },
+  );
 }
 
 export async function startWorkers(boss: PgBoss, handlers: Handlers): Promise<void> {

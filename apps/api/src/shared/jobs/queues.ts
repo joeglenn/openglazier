@@ -3,7 +3,7 @@ export interface JobData {
   readonly noop: { readonly n: number };
   /** Hourly cron: expired sessions, idempotency keys and stale lockout counters. */
   readonly 'account.sweep-sessions': Record<string, never>;
-  /** shortcut: the handler only logs until MailTransport lands (Phase 9 Task 6, A5). */
+  /** Sent by modules/comms/send.ts (a `messages` row and a diary entry per message). */
   readonly 'email.send':
     | {
         readonly template:
