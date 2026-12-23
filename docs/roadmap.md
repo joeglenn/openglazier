@@ -23,7 +23,7 @@
 | 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                                     |
 |       | **Subtotal to go-live**                                        | **89**  |                                                                                                                  |
 | 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                                                     |
-|       | **Total**                                                      | **95**  |                                                                                                                  |
+|       | **Total**                                                      | **93**  |                                                                                                                  |
 | 12    | Deferred, only on request                                      | —       | not estimated                                                                                                    |
 
 Phase 12 keeps its number so older references stay valid. It is a bucket, not a step in the order. All four designers (shower, flat-glass, entrance, railing) and the DXF importer ship before go-live, each designer with interactive 3D (spec §0.4).
