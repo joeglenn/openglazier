@@ -147,7 +147,9 @@ export const flatGlassHandlers: HttpHandler[] = [
     const form = await request.formData();
     const file = form.get('file');
     const field = (path: string, message: string) => invalid([{ path, message, code: 'custom' }]);
-    if (!(file instanceof Blob) || file.size === 0) return field('file', 'Choose a file');
+    // Not `instanceof Blob`: under vitest's jsdom the body's File is Node's.
+    if (file === null || typeof file === 'string' || file.size === 0)
+      return field('file', 'Choose a file');
     if (file.size > DXF_MAX_BYTES)
       return problem(413, 'REQUEST_REJECTED', 'The file is larger than 10 MiB');
     const text = form.get('profile');
@@ -162,10 +164,9 @@ export const flatGlassHandlers: HttpHandler[] = [
     if (!profile.success) return invalid(issues(profile.error, ['profile']));
 
     const bytes = await file.arrayBuffer();
-    const name = file instanceof File ? file.name : '';
     const source = {
       fileKey: hex(await crypto.subtle.digest('SHA-256', bytes)),
-      fileName: name.slice(0, 255) || 'upload.dxf',
+      fileName: file.name.slice(0, 255) || 'upload.dxf',
     };
     let preview;
     try {

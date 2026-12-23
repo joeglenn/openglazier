@@ -9,3 +9,7 @@ export {
   readDxf,
   type DxfPreview,
 } from './dxf/read/index.js';
+// The raw drawing, for the import page's preview.
+export { toPaths, type Path } from './dxf/read/entities.js';
+export { readGroups } from './dxf/read/groups.js';
+export { UNIT_TICKS } from './dxf/read/profile.js';

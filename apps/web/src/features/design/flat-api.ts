@@ -13,18 +13,12 @@ import { apiFetch } from '../../api/client.js';
 /** docs/contracts/flat-glass.md v1, as the flat-glass designer and the DXF import page use it. */
 export const flatApi = {
   profiles: () => apiFetch('/dxf-import-profiles', { schema: z.array(DxfImportProfileDtoSchema) }),
-  saveProfile: (i: DxfImportProfileInput, id?: string, version?: number) =>
-    id === undefined
-      ? apiFetch('/dxf-import-profiles', {
-          method: 'POST',
-          body: i,
-          schema: DxfImportProfileDtoSchema,
-        })
-      : apiFetch(`/dxf-import-profiles/${id}`, {
-          method: 'PUT',
-          body: { ...i, version },
-          schema: DxfImportProfileDtoSchema,
-        }),
+  saveProfile: (i: DxfImportProfileInput) =>
+    apiFetch('/dxf-import-profiles', {
+      method: 'POST',
+      body: i,
+      schema: DxfImportProfileDtoSchema,
+    }),
   preview: (file: File, profile: DxfImportProfile) => {
     const body = new FormData();
     body.set('profile', JSON.stringify(profile));

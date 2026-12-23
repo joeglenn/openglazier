@@ -310,7 +310,7 @@ export function Views({
   );
 }
 
-function CutList({ result, units }: { result: DesignResult; units: UnitSystem }) {
+export function CutList({ result, units }: { result: DesignResult; units: UnitSystem }) {
   return (
     <Table.ScrollContainer minWidth={320}>
       <Table aria-label="Cut list" striped>
