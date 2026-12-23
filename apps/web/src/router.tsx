@@ -304,6 +304,23 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       path: 'quotes/$id',
       component: lazyRouteComponent(() => import('./features/quotes/QuotePage.js'), 'QuotePage'),
     }),
+    // Phase 9: invoices and credit notes.
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'invoices',
+      component: lazyRouteComponent(
+        () => import('./features/billing/InvoicesPage.js'),
+        'InvoicesPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'invoices/$id',
+      component: lazyRouteComponent(
+        () => import('./features/billing/InvoicePage.js'),
+        'InvoicePage',
+      ),
+    }),
     // Phase 7: the schedule; `?visit=` opens that visit (the calendar feed links here).
     createRoute({
       getParentRoute: () => appRoute,

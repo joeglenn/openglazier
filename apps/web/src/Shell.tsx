@@ -51,6 +51,7 @@ const WORK_NAV = [
   ['/schedule', 'Schedule'],
   ['/field', 'Field'],
   ['/quotes', 'Quotes'],
+  ['/invoices', 'Invoices'],
   ['/purchase-orders', 'Orders'],
   ['/customers', 'Customers'],
   ['/leads', 'Leads'],

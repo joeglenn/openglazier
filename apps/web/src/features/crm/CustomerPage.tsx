@@ -1,11 +1,13 @@
-import { ContactInputSchema, SiteInputSchema } from '@openglazier/contracts';
-import { Button, Card, Group, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { ContactInputSchema, SiteInputSchema, type Customer } from '@openglazier/contracts';
+import { Alert, Button, Card, Group, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { schemaResolver, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { applyFieldErrors } from '../../api/client.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { invoicesQuery } from '../billing/api.js';
+import { formatMoney } from '../catalog/format.js';
 import { NewJobModal } from '../jobs/JobsPage.js';
 import { jobsQuery } from '../jobs/api.js';
 import { crmApi, customerQuery, type ContactBody, type SiteBody } from './api.js';
@@ -61,6 +63,26 @@ function Rows<R extends { id: string }>({
   );
 }
 
+/** Phase 9: what the customer owes on issued invoices, against their credit limit (a warning, never a block). */
+function OpenBalance({ c }: { c: Customer }) {
+  const { data: invoices = [] } = useQuery(invoicesQuery({ customerId: c.id }));
+  const open = invoices
+    .filter((i) => i.kind !== 'credit' && i.status !== 'DRAFT')
+    .reduce((n, i) => (BigInt(i.balance.cents) > 0n ? n + BigInt(i.balance.cents) : n), 0n);
+  const limit = c.creditLimit;
+  if (open === 0n && !limit) return null;
+  return (
+    <>
+      <Text>
+        {`Open balance ${formatMoney({ cents: open.toString() })}${limit ? ` · credit limit ${formatMoney(limit)}` : ''}`}
+      </Text>
+      {limit && open > BigInt(limit.cents) && (
+        <Alert color="yellow">This customer is over their credit limit.</Alert>
+      )}
+    </>
+  );
+}
+
 export function CustomerPage() {
   const { id = '' } = useParams({ strict: false });
   const { data: c } = useSuspenseQuery(customerQuery(id));
@@ -107,6 +129,7 @@ export function CustomerPage() {
         {[c.phone, c.email, c.billingAddress].filter(Boolean).join(' · ') || 'No contact details'}
       </Text>
       {c.notes !== '' && <Text c="dimmed">{c.notes}</Text>}
+      <OpenBalance c={c} />
 
       <Card withBorder>
         <Title order={3} mb="xs">

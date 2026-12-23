@@ -21,6 +21,7 @@ import { applyFieldErrors } from '../../api/client.js';
 import { companyQuery } from '../../api/endpoints.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
 import { STICKY_FIRST } from '../../sticky.js';
+import { InvoicesPanel } from '../billing/InvoicesPanel.js';
 import { formatMoney } from '../catalog/format.js';
 import { designsQuery } from '../design/api.js';
 import { QuoteBadges } from '../quotes/badges.js';
@@ -344,6 +345,7 @@ export function JobPage() {
             <WorkOrdersPanel jobId={id} workOrders={job.workOrders} items={job.items} />
             <PurchaseOrdersPanel jobId={id} purchaseOrders={job.purchaseOrders} />
             <CostingPanel jobId={id} />
+            <InvoicesPanel jobId={id} />
           </Stack>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
