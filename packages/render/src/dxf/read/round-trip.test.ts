@@ -59,7 +59,7 @@ function expectRoundTrip(panels: readonly Panel[]) {
   });
 }
 
-const templatePanels = (moduleId: 'flat-glass' | 'shower') =>
+const templatePanels = (moduleId: 'flat-glass' | 'shower' | 'entrance') =>
   DESIGN_MODULES[moduleId].templates().map((t) => {
     const r = solveById(moduleId, t.input, ctx);
     return [t.id, r.panels] as const;
@@ -115,6 +115,18 @@ describe('writeDxf → readDxf round trip', () => {
 
   it.each(templatePanels('shower'))('shower template %s', (_, panels) => {
     expectRoundTrip(panels);
+  });
+
+  it.each(templatePanels('entrance'))('entrance template %s', (_, panels) => {
+    expectRoundTrip(panels);
+  });
+
+  it('golden DXF of the entrance exit template (audited by scripts/dxf-audit.sh)', async () => {
+    const panels = templatePanels('entrance').find(([t]) => t === 'door-2-sidelites-transom')?.[1];
+    expect(panels).toHaveLength(4);
+    await expect(writeDxf(panels ?? [], opts)).toMatchFileSnapshot(
+      '../__golden__/entrance-door-2-sidelites-transom.dxf',
+    );
   });
 
   it.each(['arch-top-mirror', 'backsplash-96x18', 'sneeze-guard-48x30'])(

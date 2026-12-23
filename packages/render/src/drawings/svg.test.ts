@@ -1,5 +1,10 @@
 import { DEFAULT_RULES, type Panel, type SolveContext } from '@openglazier/core/design-engine';
-import { solveById, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
+import {
+  DESIGN_DEFAULT_RULES,
+  DESIGN_MODULES,
+  solveById,
+  TEMPLATE_20x30,
+} from '@openglazier/core/design-modules';
 import { rect, type CutoutDef } from '@openglazier/core/geometry';
 import { describe, expect, it } from 'vitest';
 import { drawPanelSvg, type DrawingOptions } from './svg.js';
@@ -101,5 +106,70 @@ describe('drawPanelSvg', () => {
       drawPanelSvg(featured, { ...opts, showCutouts: false, cutouts: new Map([['slot', slot]]) }),
     ).not.toContain('class="cutout"');
     expect(drawPanelSvg(featured, opts)).not.toContain('class="cutout"');
+  });
+});
+
+// The owner saw panel labels cut off and too small to read once a drawing was scaled into a PDF.
+const viewBox = (svg: string) => {
+  const m = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg);
+  const [x = 0, y = 0, w = 0, h = 0] = (m?.slice(1) ?? []).map(Number);
+  return { x, y, w, h };
+};
+const fontSize = (svg: string) => Number(/<svg [^>]*font-size="([\d.]+)"/.exec(svg)?.[1]);
+/** Every text's box at ~0.6 em a character, ascent 0.8 em, descent 0.2 em; rotate(-90) turns it. */
+const textBoxes = (svg: string) => {
+  const fs = fontSize(svg);
+  return [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"([^>]*)>([^<]*)<\/text>/g)].map(
+    ([, xs, ys, attrs = '', body = '']) => {
+      const [x, y] = [Number(xs), Number(ys)];
+      const len = 0.6 * fs * body.replace(/&[a-z]+;/g, '_').length;
+      const shift = /text-anchor="(\w+)"/.exec(attrs)?.[1];
+      const [a, b] =
+        shift === 'middle' ? [-len / 2, len / 2] : shift === 'end' ? [-len, 0] : [0, len];
+      return attrs.includes('rotate(-90')
+        ? { body, x0: x - 0.8 * fs, x1: x + 0.2 * fs, y0: y - b, y1: y - a }
+        : { body, x0: x + a, x1: x + b, y0: y - 0.8 * fs, y1: y + 0.2 * fs };
+    },
+  );
+};
+const entrancePanels = DESIGN_MODULES.entrance
+  .templates()
+  .flatMap((t) =>
+    solveById('entrance', t.input, { ...ctx, rules: DESIGN_DEFAULT_RULES }).panels.map(
+      (p) => [`${t.id} ${p.id}`, p] as const,
+    ),
+  );
+const small: Panel = {
+  ...panel20x30,
+  shape: rect(4 * IN, 3 * IN),
+  cutSize: { widthTicks: 4 * IN, heightTicks: 3 * IN },
+  features: [{ kind: 'hole', id: 'h1', center: { x: 3 * IN, y: IN }, diameterTicks: IN / 2 }],
+};
+const CASES: readonly (readonly [string, Panel])[] = [
+  ['20x30', panel20x30],
+  ['featured', featured],
+  ['4" × 3" with a hole by its edge', small],
+  ...entrancePanels,
+];
+
+describe('drawPanelSvg fits its labels', () => {
+  it.each(CASES)('%s: every label is inside the viewBox, with a matching size', (_, p) => {
+    const svg = drawPanelSvg(p, opts);
+    const vb = viewBox(svg);
+    const boxes = textBoxes(svg);
+    expect(boxes.length).toBeGreaterThan(2);
+    const out = boxes.filter(
+      (t) => t.x0 < vb.x || t.x1 > vb.x + vb.w || t.y0 < vb.y || t.y1 > vb.y + vb.h,
+    );
+    expect(out.map((t) => t.body)).toEqual([]);
+    // width/height give every engine the drawing's aspect ratio, so an <img> never crops it.
+    expect(svg).toContain(`width="${String(vb.w)}" height="${String(vb.h)}"`);
+  });
+
+  it.each(CASES)('%s: the text is large for the drawing', (_, p) => {
+    const svg = drawPanelSvg(p, opts);
+    const { w, h } = viewBox(svg);
+    // At least 1/32 of the drawing: ~9 px when it is drawn 300 px across.
+    expect(fontSize(svg)).toBeGreaterThanOrEqual(Math.max(w, h) / 32);
   });
 });
