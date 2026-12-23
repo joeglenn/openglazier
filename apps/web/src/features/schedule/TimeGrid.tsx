@@ -6,7 +6,7 @@ import {
   type CrewMember,
   type Visit,
 } from '@openglazier/contracts';
-import { Badge, Group, Text, Tooltip, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Badge, Group, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useId, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import { dayLabel, layoutDay, spanOn, timeRange } from './layout.js';
 
@@ -45,6 +45,7 @@ export function VisitCard({
   style,
   compact = false,
   lane,
+  clip = '',
   events,
 }: {
   v: Visit;
@@ -54,6 +55,8 @@ export function VisitCard({
   compact?: boolean;
   /** In a crew lane the bar takes that member's colour. */
   lane?: string | null | undefined;
+  /** ▲/▼: the visit starts before or ends after the shown hours. */
+  clip?: string;
   events: CardEvents;
 }) {
   const descId = useId();
@@ -69,11 +72,10 @@ export function VisitCard({
   ].join('. ');
   return (
     <>
-      <Tooltip
-        multiline
-        maw={300}
-        transitionProps={{ duration: 0 }}
-        label={[
+      <UnstyledButton
+        draggable
+        // Native title, not Mantine's Tooltip: its floating-ui hooks would land in the initial bundle.
+        title={[
           `${KIND[v.kind]} · ${v.workOrderNumber} · ${v.customerName}`,
           timeRange(v.startsAt, v.endsAt, tz),
           v.highlight,
@@ -81,86 +83,82 @@ export function VisitCard({
         ]
           .filter(Boolean)
           .join('\n')}
-        style={{ whiteSpace: 'pre-line' }}
+        data-conflicts={n}
+        data-visit={v.id}
+        aria-describedby={descId}
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+        onClick={() => {
+          events.onOpen(v);
+        }}
+        onDragStart={(e) => {
+          e.dataTransfer.setData('text/plain', v.id);
+          e.dataTransfer.effectAllowed = 'move';
+          events.onPick(v, e.clientY - e.currentTarget.getBoundingClientRect().top);
+        }}
+        onKeyDown={(e) => {
+          const nudge = NUDGE[e.key];
+          if (!e.altKey || nudge === undefined) return;
+          e.preventDefault();
+          events.onNudge(v, nudge[0], nudge[1]);
+        }}
+        style={{
+          ...style,
+          display: 'block',
+          overflow: 'hidden',
+          padding: '2px 4px',
+          borderRadius: 4,
+          fontSize: 12,
+          background: 'var(--mantine-color-body)',
+          boxShadow: '0 0 0 1px var(--mantine-color-gray-4)',
+          borderLeft: `6px solid ${members[0]?.color ?? '#adb5bd'}`,
+          outline: n > 0 ? '2px solid var(--mantine-color-red-6)' : undefined,
+          outlineOffset: -2,
+          opacity: v.status === 'CANCELLED' ? 0.5 : 1,
+        }}
       >
-        <UnstyledButton
-          draggable
-          data-conflicts={n}
-          aria-describedby={descId}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-          onClick={() => {
-            events.onOpen(v);
-          }}
-          onDragStart={(e) => {
-            e.dataTransfer.setData('text/plain', v.id);
-            e.dataTransfer.effectAllowed = 'move';
-            events.onPick(v, e.clientY - e.currentTarget.getBoundingClientRect().top);
-          }}
-          onKeyDown={(e) => {
-            const nudge = NUDGE[e.key];
-            if (!e.altKey || nudge === undefined) return;
-            e.preventDefault();
-            events.onNudge(v, nudge[0], nudge[1]);
-          }}
-          style={{
-            ...style,
-            display: 'block',
-            overflow: 'hidden',
-            padding: '2px 4px',
-            borderRadius: 4,
-            fontSize: 12,
-            background: 'var(--mantine-color-body)',
-            boxShadow: '0 0 0 1px var(--mantine-color-gray-4)',
-            borderLeft: `6px solid ${members[0]?.color ?? '#adb5bd'}`,
-            outline: n > 0 ? '2px solid var(--mantine-color-red-6)' : undefined,
-            outlineOffset: -2,
-            opacity: v.status === 'CANCELLED' ? 0.5 : 1,
-          }}
-        >
-          {compact ? (
-            <Text size="xs" truncate>
-              {`${zonedParts(v.startsAt, tz).time} ${v.workOrderNumber} ${v.customerName}`}
+        {compact ? (
+          <Text size="xs" truncate>
+            {`${zonedParts(v.startsAt, tz).time} ${v.workOrderNumber} ${v.customerName}`}
+          </Text>
+        ) : (
+          <>
+            <Text size="xs" fw={600} truncate>
+              {`${clip}${KIND[v.kind]} · ${v.workOrderNumber}`}
             </Text>
-          ) : (
-            <>
-              <Text size="xs" fw={600} truncate>
-                {`${KIND[v.kind]} · ${v.workOrderNumber}`}
-              </Text>
-              <Text size="xs" truncate>
-                {v.customerName}
-              </Text>
-              <Text size="xs" c="dimmed">
-                {timeRange(v.startsAt, v.endsAt, tz)}
-              </Text>
-            </>
+            <Text size="xs" truncate>
+              {v.customerName}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {timeRange(v.startsAt, v.endsAt, tz)}
+            </Text>
+          </>
+        )}
+        <Group gap={2} wrap="wrap">
+          {status && (
+            <Badge size="xs" color={status[1]}>
+              {status[0]}
+            </Badge>
           )}
-          <Group gap={2} wrap="wrap">
-            {status && (
-              <Badge size="xs" color={status[1]}>
-                {status[0]}
-              </Badge>
-            )}
-            {v.highlight !== '' && (
-              <Badge size="xs" color="yellow" variant="filled">
-                {v.highlight}
-              </Badge>
-            )}
-            {n > 0 && (
-              <Badge size="xs" color="red" variant="light">
-                {`⚠ ${String(n)}`}
-              </Badge>
-            )}
-            {members.slice(1).map((m) => (
-              <span
-                key={m.id}
-                aria-hidden
-                title={m.name}
-                style={{ width: 8, height: 8, borderRadius: 4, background: m.color }}
-              />
-            ))}
-          </Group>
-        </UnstyledButton>
-      </Tooltip>
+          {v.highlight !== '' && (
+            <Badge size="xs" color="yellow" variant="filled">
+              {v.highlight}
+            </Badge>
+          )}
+          {n > 0 && (
+            <Badge size="xs" color="red" variant="light">
+              {`⚠ ${String(n)}`}
+            </Badge>
+          )}
+          {members.slice(1).map((m) => (
+            <span
+              key={m.id}
+              aria-hidden
+              title={m.name}
+              style={{ width: 8, height: 8, borderRadius: 4, background: m.color }}
+            />
+          ))}
+        </Group>
+      </UnstyledButton>
       <VisuallyHidden id={descId}>{describe}</VisuallyHidden>
     </>
   );
@@ -315,6 +313,7 @@ export function TimeGrid({
                     tz={tz}
                     crew={crew}
                     lane={c.crewId}
+                    clip={at.clip}
                     events={{
                       ...events,
                       onPick: (x, grab) => {

@@ -19,7 +19,7 @@ import {
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { companyQuery } from '../../api/endpoints.js';
 import { WriteError } from '../jobs/WriteError.js';
 import {
@@ -92,6 +92,7 @@ export function SchedulePage() {
   const unscheduled = useQuery(unscheduledQuery).data ?? [];
   const crew = new Map(crewList.map((c) => [c.id, c]));
   const drag = useRef<Drag | null>(null);
+  const refocus = useRef<string | null>(null);
   const [said, say] = useState('');
   const [booking, setBooking] = useState<UnscheduledWorkOrder | null>(null);
   const [block, setBlock] = useState<BlockedTime | 'new' | null>(null);
@@ -108,8 +109,16 @@ export function SchedulePage() {
     say(
       `${verb} ${v.workOrderNumber} to ${dayLabel(p.date)} ${p.time}${n > 0 ? ` with ${String(n)} warning${n > 1 ? 's' : ''}` : ''}`,
     );
+    refocus.current = v.id;
     return invalidateVisits(queryClient);
   };
+  // A moved card remounts in its new column: once the refetched list renders, focus it again.
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>(`[data-visit="${refocus.current ?? ''}"]`);
+    if (!el) return;
+    refocus.current = null;
+    el.focus();
+  }, [visits]);
   const move = useMutation({
     meta: { inlineErrors: true },
     mutationFn: ({

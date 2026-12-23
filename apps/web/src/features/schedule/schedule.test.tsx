@@ -95,6 +95,17 @@ describe('schedule calendar', () => {
     expect(zonedParts(v?.startsAt ?? '', tz()).time).toBe('10:00');
   });
 
+  it('a visit before the working day still shows, at the top with an arrow', async () => {
+    await booked('measure', '05:00', '06:00');
+    renderApp(`/schedule?view=week&date=${DAY}`);
+    const card = await within(await screen.findByRole('group', { name: dayLabel(DAY) })).findByRole(
+      'button',
+      { name: /WO-000001/ },
+    );
+    expect(card).toHaveTextContent('▲');
+    expect(card).toHaveStyle({ top: '0px' });
+  });
+
   it('keyboard: Alt+ArrowRight moves a visit to the same time a day later and announces it', async () => {
     await booked('measure');
     renderApp(`/schedule?view=week&date=${DAY}`);
@@ -108,5 +119,9 @@ describe('schedule calendar', () => {
       await screen.findByText(`Moved WO-000001 to ${dayLabel(TUE)} 09:00`),
     ).toBeInTheDocument();
     expect((await listOn(TUE)).length).toBe(1);
+    // The card moved to another column; focus follows it so the next key press works.
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAccessibleName(/WO-000001/);
+    });
   });
 });

@@ -116,6 +116,13 @@ test('book an issued WO from the unscheduled list, drag it to tomorrow, reload: 
   await shot(page, 'schedule-week');
   expect(await fitsWidth(page)).toBe(true);
 
+  await double.click();
+  const visit = page.getByRole('dialog', { name: 'Visit WO-000003' });
+  await expect(visit.getByText('Sam is booked on another visit 09:00–10:30')).toBeVisible();
+  await shot(page, 'schedule-conflict');
+  await page.keyboard.press('Escape');
+  await expect(visit).toBeHidden();
+
   const toBook = page
     .getByRole('region', { name: 'To schedule' })
     .getByRole('button', { name: /WO-000001/ });
@@ -128,9 +135,6 @@ test('book an issued WO from the unscheduled list, drag it to tomorrow, reload: 
     await dialog.getByRole('button', { name: 'Save' }).click();
     await dialog.getByRole('button', { name: 'Done' }).click();
   } else {
-    await double.hover();
-    await expect(page.getByRole('tooltip')).toContainText('Sam is booked on another visit');
-    await shot(page, 'schedule-conflict');
     await dragTo(toBook, monday, 360);
     const booked = monday.getByRole('button', { name: /WO-000001/ });
     await expect(booked).toContainText('13:00–17:00');
