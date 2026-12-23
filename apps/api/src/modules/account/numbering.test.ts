@@ -6,7 +6,7 @@ let db: TestDb;
 beforeAll(async () => {
   db = await startTestDb();
 });
-afterAll(() => db.stop());
+afterAll(() => db?.stop());
 
 describe('next(tx, kind)', () => {
   it('50 concurrent calls give 50 distinct, contiguous numbers', async () => {

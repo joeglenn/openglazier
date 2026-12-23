@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { resetMockDb } from '../mocks/db.js';
 import { server } from './server.js';
+
+// CI runners are slower than the dev box; the 1 s default made findBy* flaky.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom lacks these; Mantine needs them.
 window.matchMedia = (query: string) =>

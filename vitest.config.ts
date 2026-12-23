@@ -22,7 +22,13 @@ export default defineConfig({
     projects: [
       ...workspaces.map(({ name, root }) => ({
         extends: true,
-        test: { name, root, include: ['src/**/*.test.ts'] },
+        test: {
+          name,
+          root,
+          include: ['src/**/*.test.ts'],
+          // Testcontainers: a cold CI runner pulls postgres in beforeAll.
+          hookTimeout: 120_000,
+        },
       })),
       'apps/web',
     ],
