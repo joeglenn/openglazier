@@ -178,22 +178,26 @@ test('the door swings open, then the render loop stops; reduced motion jumps', a
   const viewer = page.getByTestId('viewer3d');
   await expect(viewer.locator('canvas')).toBeVisible();
   await viewer.scrollIntoViewIfNeeded();
-  const before = await frames(page);
+  // Settle before measuring too: on a slow host the first solve and resize still redraw.
+  const idle = async () => {
+    let n = await frames(page);
+    await expect
+      .poll(
+        async () => {
+          const prev = n;
+          await page.waitForTimeout(300);
+          n = await frames(page);
+          return n - prev;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(0);
+    return n;
+  };
+  const before = await idle();
   await page.getByRole('button', { name: 'Open door' }).click();
   await expect(page.getByRole('button', { name: 'Close door' })).toBeVisible();
-  // Wait for the frame count to settle: the swing ends and nothing renders while idle.
-  let swung = await frames(page);
-  await expect
-    .poll(
-      async () => {
-        const prev = swung;
-        await page.waitForTimeout(300);
-        swung = await frames(page);
-        return swung - prev;
-      },
-      { timeout: 10_000 },
-    )
-    .toBe(0);
+  const swung = await idle();
   expect(swung).toBeGreaterThanOrEqual(before + 2); // animated: more than one frame (SwiftShader is slow)
   await shot(page, 'shower-door-open');
 
