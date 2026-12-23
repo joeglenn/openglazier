@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RETURN_JOINTS } from '../../design-engine/rules.js';
 import { MAX_COORD_TICKS } from '../../geometry/types.js';
 
 const size = z.int().positive().max(MAX_COORD_TICKS);
@@ -20,12 +21,19 @@ export const ShowerElement = z.discriminatedUnion('kind', [
     widthTicks: size.optional(),
     hingeOn: z.enum(['wall', 'glass']),
     hingeSide: z.enum(['left', 'right']),
+    /** Custom hinges closing at this angle to the hinge glass; adds the rules' gap for it. */
+    closingAngleDeg: z.int().min(90).max(180).optional(),
   }),
   z.object({
     kind: z.literal('return'),
     id,
     depth: MeasureInput.optional(),
     angleDeg: z.number().gt(0).lt(180).default(90),
+    /**
+     * Butt: the return's edge meets the front glass's face, overlap: the other way round, mitre: both
+     * edges bevelled to half the angle and dimensioned to the outside. Omitted: the junction gap alone.
+     */
+    joint: z.enum(RETURN_JOINTS).optional(),
   }),
   z.object({ kind: z.literal('slider'), id }),
   z.object({
@@ -35,7 +43,7 @@ export const ShowerElement = z.discriminatedUnion('kind', [
     height: MeasureInput,
     /** Stacked over this door, its width, flush with the top; omitted = full width over the run. */
     overId: id.optional(),
-    /** Hung from hinges on its top edge, to vent steam. */
+    /** Turns on a pivot centred on each side edge, to vent steam. */
     operable: z.boolean().optional(),
   }),
 ]);

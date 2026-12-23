@@ -1,13 +1,18 @@
 export type { Diagnostic } from './diagnostics.js';
 export {
+  applyHardwareProfile,
   DEFAULT_RULES,
   DeductionRule,
+  HardwareProfile,
   JUNCTION_KINDS,
   PlacementRule,
+  RETURN_JOINTS,
   RuleSet,
   ValidationThresholds,
+  withDefaults,
   type JunctionKind,
 } from './rules.js';
+export { HardwareCatalog } from './hardware.js';
 export {
   VALIDATION_RULES,
   validate,

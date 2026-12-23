@@ -68,7 +68,8 @@ function kneeWallNotches(
   const gap = paramTicks(rules, 'shower.kneeWallGapTicks', diagnostics);
   const radius = paramTicks(rules, 'shower.notchRadiusTicks', diagnostics);
   const profile = [{ height: k.height, thickness: k.thickness }, ...k.steps];
-  if (k.height.valueTicks + gap >= panel.heightTicks) {
+  // Knee-wall heights are from the curb; the glass bottom sits its panel-bottom gap above it.
+  if (k.height.valueTicks + gap >= panel.yTicks + panel.heightTicks) {
     diagnostics.push(
       error(
         'KNEE_WALL_ABOVE_GLASS',
@@ -100,7 +101,7 @@ function kneeWallNotches(
       panel.shape,
       corner,
       s.thickness.valueTicks + gap, // clearance at the knee wall's face; the wall side is open
-      s.height.valueTicks + gap,
+      s.height.valueTicks + gap - panel.yTicks,
       radius,
     ),
   );
@@ -129,6 +130,17 @@ export function addNotches(
       );
     }
   }
+  // A mitred return joint bevels the left element's right edge (1) and the right one's left edge (3).
+  const run = runOf(input.elements);
+  const mitred = new Set(
+    run.slice(1).flatMap((r, i) => {
+      const l = run[i];
+      const joint = [l, r].find((e) => e?.kind === 'return');
+      return joint?.kind === 'return' && joint.joint === 'mitre' && l
+        ? [`${l.id}|1`, `${r.id}|3`]
+        : [];
+    }),
+  );
   const out = panels.map((p): Panel => {
     const nibs = input.nibs
       .filter((n) => n.panelId === p.id)
@@ -144,7 +156,9 @@ export function addNotches(
       role: p.role,
       shape: p.shape,
       glass: input.glass,
-      edgework: p.shape.outer.vertices.map(() => input.edgework),
+      edgework: p.shape.outer.vertices.map((_, i) =>
+        mitred.has(`${p.id}|${String(i)}`) ? 'mitre' : input.edgework,
+      ),
       features,
       cutSize: { widthTicks: p.widthTicks, heightTicks: p.heightTicks },
     };

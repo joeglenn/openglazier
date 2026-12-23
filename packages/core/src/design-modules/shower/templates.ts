@@ -106,7 +106,7 @@ export const SHOWER_TEMPLATES: readonly Template<ShowerInput>[] = [
   },
   {
     id: 'steam-transom-operable',
-    name: 'Steam shower (hinged transom over the door)',
+    name: 'Steam shower (pivoting transom over the door)',
     input: {
       ...BASE,
       elements: [

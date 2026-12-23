@@ -5,7 +5,7 @@ import { toTicks } from '../../units/length.js';
 import type { HardwareStyle } from './hardware.js';
 import { gapTicks, paramTicks } from './rules.js';
 import type { ShowerInput } from './schema.js';
-import { glassHeight, openingWidth, type SizedPanel } from './size-panels.js';
+import { gapKey, glassHeight, openingWidth, type SizedPanel } from './size-panels.js';
 import { runOf, type Topology } from './topology.js';
 
 /** A length-sold line (track, header) in the style's SKU, or STYLE_MISSING_ROLE. */
@@ -45,11 +45,11 @@ export function sizeSliders(
   const sliders = runOf(topo.elements).filter((e) => e.kind === 'slider');
   const want = input.system === 'sliding-bypass' ? 2 : 1;
   if (width === undefined || sliders.length !== want) return { panels: [], bom: [], diagnostics }; // topology reported it
-  const styleId = input.hardwareStyleId;
+  const key = gapKey(input);
   const overlap = paramTicks(rules, 'shower.sliderOverlapTicks', diagnostics);
-  const height =
-    glassHeight(input, rules, diagnostics) - gapTicks(rules, 'under-door', diagnostics, styleId);
-  const wall = gapTicks(rules, 'wall-glass', diagnostics, styleId);
+  const under = gapTicks(rules, 'under-door', diagnostics, key);
+  const height = glassHeight(input, rules, diagnostics) - under;
+  const wall = gapTicks(rules, 'wall-glass', diagnostics, key);
   const panelWidth =
     want === 2 ? toTicks((width - 2 * wall + overlap) / 2, 'down') : width + 2 * overlap;
   if (panelWidth <= 0 || height <= 0) {
@@ -64,6 +64,7 @@ export function sizeSliders(
     id: e.id,
     role: 'slider' as const,
     xTicks: want === 2 ? wall + i * (panelWidth - overlap) : -overlap,
+    yTicks: under,
     widthTicks: panelWidth,
     heightTicks: height,
   }));
@@ -80,7 +81,7 @@ export function headerLine(
   const diagnostics: Diagnostic[] = [];
   const width = openingWidth(input);
   if (input.system !== 'semi-frameless' || width === undefined) return { diagnostics };
-  const wall = gapTicks(rules, 'wall-glass', diagnostics, input.hardwareStyleId);
+  const wall = gapTicks(rules, 'wall-glass', diagnostics, gapKey(input));
   const line = railLine(style, 'header', width - 2 * wall, diagnostics);
   return line ? { line, diagnostics } : { diagnostics };
 }

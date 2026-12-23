@@ -84,20 +84,19 @@ describe('placeHardware', () => {
     expect([qty(place(DOOR_PANEL_60), 'HINGE-22'), qty(place(tall), 'HINGE-22')]).toEqual([2, 3]);
   });
 
-  it('hinges sit 7" from the top and bottom of the hinge edge; the pull at mid-height opposite', () => {
-    // d1 is 24" × 71 ½" with its bottom at y = ½" (the under-door gap): hinges at y = ½ + 7 = 7 ½" and
-    // 72 − 7 = 65"; the pull on the right edge at (½ + 72) / 2 = 36 ¼".
+  it('hinges sit 7" up from the curb and 7" down from the door top; a pull opposite', () => {
+    // d1 is 24" × 71 ½" with its bottom at y = ½" (the under-door gap): hinges at y = 7" and 72 − 7 = 65".
     const d1 = place(DOOR_PANEL_60, STYLE_B).panels.find((p) => p.id === 'd1');
     expect(d1?.features).toEqual([
-      { kind: 'cutout', id: 'hinge-1', defId: 'hinge-cut', at: { x: 0, y: 7.5 * IN }, rotation: 0 },
+      { kind: 'cutout', id: 'hinge-1', defId: 'hinge-cut', at: { x: 0, y: 7 * IN }, rotation: 0 },
       { kind: 'cutout', id: 'hinge-2', defId: 'hinge-cut', at: { x: 0, y: 65 * IN }, rotation: 0 },
     ]);
     expect(qty(place(DOOR_PANEL_60), 'PULL-A', 'd1')).toBe(1);
   });
 
-  // p1 is 35 ¼" × 72": the curb edge (35 ¼" ≤ 36" → 2 clamps) and the wall edge (72" > 60" → 4).
-  it('a 35 1/4" fixed panel: 2 clamps on the curb edge, 4 on its 72" wall-glass edge', () => {
-    expect(qty(place(DOOR_PANEL_60), 'CLAMP-A', 'p1')).toBe(6);
+  // p1 is 35 ¼" × 71 ¾": two clamps on the curb edge and two on the wall edge.
+  it('a 35 1/4" fixed panel: 2 clamps on the curb edge, 2 on its wall-glass edge', () => {
+    expect(qty(place(DOOR_PANEL_60), 'CLAMP-A', 'p1')).toBe(4);
   });
 
   // Knee wall 36" × 4 1/2" on the right: the notch is 4 3/4" wide and 36 1/4" deep (¼" gap each), so
@@ -109,8 +108,8 @@ describe('placeHardware', () => {
     };
     const r = place(knee);
     const clamps = r.fittings.get('p1')?.filter((f) => f.role === 'clamp') ?? [];
-    const bottom = clamps.filter((f) => f.at.y === 0);
-    const wall = clamps.filter((f) => f.at.y > 0);
+    const bottom = clamps.filter((f) => f.at.y === IN / 4);
+    const wall = clamps.filter((f) => f.at.y > IN / 4);
     expect(qty(r, 'CLAMP-A', 'p1')).toBe(4);
     expect([bottom.length, wall.length]).toEqual([2, 2]);
     expect(bottom.every((f) => f.at.x <= 30.5 * IN)).toBe(true);
@@ -118,9 +117,9 @@ describe('placeHardware', () => {
   });
 
   it('corner: the glass-to-glass joint is clamped once, on the return', () => {
-    // p1 47 ½" × 72": curb 3 + left wall 4; r1 35 ½" × 72": curb 2 + 90° joint 4 + right wall 4
+    // Two per edge: p1 curb + left wall; r1 curb + 90° joint + right wall.
     const r = place(CORNER);
-    expect([qty(r, 'CLAMP-A', 'p1'), qty(r, 'CLAMP-A', 'r1')]).toEqual([7, 10]);
+    expect([qty(r, 'CLAMP-A', 'p1'), qty(r, 'CLAMP-A', 'r1')]).toEqual([4, 6]);
   });
 
   // 32" × 76" × 3/8": 2432 in² × 6.4516 cm²/in² × 0.9525 cm × 2.5 g/cm³ = 37 362.5 → 37 362 g.

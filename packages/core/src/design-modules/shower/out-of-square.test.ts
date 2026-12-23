@@ -13,7 +13,8 @@ import {
   withParams,
 } from './fixtures.test-support.js';
 import { fitToOpening } from './out-of-square.js';
-import { SHOWER_DEFAULT_RULES } from './rules.js';
+// The version-1 rules: no panel-bottom gap, so these hand calcs keep the curb as the glass bottom.
+import { SHOWER_RULES_V1 as SHOWER_DEFAULT_RULES } from './rules.js';
 import type { ShowerElement, ShowerInput } from './schema.js';
 import { sizePanels } from './size-panels.js';
 import { buildTopology } from './topology.js';

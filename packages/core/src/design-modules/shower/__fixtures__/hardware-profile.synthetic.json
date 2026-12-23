@@ -1,0 +1,167 @@
+{
+  "name": "SYNTHETIC test profile",
+  "version": 1,
+  "defaultStyleId": "syn-regular",
+  "rules": {
+    "deductions": [
+      {
+        "junction": "hinge-wall",
+        "hardwareStyle": "syn-tight",
+        "gapTicks": 1016
+      },
+      {
+        "junction": "panel-bottom",
+        "hardwareStyle": "syn-tight",
+        "gapTicks": 4064
+      }
+    ],
+    "params": {
+      "shower.handleHeightTicks": 325120
+    }
+  },
+  "styles": [
+    {
+      "id": "syn-regular",
+      "name": "SYNTHETIC regular",
+      "byRole": {
+        "hinge": "SYN-HINGE",
+        "clamp": "SYN-CLAMP",
+        "pivot": "SYN-PIVOT",
+        "handle": "SYN-PULL",
+        "header": "SYN-HEADER",
+        "track": "SYN-TRACK"
+      }
+    },
+    {
+      "id": "syn-tight",
+      "name": "SYNTHETIC tight",
+      "byRole": {
+        "hinge": "SYN-HINGE",
+        "clamp": "SYN-CLAMP",
+        "pivot": "SYN-PIVOT",
+        "handle": "SYN-PULL",
+        "header": "SYN-HEADER",
+        "track": "SYN-TRACK"
+      }
+    }
+  ],
+  "items": [
+    {
+      "sku": "SYN-HINGE",
+      "role": "hinge",
+      "glassTicks": {
+        "min": 3048,
+        "max": 4064
+      },
+      "capacities": [
+        {
+          "count": 2,
+          "maxGrams": 40000,
+          "maxWidthTicks": 243840,
+          "glassTicks": 3048
+        },
+        {
+          "count": 3,
+          "maxGrams": 60000,
+          "maxWidthTicks": 292608,
+          "glassTicks": 3048
+        },
+        {
+          "count": 2,
+          "maxGrams": 50000,
+          "maxWidthTicks": 260096,
+          "glassTicks": 4064
+        },
+        {
+          "count": 3,
+          "maxGrams": 70000,
+          "maxWidthTicks": 292608,
+          "glassTicks": 4064
+        }
+      ],
+      "holes": [
+        {
+          "xTicks": 10160,
+          "yTicks": -6096,
+          "diameterTicks": 4064
+        },
+        {
+          "xTicks": 10160,
+          "yTicks": 6096,
+          "diameterTicks": 4064
+        }
+      ],
+      "panelHoles": [
+        {
+          "xTicks": 10160,
+          "yTicks": 0,
+          "diameterTicks": 4064
+        }
+      ],
+      "styleIds": ["syn-regular", "syn-tight"]
+    },
+    {
+      "sku": "SYN-CLAMP",
+      "role": "clamp",
+      "glassTicks": {
+        "min": 3048,
+        "max": 4064
+      },
+      "styleIds": ["syn-regular", "syn-tight"]
+    },
+    {
+      "sku": "SYN-PIVOT",
+      "role": "pivot",
+      "styleIds": ["syn-regular", "syn-tight"]
+    },
+    {
+      "sku": "SYN-PULL",
+      "role": "handle",
+      "cutoutDefId": "syn-pull-slot",
+      "styleIds": ["syn-regular", "syn-tight"]
+    },
+    {
+      "sku": "SYN-HEADER",
+      "role": "header",
+      "styleIds": ["syn-regular", "syn-tight"]
+    },
+    {
+      "sku": "SYN-TRACK",
+      "role": "track",
+      "styleIds": ["syn-regular", "syn-tight"]
+    }
+  ],
+  "cutouts": [
+    {
+      "id": "syn-pull-slot",
+      "name": "SYNTHETIC pull slot",
+      "shape": {
+        "outer": {
+          "vertices": [
+            {
+              "x": -2032,
+              "y": -32512,
+              "bulge": 0
+            },
+            {
+              "x": 2032,
+              "y": -32512,
+              "bulge": 0
+            },
+            {
+              "x": 2032,
+              "y": 32512,
+              "bulge": 0
+            },
+            {
+              "x": -2032,
+              "y": 32512,
+              "bulge": 0
+            }
+          ]
+        },
+        "holes": []
+      }
+    }
+  ]
+}

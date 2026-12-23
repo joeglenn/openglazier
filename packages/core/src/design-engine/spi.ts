@@ -14,11 +14,31 @@ export interface Template<I> {
   readonly input: I;
 }
 
+interface HoleSpec {
+  readonly xTicks: number;
+  readonly yTicks: number;
+  readonly diameterTicks: number;
+}
+
+/** See HardwareSpecSchema (hardware.ts) for what each field means. */
 export interface HardwareSpec {
   readonly sku: string;
   readonly role: 'hinge' | 'clamp' | 'pivot' | 'handle' | 'channel' | 'header' | 'track';
-  readonly ratingGrams?: number;
-  readonly cutoutDefId?: string;
+  readonly ratingGrams?: number | undefined;
+  readonly cutoutDefId?: string | undefined;
+  readonly holes?: readonly HoleSpec[] | undefined;
+  readonly notch?: { readonly widthTicks: number; readonly depthTicks: number } | undefined;
+  readonly panelCutoutDefId?: string | undefined;
+  readonly panelHoles?: readonly HoleSpec[] | undefined;
+  readonly glassTicks?: { readonly min: number; readonly max: number } | undefined;
+  readonly capacities?:
+    | readonly {
+        readonly count: number;
+        readonly maxGrams: number;
+        readonly maxWidthTicks: number;
+        readonly glassTicks?: number | undefined;
+      }[]
+    | undefined;
   readonly styleIds: readonly string[];
 }
 

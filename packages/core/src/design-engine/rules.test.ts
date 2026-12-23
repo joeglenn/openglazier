@@ -21,9 +21,9 @@ describe('RuleSet', () => {
       densityMgPerCm3: 2500,
     });
   });
-  it('rejects a negative gap and a fractional tick', () => {
+  it('takes a negative gap (an add-on) and rejects a fractional tick', () => {
     expect(RuleSet.safeParse(withGap(0)).success).toBe(true);
-    expect(RuleSet.safeParse(withGap(-1)).success).toBe(false);
+    expect(RuleSet.safeParse(withGap(-1)).success).toBe(true);
     expect(RuleSet.safeParse(withGap(1.5)).success).toBe(false);
   });
   it('rejects an unknown junction, an empty placement band list and fractional params', () => {

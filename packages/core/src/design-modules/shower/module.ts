@@ -8,7 +8,7 @@ import type {
 } from '../../design-engine/spi.js';
 import { validate, type Panel } from '../../design-engine/validation.js';
 import { placeHardware } from './hardware.js';
-import { GENERIC_STYLE } from './hardware-generic.js';
+import { GENERIC_STYLE, withProfileHardware } from './hardware-generic.js';
 import { addNotches } from './notches.js';
 import { fitToOpening } from './out-of-square.js';
 import { showerScene } from './scene.js';
@@ -58,18 +58,21 @@ function labour(panels: readonly Panel[]): LabourLine[] {
   return [...minutes].map(([code, m]) => ({ code, minutes: m }));
 }
 
-export function solveShower(input: ShowerInput, ctx: SolveContext): DesignResult {
+export function solveShower(raw: ShowerInput, ctx: SolveContext): DesignResult {
   const { rules } = ctx;
-  // shortcut: one generic style until the catalogue api supplies the owner's styles.
-  const style = GENERIC_STYLE;
+  const hw = withProfileHardware(ctx.catalog, rules);
+  const styleId = raw.hardwareStyleId ?? hw.defaultStyleId;
+  // The profile's default style keys the deductions as a chosen one would.
+  const input = styleId === undefined ? raw : { ...raw, hardwareStyleId: styleId };
+  const style = hw.styles.get(styleId ?? GENERIC_STYLE.id) ?? GENERIC_STYLE;
   const styleDiagnostics: Diagnostic[] =
-    input.hardwareStyleId === undefined || input.hardwareStyleId === style.id
+    styleId === undefined || hw.styles.has(styleId)
       ? []
       : [
           {
             severity: 'error',
             code: 'HARDWARE_STYLE_UNKNOWN',
-            message: `Hardware style ${input.hardwareStyleId} is not in the catalogue`,
+            message: `Hardware style ${styleId} is not in the catalogue`,
           },
         ];
   const topo = buildTopology(input);
@@ -79,7 +82,13 @@ export function solveShower(input: ShowerInput, ctx: SolveContext): DesignResult
     : { bom: [], ...sizePanels(input, topo, rules) };
   const fitted = fitToOpening(input, sized.panels, rules);
   const notched = addNotches(input, fitted.panels, rules);
-  const hw = placeHardware(notched.panels, topo, style, ctx, input.fittings);
+  const placed = placeHardware(
+    notched.panels,
+    topo,
+    style,
+    { ...ctx, catalog: hw.catalog },
+    input.fittings,
+  );
   const header = headerLine(input, rules, style);
   const rails = [
     ...sized.bom.map((l) => ({ role: 'track' as const, lengthTicks: l.lengthTicks ?? 0 })),
@@ -87,24 +96,24 @@ export function solveShower(input: ShowerInput, ctx: SolveContext): DesignResult
       ? [{ role: 'header' as const, lengthTicks: header.line.lengthTicks ?? 0 }]
       : []),
   ];
-  const { scene, plan } = showerScene(fitted.panels, topo, hw.fittings, rails);
+  const { scene, plan } = showerScene(fitted.panels, topo, placed.fittings, rails);
   return withFinish(
     {
-      panels: hw.panels,
-      hardware: [...sized.bom, ...hw.bom, ...(header.line ? [header.line] : [])],
-      labour: labour(hw.panels),
+      panels: placed.panels,
+      hardware: [...sized.bom, ...placed.bom, ...(header.line ? [header.line] : [])],
+      labour: labour(placed.panels),
       diagnostics: dedupe([
         ...styleDiagnostics,
         ...topo.diagnostics,
         ...sized.diagnostics,
         ...fitted.diagnostics,
         ...notched.diagnostics,
-        ...hw.diagnostics,
+        ...placed.diagnostics,
         ...header.diagnostics,
         // Measures were checked upstream: topology (missing) and fitToOpening (approximate).
-        ...validate(hw.panels, {
+        ...validate(placed.panels, {
           rules,
-          hingeRatingGrams: hw.ratings,
+          hingeRatingGrams: placed.ratings,
           requiredMeasures: [],
           measures: [],
         }),
@@ -119,7 +128,9 @@ export function solveShower(input: ShowerInput, ctx: SolveContext): DesignResult
 export const showerModule: DesignModule<ShowerInput> = {
   id: 'shower',
   // 2: knee-wall clamps sit only on the edges the notch leaves.
-  version: 2,
+  // 3: panel-bottom/door-top/door-header gaps, two clamps per edge by band, hinges set from the curb,
+  // pull at a height and inset, mating hinge fabrication, side-pivot transoms, a 1/16" inline joint.
+  version: 3,
   inputSchema: ShowerInput,
   templates: () => SHOWER_TEMPLATES,
   solve: solveShower,

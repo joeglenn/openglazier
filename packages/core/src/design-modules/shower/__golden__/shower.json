@@ -1,14 +1,14 @@
 {
-  "version": 2,
+  "version": 3,
   "hashes": {
-    "inline-door": "a334e5ecc2d76e97",
-    "door-panel": "8043095fa32b3a54",
-    "door-panel-return-90": "183baee541114889",
-    "neo-angle": "2b46f65c5bba6a24",
+    "inline-door": "a86f6ae3433758ec",
+    "door-panel": "7f1a2846919b5a5e",
+    "door-panel-return-90": "5a3ae5d4c02e2495",
+    "neo-angle": "c91aaa75761f1a92",
     "sliding-bypass": "0dd1e7432867111f",
     "sliding-barn": "310ec8154cbb6e6e",
-    "knee-wall-notched": "3e96a6fc4865e919",
-    "steam-transom": "975252949205952a",
-    "steam-transom-operable": "00a835b48cfee66a"
+    "knee-wall-notched": "44ccb789ab6f19a3",
+    "steam-transom": "8ed3fad775d4c644",
+    "steam-transom-operable": "1320d4718c95ec71"
   }
 }

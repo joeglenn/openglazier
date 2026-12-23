@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RuleSet } from '../../design-engine/rules.js';
+import { DEFAULT_RULES, RuleSet } from '../../design-engine/rules.js';
 import { SHOWER_DEFAULT_RULES } from '../shower/rules.js';
 import { DOOR_2_SIDELITES_TRANSOM, IN, m } from './fixtures.test-support.js';
 import { ENTRANCE_DEFAULT_RULES } from './rules.js';
@@ -55,12 +55,12 @@ describe('entrance schema', () => {
     expect(ok([slider(1.5)])).toBe(false);
   });
 
-  it('ENTRANCE_DEFAULT_RULES parses as a RuleSet; its clamp rule is the shower one', () => {
+  it('ENTRANCE_DEFAULT_RULES parses as a RuleSet; its clamp rule is the shared one', () => {
     expect(RuleSet.parse(ENTRANCE_DEFAULT_RULES)).toEqual(ENTRANCE_DEFAULT_RULES);
     expect(ENTRANCE_DEFAULT_RULES.placements).toEqual(
-      SHOWER_DEFAULT_RULES.placements.filter((r) => r.role === 'clamp'),
+      SHOWER_DEFAULT_RULES.placements.filter((r) => r.role === 'clamp' && r.module === undefined),
     );
-    expect(ENTRANCE_DEFAULT_RULES.validation).toEqual(SHOWER_DEFAULT_RULES.validation);
+    expect(ENTRANCE_DEFAULT_RULES.validation).toEqual(DEFAULT_RULES.validation);
     expect(Object.keys(ENTRANCE_DEFAULT_RULES.params).every((k) => k.startsWith('entrance.'))).toBe(
       true,
     );

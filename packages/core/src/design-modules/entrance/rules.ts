@@ -8,7 +8,9 @@ import { SHOWER_DEFAULT_RULES } from '../shower/rules.js';
  */
 export const ENTRANCE_DEFAULT_RULES: RuleSet = {
   ...DEFAULT_RULES,
-  placements: SHOWER_DEFAULT_RULES.placements.filter((r) => r.role === 'clamp'),
+  placements: SHOWER_DEFAULT_RULES.placements.filter(
+    (r) => r.role === 'clamp' && r.module === undefined,
+  ),
   params: {
     'entrance.wallGapTicks': 1016, // 1/8" glass to wall, each end
     'entrance.jointGapTicks': 1016, // 1/8" between fixed lites, and transom to sidelite

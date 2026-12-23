@@ -169,14 +169,14 @@ describe('work orders', () => {
     expect(html).toContain('Shower &lt;ensuite&gt;');
     expect(html).not.toContain('Not on this WO');
     expect(html).toContain('24&quot; × 71 1/2&quot;');
-    expect(html).toContain('35 1/4&quot; × 72&quot;');
+    expect(html).toContain('35 1/4&quot; × 71 3/4&quot;');
     expect(html).toContain('clear 3/8&quot;');
     const row = (sku: string) =>
       new RegExp(`<td>☐</td><td>${sku}</td><td class="num">(\\d+)</td>`).exec(html)?.[1];
     expect([row('GENERIC-HINGE'), row('GENERIC-PULL'), row('GENERIC-CLAMP')]).toEqual([
       '4',
       '2',
-      '12',
+      '8',
     ]);
     expect(html.match(/<svg/g)?.length).toBeGreaterThanOrEqual(2);
   });

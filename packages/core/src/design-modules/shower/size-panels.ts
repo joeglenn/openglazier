@@ -1,7 +1,7 @@
 import type { Diagnostic } from '../../design-engine/diagnostics.js';
 import type { JunctionKind, RuleSet } from '../../design-engine/rules.js';
 import type { Panel } from '../../design-engine/validation.js';
-import { gapTicks, paramTicks } from './rules.js';
+import { gapTicks, paramTicks, type GapKey } from './rules.js';
 import type { ShowerElement, ShowerInput } from './schema.js';
 import { runOf, type Junction, type Topology } from './topology.js';
 
@@ -10,6 +10,8 @@ export interface SizedPanel {
   readonly role: Panel['role'];
   /** Where the panel's local x = 0 sits, from the start of its run (the left wall for the front run). */
   readonly xTicks: number;
+  /** The glass bottom above the curb's lowest point (a transom: above its slot's bottom). */
+  readonly yTicks: number;
   readonly widthTicks: number;
   readonly heightTicks: number;
 }
@@ -30,22 +32,52 @@ const touches = (j: Junction, id: string) => j.leftId === id || j.rightId === id
 const setWidth = (e: ShowerElement) => ('widthTicks' in e ? e.widthTicks : undefined);
 const roleOf = (e: ShowerElement): Panel['role'] => e.kind;
 
-/** Glass height under the top line: a header takes its gap off every panel. */
+export const gapKey = (input: ShowerInput): GapKey => ({
+  hardwareStyle: input.hardwareStyleId,
+  glassTicks: input.glass.thicknessTicks,
+});
+
+/** The top line under a header (its gap taken off), else the finished height. */
 export function glassHeight(input: ShowerInput, rules: RuleSet, sink: Diagnostic[]): number {
-  const header =
-    input.system === 'frameless' ? 0 : gapTicks(rules, 'header', sink, input.hardwareStyleId);
+  const header = input.system === 'frameless' ? 0 : gapTicks(rules, 'header', sink, gapKey(input));
   return input.opening.finishedHeightTicks - header;
 }
 
 export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): Sized {
   const diagnostics: Diagnostic[] = [];
-  const style = input.hardwareStyleId;
-  const gap = (kind: JunctionKind | undefined) =>
-    kind ? gapTicks(rules, kind, diagnostics, style) : 0;
+  const key = gapKey(input);
+  const gap = (kind: JunctionKind, joint?: GapKey['joint']) =>
+    gapTicks(rules, kind, diagnostics, { ...key, joint });
+  const thickness = input.glass.thicknessTicks;
+  /** A junction's gap on one side of it, with what its return joint and closing angle add. */
+  const jointGap = (j: Junction | undefined, side: 'front' | 'return'): number => {
+    if (!j) return 0;
+    const els = topo.elements.filter((e) => touches(j, e.id));
+    const ret = els.find((e) => e.kind === 'return');
+    const joint =
+      ret?.kind === 'return' && j.kind.startsWith('glass-glass') ? ret.joint : undefined;
+    const door = els.find((e) => e.kind === 'door');
+    const angle =
+      door?.kind === 'door' && j.kind.startsWith('hinge') ? door.closingAngleDeg : undefined;
+    const butted =
+      (joint === 'butt' && side === 'return') || (joint === 'overlap' && side === 'front');
+    return (
+      gap(j.kind, joint) +
+      (butted ? thickness : 0) +
+      (angle === undefined
+        ? 0
+        : paramTicks(rules, `shower.closingAngleGapTicks.${String(angle)}`, diagnostics))
+    );
+  };
+  const semi = input.system !== 'frameless';
+  const bottomGap = (e: ShowerElement) => gap(e.kind === 'door' ? 'under-door' : 'panel-bottom');
+  const topGap = (e: ShowerElement) =>
+    gap(e.kind === 'door' ? (semi ? 'door-header' : 'door-top') : semi ? 'header' : 'panel-top');
+  const finished = input.opening.finishedHeightTicks;
+  const heightOf = (e: ShowerElement) => finished - topGap(e) - bottomGap(e);
   const run = runOf(topo.elements);
   const front = run.filter((e) => e.kind !== 'return');
   const width = openingWidth(input);
-  const height = glassHeight(input, rules, diagnostics);
   const panels: SizedPanel[] = [];
   const keep = (p: SizedPanel) => {
     if (p.widthTicks > 0 && p.heightTicks > 0) panels.push(p);
@@ -60,7 +92,7 @@ export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): 
 
   if (front.length > 0 && width !== undefined) {
     const joints = topo.junctions.filter((j) => front.some((e) => touches(j, e.id)));
-    const usable = width - joints.reduce((s, j) => s + gap(j.kind), 0);
+    const usable = width - joints.reduce((s, j) => s + jointGap(j, 'front'), 0);
     const flexFixed = front.filter((e) => e.kind !== 'door' && setWidth(e) === undefined);
     const flex =
       flexFixed.length > 0
@@ -95,8 +127,7 @@ export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): 
           message: `The set widths leave ${String(remainder)} ticks of the opening unfilled`,
         });
       }
-      const underDoor = front.some((e) => e.kind === 'door') ? gap('under-door') : 0;
-      let x = gap(joints[0]?.kind);
+      let x = jointGap(joints[0], 'front');
       for (const e of front) {
         const w = widths.get(e.id) ?? 0;
         if (w > 0) {
@@ -104,11 +135,17 @@ export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): 
             id: e.id,
             role: roleOf(e),
             xTicks: x,
+            yTicks: bottomGap(e),
             widthTicks: w,
-            heightTicks: e.kind === 'door' ? height - underDoor : height,
+            heightTicks: heightOf(e),
           });
         }
-        x += w + gap(joints.find((j) => j.leftId === e.id)?.kind);
+        x +=
+          w +
+          jointGap(
+            joints.find((j) => j.leftId === e.id),
+            'front',
+          );
       }
     }
   }
@@ -119,19 +156,32 @@ export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): 
     keep({
       id: e.id,
       role: 'return',
-      xTicks: gap(joints[0]?.kind),
-      widthTicks: e.depth.valueTicks - joints.reduce((s, j) => s + gap(j.kind), 0),
-      heightTicks: height,
+      xTicks: jointGap(joints[0], 'return'),
+      yTicks: bottomGap(e),
+      widthTicks: e.depth.valueTicks - joints.reduce((s, j) => s + jointGap(j, 'return'), 0),
+      heightTicks: heightOf(e),
     });
   }
 
   if (width !== undefined) {
     for (const e of topo.elements) {
       if (e.kind !== 'transom') continue;
+      // An operable transom turns inside its slot, clear of it all round.
+      const c = e.operable ? paramTicks(rules, 'shower.transomClearanceTicks', diagnostics) : 0;
+      const slot = (xTicks: number, widthTicks: number) => {
+        keep({
+          id: e.id,
+          role: 'transom',
+          xTicks: xTicks + c,
+          yTicks: c,
+          widthTicks: widthTicks - 2 * c,
+          heightTicks: e.height.valueTicks - 2 * c,
+        });
+      };
       if (e.overId !== undefined) {
         const door = panels.find((p) => p.id === e.overId && p.role === 'door');
         if (door) {
-          keep({ ...door, id: e.id, role: 'transom', heightTicks: e.height.valueTicks });
+          slot(door.xTicks, door.widthTicks);
         } else {
           diagnostics.push({
             severity: 'error',
@@ -143,13 +193,7 @@ export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): 
         continue;
       }
       const wallGap = gap('wall-glass');
-      keep({
-        id: e.id,
-        role: 'transom',
-        xTicks: wallGap,
-        widthTicks: width - 2 * wallGap,
-        heightTicks: e.height.valueTicks,
-      });
+      slot(wallGap, width - 2 * wallGap);
     }
   }
   return { panels, diagnostics };

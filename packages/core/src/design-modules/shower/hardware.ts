@@ -4,7 +4,8 @@ import type { Panel } from '../../design-engine/validation.js';
 import { applyFeatures, type Feature } from '../../geometry/features.js';
 import type { Vec2 } from '../../geometry/types.js';
 import { toTicks } from '../../units/length.js';
-import { paramTicks, ruleMissing } from './rules.js';
+import { doorWeightGrams } from '../../design-engine/weight.js';
+import { paramTicks, placementFor, ruleMissing } from './rules.js';
 import type { FittingOverride } from './schema.js';
 import type { Topology } from './topology.js';
 
@@ -19,6 +20,8 @@ export interface HardwareStyle {
 
 type Edge = 'left' | 'right' | 'bottom' | 'top';
 const ROTATION = { left: 0, right: 180, bottom: 90, top: 270 } as const;
+/** cos, sin of ROTATION: the unit vector in off each edge. */
+const INWARD = { left: [1, 0], right: [-1, 0], bottom: [0, 1], top: [0, -1] } as const;
 /** The outline edge each side is: [bl, br, tr, tl] runs bottom 0, right 1, top 2, left 3. */
 const EDGE_INDEX = { bottom: 0, right: 1, top: 2, left: 3 } as const;
 const inches = (t: number) => `${(t / 8128).toFixed(3)}"`;
@@ -124,9 +127,11 @@ function tooClose(p: Panel, edge: Edge, notches: readonly Notch[], min: number):
 }
 
 /**
- * Hinges and a pull on each door, clamps on each fixed panel's curb, wall and glass-to-glass edges
- * (a glass joint is clamped once, on its right-hand panel). `ratings` feeds
- * ValidationContext.hingeRatingGrams: n hinges are rated n × the single-hinge rating.
+ * Hinges and a pull on each door (with the mating fabrication on the glass it hinges off), clamps on
+ * each fixed panel's curb, wall and glass-to-glass edges (a glass joint is clamped once, on its
+ * right-hand panel), and a side pivot each side of an operable transom. `ratings` feeds
+ * ValidationContext.hingeRatingGrams: the capacity row the hinge count was picked from, else n × the
+ * single-hinge rating.
  */
 export function placeHardware(
   panels: readonly Panel[],
@@ -167,40 +172,111 @@ export function placeHardware(
   const cutouts = new Map<string, Feature[]>();
   const fittings = new Map<string, SceneFitting[]>();
   const used = new Set<FittingOverride>();
-  /** Fits `role` along an edge; returns how many. */
-  const fit = (p: Panel, role: 'hinge' | 'clamp' | 'handle', edge: Edge): number => {
+  const add = (panelId: string, features: readonly Feature[]) => {
+    cutouts.set(panelId, [...(cutouts.get(panelId) ?? []), ...features]);
+  };
+  const outOfRange = new Set<string>();
+  const checkGlass = (p: Panel, spec: HardwareSpec) => {
+    const range = spec.glassTicks;
+    const t = p.glass.thicknessTicks;
+    if (!range || (t >= range.min && t <= range.max) || outOfRange.has(spec.sku)) return;
+    outOfRange.add(spec.sku);
+    diagnostics.push({
+      severity: 'error',
+      code: 'HARDWARE_GLASS_RANGE',
+      message: `${spec.sku} takes ${inches(range.min)} to ${inches(range.max)} glass, not ${inches(t)}`,
+      target: { panelId: p.id },
+    });
+  };
+  /** A cutout and holes at each point, in the cutout frame of `edge` (x in from it). */
+  const fabricate = (
+    p: Panel,
+    edge: Edge,
+    points: readonly Vec2[],
+    ids: readonly string[],
+    defId: string | undefined,
+    holes: HardwareSpec['holes'] = [],
+  ) => {
+    const r = ROTATION[edge];
+    const [cos, sin] = INWARD[edge];
+    add(
+      p.id,
+      points.flatMap((at, i): Feature[] => [
+        ...(defId === undefined
+          ? []
+          : [{ kind: 'cutout' as const, id: ids[i] ?? '', defId, at, rotation: r }]),
+        ...holes.map((h, k) => ({
+          kind: 'hole' as const,
+          id: `${ids[i] ?? ''}-hole-${String(k + 1)}`,
+          center: {
+            x: at.x + h.xTicks * cos - h.yTicks * sin,
+            y: at.y + h.xTicks * sin + h.yTicks * cos,
+          },
+          diameterTicks: h.diameterTicks,
+        })),
+      ]),
+    );
+  };
+  /**
+   * Fits `role` along an edge; returns where. Hinges are set in from the curb, not the glass bottom,
+   * so a door and the glass it hinges off line up. `count` overrides the band's; `fromCurb` puts one
+   * fitting that high, `inset` moves them in off the edge.
+   */
+  const fit = (
+    p: Panel,
+    role: 'hinge' | 'clamp' | 'handle' | 'pivot',
+    edge: Edge,
+    opts: { count?: number | undefined; fromCurb?: number; inset?: number } = {},
+  ): readonly Vec2[] => {
     const spec = specFor(role);
-    const rule = ctx.rules.placements.find((r) => r.role === role);
-    if (!rule) return ruleMissing(diagnostics, `${role} placement rule`);
+    const rule = placementFor(ctx.rules, role);
+    if (!rule) {
+      ruleMissing(diagnostics, `${role} placement rule`);
+      return [];
+    }
     const seg = standing(p, edge);
-    if (!seg) return 0;
+    if (!seg || !spec) return [];
     const [a, b] = seg;
     const length = edge === 'bottom' || edge === 'top' ? b.x - a.x : b.y - a.y;
-    const n =
-      (rule.bands.find((band) => length <= band.upToTicks) ?? rule.bands.at(-1))?.count ?? 0;
-    if (!spec) return n;
+    const band = rule.bands.find((x) => length <= x.upToTicks) ?? rule.bands.at(-1);
+    const n = opts.count ?? band?.count ?? 0;
+    checkGlass(p, spec);
     const key = `${p.id}|${spec.sku}`;
     qty.set(key, { sku: spec.sku, panelId: p.id, qty: (qty.get(key)?.qty ?? 0) + n });
     const o = overrides.find((x) => x.panelId === p.id && x.role === role);
     if (o) used.add(o);
-    let start = o?.fromBottomTicks ?? rule.edgeOffsetTicks;
-    let end = o?.fromTopTicks ?? rule.edgeOffsetTicks;
+    const offset = band?.edgeOffsetTicks ?? rule.edgeOffsetTicks;
+    const curb = role === 'hinge' && (edge === 'left' || edge === 'right') ? a.y : 0;
+    const single =
+      opts.fromCurb === undefined ? undefined : Math.min(length, Math.max(0, opts.fromCurb - a.y));
+    let start = single ?? o?.fromBottomTicks ?? offset - curb;
+    let end = single === undefined ? (o?.fromTopTicks ?? offset) : length - single;
     if (n > 1 && start + end >= length) {
       error(
         'FITTING_OFFSET_TOO_LARGE',
         `The ${role}s on panel ${p.id} sit ${inches(start)} and ${inches(end)} from the ends of a ${inches(length)} edge; the rule positions are used`,
       );
-      start = end = rule.edgeOffsetTicks;
+      start = offset - curb;
+      end = offset;
     }
-    const points = positions(edge, seg, n, start, end);
-    fittings.set(p.id, [...(fittings.get(p.id) ?? []), ...points.map((at) => ({ role, at }))]);
-    const { cutoutDefId } = spec;
-    const list = cutouts.get(p.id) ?? [];
-    const prior = list.filter((f) => f.id.startsWith(`${role}-`)).length;
+    const [dx, dy] = INWARD[edge];
+    const inset = opts.inset ?? 0;
+    const points = positions(edge, seg, n, start, end).map((v) => ({
+      x: v.x + dx * inset,
+      y: v.y + dy * inset,
+    }));
+    // A pivot clamp draws as a clamp.
+    const shown = role === 'pivot' ? 'clamp' : role;
+    fittings.set(p.id, [
+      ...(fittings.get(p.id) ?? []),
+      ...points.map((at) => ({ role: shown, at })),
+    ]);
+    const prior = (cutouts.get(p.id) ?? []).filter((f) => f.id.startsWith(`${role}-`)).length;
     const ids = points.map((_, i) => `${role}-${String(prior + i + 1)}`);
-    if (o?.notch) {
+    const notch = o?.notch ?? spec.notch;
+    if (notch) {
       const radius = paramTicks(ctx.rules, 'shower.notchRadiusTicks', diagnostics);
-      const notches = notchesAt(p, edge, points, ids, o.notch, radius);
+      const notches = notchesAt(p, edge, points, ids, notch, radius);
       const v = ctx.rules.validation;
       const min = Math.max(v.holeEdgeMinTicks, v.holeEdgeThicknessFactor * p.glass.thicknessTicks);
       const close = tooClose(p, edge, notches, min);
@@ -212,29 +288,73 @@ export function placeHardware(
           target: { panelId: p.id, featureIds: close },
         });
       }
-      cutouts.set(p.id, [...list, ...notches]);
-    } else if (cutoutDefId !== undefined) {
-      points.forEach((at, i) => {
-        list.push({
-          kind: 'cutout',
-          id: ids[i] ?? '',
-          defId: cutoutDefId,
-          at,
-          rotation: ROTATION[edge],
-        });
-      });
-      cutouts.set(p.id, list);
+      add(p.id, notches);
     }
-    return n;
+    // The owner's notch replaces the item's own cutout there.
+    fabricate(p, edge, points, ids, o?.notch ? undefined : spec.cutoutDefId, spec.holes);
+    return points;
+  };
+
+  /** The fewest hinges (never over 3) whose capacity carries the door's weight and width. */
+  const capacityFor = (p: Panel): { count: number; grams: number } | undefined => {
+    const spec = specFor('hinge');
+    if (!spec?.capacities) return undefined;
+    const t = p.glass.thicknessTicks;
+    const rows = spec.capacities.filter((c) => c.glassTicks === undefined || c.glassTicks === t);
+    const grams = doorWeightGrams(p, ctx.rules.validation.densityMgPerCm3);
+    const width = p.cutSize.widthTicks;
+    const [best] = rows
+      .filter((c) => grams <= BigInt(c.maxGrams) && width <= c.maxWidthTicks)
+      .toSorted((x, y) => x.count - y.count);
+    if (best) return { count: best.count, grams: best.maxGrams };
+    diagnostics.push({
+      severity: 'error',
+      code: 'HINGE_CAPACITY_EXCEEDED',
+      message: rows.length
+        ? `Door ${p.id} (${String(grams)} g, ${inches(width)} wide) is more than any count of ${spec.sku} carries`
+        : `${spec.sku} has no capacity for ${inches(t)} glass`,
+      target: { panelId: p.id },
+    });
+    return undefined;
+  };
+
+  /** The glass a door hinges off gets the item's mating cutout and holes opposite each hinge. */
+  const mate = (door: Panel, side: 'left' | 'right', hinges: readonly Vec2[]) => {
+    const spec = specFor('hinge');
+    const j = topo.junctions.find(
+      (x) => x.kind === 'hinge-glass' && (side === 'left' ? x.rightId : x.leftId) === door.id,
+    );
+    const glass = panels.find((x) => x.id === (side === 'left' ? j?.leftId : j?.rightId));
+    if (!spec || !glass || hinges.length === 0) return;
+    const edge = side === 'left' ? 'right' : 'left';
+    const [a, b] = ends(glass, edge);
+    const at = hinges.map((h) => ({
+      x: toTicks(a.x + ((b.x - a.x) * (h.y - a.y)) / (b.y - a.y || 1), 'nearest'),
+      y: h.y,
+    }));
+    checkGlass(glass, spec);
+    fabricate(
+      glass,
+      edge,
+      at,
+      at.map((_, i) => `hinge-mate-${String(i + 1)}`),
+      spec.panelCutoutDefId ?? spec.cutoutDefId,
+      spec.panelHoles ?? spec.holes,
+    );
   };
 
   for (const p of panels) {
     const element = topo.elements.find((e) => e.id === p.id);
     if (element?.kind === 'door') {
-      const n = fit(p, 'hinge', element.hingeSide);
-      const rating = specFor('hinge')?.ratingGrams;
-      ratings.set(p.id, rating === undefined ? undefined : n * rating);
-      fit(p, 'handle', element.hingeSide === 'left' ? 'right' : 'left');
+      const capacity = capacityFor(p);
+      const hinges = fit(p, 'hinge', element.hingeSide, { count: capacity?.count });
+      const each = specFor('hinge')?.ratingGrams;
+      ratings.set(p.id, capacity?.grams ?? (each === undefined ? undefined : hinges.length * each));
+      fit(p, 'handle', element.hingeSide === 'left' ? 'right' : 'left', {
+        fromCurb: paramTicks(ctx.rules, 'shower.handleHeightTicks', diagnostics),
+        inset: paramTicks(ctx.rules, 'shower.handleInsetTicks', diagnostics),
+      });
+      mate(p, element.hingeSide, hinges);
     } else if (element?.kind === 'fixed' || element?.kind === 'return') {
       const left = topo.junctions.find((j) => j.rightId === p.id)?.kind;
       const right = topo.junctions.find((j) => j.leftId === p.id)?.kind;
@@ -242,7 +362,22 @@ export function placeHardware(
       if (left === 'wall-glass' || left?.startsWith('glass-glass')) fit(p, 'clamp', 'left');
       if (right === 'wall-glass') fit(p, 'clamp', 'right');
     }
-    if (element?.kind === 'transom' && element.operable) fit(p, 'hinge', 'top');
+    if (element?.kind === 'transom' && element.operable) {
+      fit(p, 'pivot', 'left');
+      fit(p, 'pivot', 'right');
+      const { transomMaxWidthTicks: w, transomMaxHeightTicks: h } = ctx.rules.validation;
+      if (
+        (w !== undefined && p.cutSize.widthTicks > w) ||
+        (h !== undefined && p.cutSize.heightTicks > h)
+      ) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TRANSOM_TOO_LARGE',
+          message: `Transom ${p.id} is larger than a pivoting transom may be (${inches(w ?? 0)} × ${inches(h ?? 0)})`,
+          target: { panelId: p.id },
+        });
+      }
+    }
     // shortcut: no fittings for sliders or fixed transoms here (sliders.ts adds the track); add per job type.
   }
 

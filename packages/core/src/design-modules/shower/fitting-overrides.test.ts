@@ -29,10 +29,10 @@ const hingeYs = (r: ReturnType<typeof solve>) =>
     .map((f) => f.at.y);
 
 // The door-panel template's door: 24" × 71 1/2", its bottom 1/2" up (the under-door gap), hinged on
-// its left edge; the rule puts the hinges 7" in from each end, at 7 1/2" and 65" up.
+// its left edge; the rule puts the hinges 7" up from the curb and 7" down from the top: 7" and 65".
 describe('fitting overrides (hinge/clamp positions and notches)', () => {
   it('no override: the rule positions', () => {
-    expect(hingeYs(solve([]))).toEqual([7.5 * IN, 65 * IN]);
+    expect(hingeYs(solve([]))).toEqual([7 * IN, 65 * IN]);
   });
 
   it('10" from the bottom and 12" from the top, each with a 2" × 1" notch', () => {
@@ -58,7 +58,7 @@ describe('fitting overrides (hinge/clamp positions and notches)', () => {
 
   it('only one end set: the other keeps the rule offset', () => {
     expect(hingeYs(solve([{ panelId: 'd1', role: 'hinge', fromTopTicks: 10 * IN }]))).toEqual([
-      7.5 * IN,
+      7 * IN,
       62 * IN,
     ]);
   });
@@ -67,7 +67,7 @@ describe('fitting overrides (hinge/clamp positions and notches)', () => {
     const r = solve([{ panelId: 'p1', role: 'clamp', notch: { widthTicks: IN, depthTicks: IN } }]);
     const ids = r.panels.find((p) => p.id === 'p1')?.features.map((f) => f.id);
     expect(ids?.every((id) => id.startsWith('clamp-'))).toBe(true);
-    expect(ids).toHaveLength(6);
+    expect(ids).toHaveLength(4);
   });
 
   it('offsets that overrun the edge: FITTING_OFFSET_TOO_LARGE, and the rule offsets stand', () => {
@@ -75,7 +75,7 @@ describe('fitting overrides (hinge/clamp positions and notches)', () => {
       { panelId: 'd1', role: 'hinge', fromBottomTicks: 40 * IN, fromTopTicks: 40 * IN },
     ]);
     expect(r.diagnostics.map((d) => d.code)).toContain('FITTING_OFFSET_TOO_LARGE');
-    expect(hingeYs(r)).toEqual([7.5 * IN, 65 * IN]);
+    expect(hingeYs(r)).toEqual([7 * IN, 65 * IN]);
   });
 
   it('a notch within the minimum edge distance of a corner: NOTCH_TOO_CLOSE_TO_EDGE', () => {

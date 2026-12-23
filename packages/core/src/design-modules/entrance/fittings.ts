@@ -84,7 +84,7 @@ export function fitHardware(
     show(pp.id, 'patch', cornerHole(pp, c));
   };
 
-  const clampRule = rules.placements.find((r) => r.role === 'clamp');
+  const clampRule = rules.placements.find((r) => r.role === 'clamp' && r.module === undefined);
   const clampCount = (length: number) =>
     clampRule
       ? ((clampRule.bands.find((b) => length <= b.upToTicks) ?? clampRule.bands.at(-1))?.count ?? 0)

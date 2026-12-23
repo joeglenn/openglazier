@@ -27,12 +27,27 @@ const withElements = (i: ShowerInput, elements: ShowerElement[]): ShowerInput =>
 describe('sizePanels', () => {
   // 60" opening, door 24" on a wall hinge + fixed panel, ¼" gaps at 3 junctions, 72" finished height,
   // ½" under the door. Door 24" × (72 − ½) = 71 ½" = 195 072 × 581 152 ticks.
-  // Panel 60 − 3 × ¼ − 24 = 35 ¼" × 72" = 286 512 × 585 216 ticks; it starts at ¼ + 24 + ¼ = 24 ½".
+  // Panel 60 − 3 × ¼ − 24 = 35 ¼" × (72 − ¼ panel bottom) = 286 512 × 583 184 ticks; it starts at
+  // ¼ + 24 + ¼ = 24 ½".
   it('golden: 60" door + panel', () => {
     expect(size(DOOR_PANEL_60)).toEqual({
       panels: [
-        { id: 'd1', role: 'door', xTicks: 2032, widthTicks: 195_072, heightTicks: 581_152 },
-        { id: 'p1', role: 'fixed', xTicks: 199_136, widthTicks: 286_512, heightTicks: 585_216 },
+        {
+          id: 'd1',
+          role: 'door',
+          xTicks: 2032,
+          yTicks: 4064,
+          widthTicks: 195_072,
+          heightTicks: 581_152,
+        },
+        {
+          id: 'p1',
+          role: 'fixed',
+          xTicks: 199_136,
+          yTicks: 2032,
+          widthTicks: 286_512,
+          heightTicks: 583_184,
+        },
       ],
       diagnostics: [],
     });
@@ -76,15 +91,16 @@ describe('sizePanels', () => {
       { kind: 'fixed', id: 'p1' },
       { kind: 'fixed', id: 'p2' },
     ]);
-    // 60" + 1 tick − 3 × ¼" = 59 ¼" + 1 tick → 29 5/8" + 1 tick, then 29 5/8"
-    expect(size(i).panels.map((p) => p.widthTicks)).toEqual([240_793, 240_792]);
+    // 60" + 1 tick − ¼" − 3/32" (inline joint) − ¼" = 59 13/32" + 1 tick → 29 45/64" + 1 tick, then 29 45/64"
+    expect(size(i).panels.map((p) => p.widthTicks)).toEqual([241_428, 241_427]);
   });
 
   it('corner: the front run and the return each lose their two junction gaps', () => {
-    // front 48 − ¼ − ¼ = 47 ½"; return 36 − ¼ − ¼ = 35 ½", both 72" tall
+    // front 48 − ¼ − ¼ = 47 ½"; return 36 − ¼ − ¼ = 35 ½", both 72 − ¼" tall, ¼" off the curb
+    const at = { xTicks: 2032, yTicks: 2032, heightTicks: 71.75 * IN };
     expect(size(CORNER).panels).toEqual([
-      { id: 'p1', role: 'fixed', xTicks: 2032, widthTicks: 47.5 * IN, heightTicks: 72 * IN },
-      { id: 'r1', role: 'return', xTicks: 2032, widthTicks: 35.5 * IN, heightTicks: 72 * IN },
+      { id: 'p1', role: 'fixed', ...at, widthTicks: 47.5 * IN },
+      { id: 'r1', role: 'return', ...at, widthTicks: 35.5 * IN },
     ]);
   });
 
@@ -116,6 +132,7 @@ describe('sizePanels', () => {
       id: 't1',
       role: 'transom',
       xTicks: 2032,
+      yTicks: 0,
       widthTicks: 59.5 * IN,
       heightTicks: 12 * IN,
     });
@@ -123,12 +140,8 @@ describe('sizePanels', () => {
 
   it('a deduction or param missing from the rules → RULE_MISSING error, reported once', () => {
     const noGaps: RuleSet = { ...SHOWER_DEFAULT_RULES, deductions: [] };
-    expect(codes(DOOR_PANEL_60, noGaps)).toEqual([
-      'RULE_MISSING',
-      'RULE_MISSING',
-      'RULE_MISSING',
-      'RULE_MISSING',
-    ]);
+    // Each named once: the three junctions, then door-top, under-door, panel-top, panel-bottom.
+    expect(codes(DOOR_PANEL_60, noGaps)).toEqual(Array.from({ length: 7 }, () => 'RULE_MISSING'));
     const params = Object.fromEntries(
       Object.entries(SHOWER_DEFAULT_RULES.params).filter(([k]) => k !== 'shower.doorWidthTicks'),
     );

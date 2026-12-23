@@ -59,7 +59,7 @@ describe('hash parity', () => {
       const browser = resultHash(
         solveById('shower', input, { ...serverCtx, rules: SHOWER_DEFAULT_RULES }),
       );
-      expect([server.hash, server.moduleVersion]).toEqual([browser, 2]);
+      expect([server.hash, server.moduleVersion]).toEqual([browser, DESIGN_MODULES.shower.version]);
       expect(server.hash).toBe(showerGolden[id]);
       expect(server.result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     },

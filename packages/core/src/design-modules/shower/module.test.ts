@@ -54,16 +54,16 @@ describe('shower module', () => {
     expect(DESIGN_MODULES.shower.templates()).toBe(SHOWER_TEMPLATES);
   });
 
-  it('door + panel: 24" × 71 1/2" door and 35 1/4" × 72" panel, hinges, clamps, a pull, labour', () => {
+  it('door + panel: 24" × 71 1/2" door and 35 1/4" × 71 3/4" panel, hinges, clamps, a pull, labour', () => {
     const r = solveById('shower', template('door-panel'), ctx);
     expect(r.panels.map((p) => [p.id, p.cutSize])).toEqual([
       ['d1', { widthTicks: 24 * IN, heightTicks: 71.5 * IN }],
-      ['p1', { widthTicks: 35.25 * IN, heightTicks: 72 * IN }],
+      ['p1', { widthTicks: 35.25 * IN, heightTicks: 71.75 * IN }],
     ]);
     expect(r.hardware).toEqual([
       { sku: 'GENERIC-HINGE', panelId: 'd1', qty: 2 },
       { sku: 'GENERIC-PULL', panelId: 'd1', qty: 1 },
-      { sku: 'GENERIC-CLAMP', panelId: 'p1', qty: 6 },
+      { sku: 'GENERIC-CLAMP', panelId: 'p1', qty: 4 },
     ]);
     expect(r.labour).toEqual([
       { code: 'shower.install.door', minutes: 60 },
@@ -177,40 +177,41 @@ describe('shower module', () => {
   it('stacked operable transom over the door, by hand', () => {
     // 60" × 72" frameless. The door stays 24" wide at x = 1/4" (the hinge-wall gap); its top drops
     // by the 1/4" head gap + the 12" transom: 72 − 12 1/4 − 1/2 under the door = 59 1/4" tall. The
-    // transom is the door's width and sits flush with the 72" top, 1/4" above the door.
+    // 12" slot is the door's width, flush with the 72" top, 1/4" above the door; the glass turning in
+    // it is 1/8" clear all round: 23 3/4" × 11 3/4".
     const r = solveById('shower', template('steam-transom-operable'), ctx);
     expect(r.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
     expect(r.panels.map((p) => [p.id, p.cutSize])).toEqual([
       ['d1', { widthTicks: 24 * IN, heightTicks: 59.25 * IN }],
-      ['p1', { widthTicks: 35.25 * IN, heightTicks: 72 * IN }],
-      ['t1', { widthTicks: 24 * IN, heightTicks: 12 * IN }],
+      ['p1', { widthTicks: 35.25 * IN, heightTicks: 71.75 * IN }],
+      ['t1', { widthTicks: 23.75 * IN, heightTicks: 11.75 * IN }],
     ]);
     expect(r.hardware).toEqual([
       { sku: 'GENERIC-HINGE', panelId: 'd1', qty: 2 },
       { sku: 'GENERIC-PULL', panelId: 'd1', qty: 1 },
-      { sku: 'GENERIC-CLAMP', panelId: 'p1', qty: 6 },
-      { sku: 'GENERIC-HINGE', panelId: 't1', qty: 2 },
+      { sku: 'GENERIC-CLAMP', panelId: 'p1', qty: 4 },
+      { sku: 'GENERIC-PIVOT', panelId: 't1', qty: 2 },
     ]);
     const scene = (id: string) => r.scene.panels.find((p) => p.panelId === id);
-    // Transom origin: x = 1/4", y = 72 − 12 = 60" (inches in the transform).
-    expect(scene('t1')?.transform.slice(12, 14)).toEqual([0.25, 60]);
-    // Top-hung: the hinge line is its top edge, the bottom swinging out to the room.
+    // Transom origin: x = 1/4 + 1/8", y = 72 − 12 + 1/8 = 60 1/8" (inches in the transform).
+    expect(scene('t1')?.transform.slice(12, 14)).toEqual([0.375, 60.125]);
+    // Side pivots: the turning line runs through the middle of each side edge, the bottom tipping out.
     expect(scene('t1')?.hinge).toEqual({
       axis: [
-        { x: 0, y: 12 * IN },
-        { x: 24 * IN, y: 12 * IN },
+        { x: 0, y: 5.875 * IN },
+        { x: 23.75 * IN, y: 5.875 * IN },
       ],
       swingDeg: -30,
     });
     expect(scene('t1')?.fittings?.map((f) => f.at)).toEqual([
-      { x: 7 * IN, y: 12 * IN },
-      { x: 17 * IN, y: 12 * IN },
+      { x: 0, y: 5.875 * IN },
+      { x: 23.75 * IN, y: 5.875 * IN },
     ]);
     expect(
       scene('d1')
         ?.fittings?.filter((f) => f.role === 'hinge')
         .map((f) => f.at.y),
-    ).toEqual([7.5 * IN, 52.75 * IN]);
+    ).toEqual([7 * IN, 52.75 * IN]);
   });
 
   it('a stacked transom names a door; one too tall leaves no door', () => {
@@ -222,7 +223,10 @@ describe('shower module', () => {
       ),
     });
     expect(errors(over('p1')).map((d) => d.code)).toEqual(['TRANSOM_NOT_OVER_A_DOOR']);
-    expect(errors(over('d1', 72)).map((d) => d.code)).toEqual(['PANEL_TOO_SMALL']);
+    expect(errors(over('d1', 72)).map((d) => d.code)).toEqual([
+      'PANEL_TOO_SMALL',
+      'TRANSOM_TOO_LARGE',
+    ]);
     const twice = {
       ...t,
       elements: [...t.elements, { kind: 'transom', id: 't2', height: m(6 * IN), overId: 'd1' }],

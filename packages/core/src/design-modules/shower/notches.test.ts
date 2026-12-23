@@ -6,7 +6,8 @@ import { area } from '../../geometry/measure.js';
 import { DOOR_PANEL_60, IN, m, nonIntegers, withParams } from './fixtures.test-support.js';
 import { addNotches } from './notches.js';
 import { fitToOpening } from './out-of-square.js';
-import { SHOWER_DEFAULT_RULES } from './rules.js';
+// The version-1 rules: no panel-bottom gap, so these hand calcs keep the curb as the glass bottom.
+import { SHOWER_RULES_V1 as SHOWER_DEFAULT_RULES } from './rules.js';
 import type { ShowerInput } from './schema.js';
 import { sizePanels } from './size-panels.js';
 import { buildTopology } from './topology.js';

@@ -34,8 +34,22 @@ describe('sizeSliders', () => {
   it('bypass 60": two 30 3/4" panels (249 936 ticks each) and a 60" track', () => {
     const r = slide(BYPASS_60);
     expect(r.panels).toEqual([
-      { id: 's1', role: 'slider', xTicks: IN / 4, widthTicks: 249_936, heightTicks: 71.25 * IN },
-      { id: 's2', role: 'slider', xTicks: 29 * IN, widthTicks: 249_936, heightTicks: 71.25 * IN },
+      {
+        id: 's1',
+        role: 'slider',
+        xTicks: IN / 4,
+        yTicks: IN / 2,
+        widthTicks: 249_936,
+        heightTicks: 71.25 * IN,
+      },
+      {
+        id: 's2',
+        role: 'slider',
+        xTicks: 29 * IN,
+        yTicks: IN / 2,
+        widthTicks: 249_936,
+        heightTicks: 71.25 * IN,
+      },
     ]);
     expect([r.bom, r.diagnostics]).toEqual([
       [{ sku: 'TRACK-A', qty: 1, lengthTicks: 60 * IN }],
@@ -95,14 +109,15 @@ describe('sizeSliders', () => {
 describe('semi-frameless header', () => {
   const SEMI: ShowerInput = { ...DOOR_PANEL_60, system: 'semi-frameless' };
 
-  // The header spans the opening less the two wall gaps: 60 − ½ = 59 ½"; every panel drops its ¼" gap.
-  it('a 59 1/2" header line, and every panel ¼" shorter', () => {
+  // The header spans the opening less the two wall gaps: 60 − ½ = 59 ½". The door drops its own 3/8"
+  // door-header gap and ½" under it; the panel ¼" header and ¼" panel-bottom gaps.
+  it('a 59 1/2" header line; the door and panel take their own header gaps', () => {
     expect(headerLine(SEMI, rules, STYLE)).toEqual({
       line: { sku: 'HEADER-A', qty: 1, lengthTicks: 59.5 * IN },
       diagnostics: [],
     });
     const heights = sizePanels(SEMI, buildTopology(SEMI), rules).panels.map((p) => p.heightTicks);
-    expect(heights).toEqual([71.25 * IN, 71.75 * IN]);
+    expect(heights).toEqual([71.125 * IN, 71.5 * IN]);
   });
 
   it('frameless has no header; a style without one → STYLE_MISSING_ROLE', () => {

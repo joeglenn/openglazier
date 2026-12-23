@@ -32,6 +32,7 @@ export const SAMPLE_BOOK: PriceBook = {
     line('process', 'clip:corner', 'each', 575n),
     line('hardware', 'GENERIC-HINGE', 'each', 6_500n),
     line('hardware', 'GENERIC-CLAMP', 'each', 1_800n),
+    line('hardware', 'GENERIC-PIVOT', 'each', 5_200n),
     line('hardware', 'GENERIC-PULL', 'each', 4_495n),
     line('hardware', 'GENERIC-HEADER', 'linft', 1_200n),
     line('hardware', 'GENERIC-TRACK', 'linft', 2_100n),

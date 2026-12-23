@@ -104,16 +104,22 @@ export function showerScene(
     const at = transom ? { origin: { x: p.xTicks, y: 0 }, ...headingOf(0) } : placed.get(p.id);
     if (!at) continue;
     const { origin, cos: c, sin: s } = at;
-    // A stacked transom's top is flush with the run's; a full-width one sits on top of it.
-    const y = transom ? (element.overId === undefined ? top : top - p.heightTicks) : 0;
+    // A stacked transom's slot top is flush with the run's; a full-width one sits on top of it.
+    const y = transom
+      ? (element.overId === undefined ? top : top - element.height.valueTicks) + p.yTicks
+      : 0;
     const v = p.shape.outer.vertices;
     const hung = element?.kind === 'transom' && element.operable === true;
+    const mid = (m: Vec2 | undefined, n: Vec2 | undefined) =>
+      m && n
+        ? { x: toTicks((m.x + n.x) / 2, 'nearest'), y: toTicks((m.y + n.y) / 2, 'nearest') }
+        : m;
     const [a, b] = hung
-      ? [v[3], v[2]]
+      ? [mid(v[0], v[3]), mid(v[1], v[2])]
       : element?.kind === 'door' && element.hingeSide === 'right'
         ? [v[1], v[2]]
         : [v[0], v[3]];
-    // Out, toward the room: a door about its side, a top-hung transom's bottom tipping out.
+    // Out, toward the room: a door about its side, a pivoting transom's bottom tipping out.
     const swingDeg = hung
       ? -30
       : element?.kind === 'door' && element.hingeSide === 'right'

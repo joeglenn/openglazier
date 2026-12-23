@@ -101,7 +101,11 @@ export function fitToOpening(
   }
 
   const shaped = panels.map((p): ShapedPanel | undefined => {
-    if (!front.has(p.id)) return { ...p, shape: rect(p.widthTicks, p.heightTicks) };
+    if (!front.has(p.id)) {
+      // A transom's y is within its slot; the scene lifts it there.
+      const y = p.role === 'transom' ? 0 : p.yTicks;
+      return { ...p, shape: rect(p.widthTicks, p.heightTicks, { x: 0, y }) };
+    }
     const l = lean?.id === p.id ? lean : undefined;
     const wTop = p.widthTicks + (l?.extraTop ?? 0);
     const wBottom = p.widthTicks + (l?.extraBottom ?? 0);
@@ -111,12 +115,13 @@ export function fitToOpening(
       ? [wMax - wBottom, wMax, wMax, wMax - wTop]
       : [0, wBottom, wTop, 0];
     const x0 = leftLean ? p.xTicks + p.widthTicks - wMax : p.xTicks; // global x of local 0
-    const base = top - p.heightTicks; // the under-door gap, for a door or slider
+    const base = p.yTicks;
     const door = moving.has(p.id);
     const highest = Math.max(rise(x0 + bl), rise(x0 + br));
     const yl = base + (door ? highest : rise(x0 + bl));
     const yr = base + (door ? highest : rise(x0 + br));
-    const ptop = top - (drop.get(p.id) ?? 0);
+    // A transom's head gap replaces the door's own top gap.
+    const ptop = Math.min(base + p.heightTicks, top - (drop.get(p.id) ?? 0));
     if (Math.max(yl, yr) >= ptop || Math.min(wTop, wBottom) <= 0) {
       diagnostics.push({
         severity: 'error',
