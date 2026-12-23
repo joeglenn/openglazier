@@ -91,8 +91,7 @@ export const JobInputSchema = z.object({
   siteId: Id.nullable().default(null),
   title: Name,
   location: z.string().nullable().default(null),
-  // TODO(Task 5): `.default(null)` once the jobs service writes it.
-  customStatusId: Id.nullable().optional(),
+  // TODO(Task 5): `customStatusId: Id.nullable().default(null)`, with the jobs service checking it exists.
 });
 export const JobSchema = z.object({
   id: Id,

@@ -62,6 +62,16 @@ const create = async (input: object = TEMPLATE_20x30) => {
 };
 
 describe('design context', () => {
+  // Retires itself once core registers the entrance module (Task 19); then delete the guard too.
+  it.skipIf('entrance' in DESIGN_MODULES)(
+    'a designer the contract names but core has not registered is 400 on moduleId',
+    async () => {
+      const res = await send('POST', '/api/designs', { moduleId: 'entrance', input: {} });
+      expect(res.statusCode).toBe(400);
+      expect(res.json<{ errors: { path: string }[] }>().errors[0]?.path).toBe('moduleId');
+    },
+  );
+
   it('create stores input, result, result_hash, module_version, the rules snapshot and revision 0', async () => {
     const { id } = await create();
     const row = await db.prisma.design.findUniqueOrThrow({
