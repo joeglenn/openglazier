@@ -12,6 +12,7 @@ import {
 } from '@openglazier/contracts';
 import type { Contact as ContactRow, Customer as CustomerRow, PrismaClient } from '@prisma/client';
 import { dbConflicts } from '../../shared/db/conflicts.js';
+import { likeText } from '../../shared/db/prisma.js';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
 
 export interface CrmService {
@@ -89,8 +90,8 @@ export function createCrmService(prisma: PrismaClient): CrmService {
             : {
                 where: {
                   OR: [
-                    { name: { contains: text, mode: 'insensitive' } },
-                    { email: { contains: text, mode: 'insensitive' } },
+                    { name: { contains: likeText(text), mode: 'insensitive' } },
+                    { email: { contains: likeText(text), mode: 'insensitive' } },
                     ...(digits === '' ? [] : [{ phoneE164: { contains: digits } }]),
                   ],
                 },

@@ -58,6 +58,16 @@ describe('crm customers, contacts and sites', () => {
     expect((await get('/api/customers')).length).toBe(2);
   });
 
+  it('search treats %, _ and \\ typed by the user as plain characters', async () => {
+    for (const name of ['100% Glass', 'Glass_Co', 'Back\\slash Glass'])
+      await post('/api/customers', { name, type: 'commercial' });
+    const names = async (q: string) =>
+      (await get(`/api/customers?q=${encodeURIComponent(q)}`)).map((x) => x.name);
+    expect(await names('%')).toEqual(['100% Glass']);
+    expect(await names('_')).toEqual(['Glass_Co']);
+    expect(await names('\\')).toEqual(['Back\\slash Glass']);
+  });
+
   it('a stale PUT is 409 and changes nothing', async () => {
     const c = await post('/api/customers', { name: 'Stale Co', type: 'commercial' });
     const body = { name: 'Fresh Co', type: 'commercial', version: 0 };

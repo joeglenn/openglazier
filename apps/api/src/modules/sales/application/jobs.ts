@@ -7,7 +7,7 @@ import {
   type JobItemInput,
 } from '@openglazier/contracts';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { Tx } from '../../../shared/db/prisma.js';
+import { likeText, type Tx } from '../../../shared/db/prisma.js';
 import { ConflictError, NotFoundError, fieldError } from '../../../shared/errors.js';
 import { next } from '../../account/numbering.js';
 import { dbConflicts } from '../../catalog/service.js';
@@ -143,7 +143,7 @@ export function createJobService(
   };
   return {
     async list({ q, customerId }) {
-      const text = { contains: q ?? '', mode: 'insensitive' } as const;
+      const text = { contains: likeText(q ?? ''), mode: 'insensitive' } as const;
       const rows = await prisma.job.findMany({
         where: {
           ...(customerId === undefined ? {} : { customerId }),
