@@ -11,7 +11,7 @@ import {
 } from '@mantine/core';
 import { schemaResolver, useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { api, meQuery } from '../api/endpoints.js';
@@ -52,6 +52,7 @@ export function LoginPage() {
   const totpInput = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const next = new URLSearchParams(useLocation().searchStr).get('next');
 
   const toRequest = (v: LoginValues): LoginRequest =>
     needTotp ? v : { email: v.email, password: v.password };
@@ -65,7 +66,8 @@ export function LoginPage() {
     meta: { inlineErrors: true },
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: meQuery.queryKey });
-      void navigate({ to: '/' });
+      // Only the field app asks to come back (its pairing hint); anything else is the dashboard.
+      void navigate({ to: next === '/field' ? '/field' : '/' });
     },
     onError: (error) => {
       if (!(error instanceof ApiError)) return;

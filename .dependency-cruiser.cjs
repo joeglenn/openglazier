@@ -120,6 +120,20 @@ module.exports = {
       to: { path: '^packages/core/src/design-modules/' },
     },
     {
+      name: 'field-no-3d',
+      comment:
+        'the field app shows SVG drawings only: no three.js or designer code on a crew phone',
+      severity: 'error',
+      from: { path: '^apps/web/src/features/field/' },
+      to: {
+        path: [
+          '^apps/web/src/features/design/',
+          'node_modules/three/',
+          'node_modules/[.]pnpm/three@',
+        ],
+      },
+    },
+    {
       name: 'api-contexts-isolated',
       comment: 'contexts talk only through application facades or domain events',
       severity: 'error',

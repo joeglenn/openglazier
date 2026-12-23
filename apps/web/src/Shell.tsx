@@ -25,11 +25,13 @@ const MOCK_API = import.meta.env.DEV && import.meta.env.VITE_API_MOCK === '1';
 /** Wraps every route: offline banner and the mock-api label. */
 export function RootLayout() {
   const { online } = useNetwork();
+  // The field app saves offline work itself and says so in its sync bar.
+  const field = useLocation().pathname.startsWith('/field');
   return (
     <>
       <Outlet />
       <Affix position={{ bottom: 0, left: 0, right: 0 }}>
-        {!online && (
+        {!online && !field && (
           <Alert color="yellow" radius={0} title="You are offline">
             Nothing can be saved until the connection is back.
           </Alert>
@@ -47,6 +49,7 @@ export function RootLayout() {
 const WORK_NAV = [
   ['/jobs', 'Jobs'],
   ['/schedule', 'Schedule'],
+  ['/field', 'Field'],
   ['/quotes', 'Quotes'],
   ['/purchase-orders', 'Orders'],
   ['/customers', 'Customers'],

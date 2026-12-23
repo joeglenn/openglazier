@@ -42,6 +42,8 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
   /** True when the error moved the user elsewhere (setup or login). */
   const redirected = (error: unknown): boolean => {
     if (!(error instanceof ApiError)) return false;
+    // The field pages show their own pairing hint; a crew phone has no login to go to.
+    if (/^\/(field|pair)\b/.test(router.state.location.pathname)) return false;
     if (error.code === AuthErrorCode.SETUP_REQUIRED) {
       queryClient.removeQueries({ queryKey: setupStatusQuery.queryKey });
       void router.navigate({ to: '/setup' });
@@ -342,6 +344,29 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'AppointmentPage',
     ),
   });
+  // Phase 8: the field app, outside the office shell, so a crew phone never calls an owner route.
+  const fieldRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: 'field',
+    component: lazyRouteComponent(() => import('./features/field/FieldRoot.js'), 'FieldRoot'),
+  });
+  const fieldRoutes = [
+    createRoute({
+      getParentRoute: () => fieldRoute,
+      path: '/',
+      component: lazyRouteComponent(() => import('./features/field/TodayPage.js'), 'TodayPage'),
+    }),
+    createRoute({
+      getParentRoute: () => fieldRoute,
+      path: 'visits/$id',
+      component: lazyRouteComponent(() => import('./features/field/VisitPage.js'), 'VisitPage'),
+    }),
+  ] as const;
+  const pairRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: 'pair',
+    component: lazyRouteComponent(() => import('./features/field/PairPage.js'), 'PairPage'),
+  });
   const sectionRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '$section',
@@ -356,6 +381,8 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
     enquireRoute,
     portalRoute,
     appointmentRoute,
+    fieldRoute.addChildren([...fieldRoutes]),
+    pairRoute,
     appRoute.addChildren([
       dashboardRoute,
       settingsRoute,
