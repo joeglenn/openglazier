@@ -179,3 +179,9 @@ CREATE INDEX "idempotency_keys_expires_at_idx" ON "idempotency_keys"("expires_at
 -- AddForeignKey
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Seed: one gapless sequence per document kind
+INSERT INTO "numbering_sequences" ("id", "kind", "prefix", "updated_at") VALUES
+    (gen_random_uuid(), 'JOB', 'J-', now()),
+    (gen_random_uuid(), 'QUOTE', 'Q-', now()),
+    (gen_random_uuid(), 'PO', 'PO-', now()),
+    (gen_random_uuid(), 'INVOICE', 'INV-', now());
