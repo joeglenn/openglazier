@@ -1,4 +1,4 @@
-import { Money } from '@openglazier/units';
+import { Money } from '@openglazier/core/units';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { computeTax, type TaxCode, type TaxableLine } from './tax.js';

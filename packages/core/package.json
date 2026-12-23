@@ -1,26 +1,23 @@
 {
-  "name": "@openglazier/design-engine",
+  "name": "@openglazier/core",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
-    ".": {
-      "@openglazier/source": "./src/index.ts",
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+    "./*": {
+      "@openglazier/source": "./src/*/index.ts",
+      "types": "./dist/*/index.d.ts",
+      "default": "./dist/*/index.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": {
-    "@openglazier/geometry": "workspace:*",
-    "@openglazier/units": "workspace:*"
-  },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",
+    "fast-check": "catalog:",
     "typescript": "catalog:"
   }
 }

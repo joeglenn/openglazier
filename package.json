@@ -11,10 +11,10 @@
   "scripts": {
     "lint": "eslint . --max-warnings=0 && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run --coverage",
     "depcheck": "depcruise apps packages --config .dependency-cruiser.cjs",
-    "build": "turbo run build"
+    "build": "pnpm -r build"
   },
   "devDependencies": {
     "@openglazier/eslint-config": "workspace:*",
@@ -24,7 +24,6 @@
     "dependency-cruiser": "catalog:",
     "eslint": "catalog:",
     "prettier": "catalog:",
-    "turbo": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

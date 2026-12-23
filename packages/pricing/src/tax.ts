@@ -1,4 +1,4 @@
-import { Money, type Currency } from '@openglazier/units';
+import { Money, type Currency } from '@openglazier/core/units';
 
 export interface TaxCode {
   readonly id: string;

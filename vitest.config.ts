@@ -28,7 +28,7 @@ export default defineConfig({
       exclude: ['**/*.test.ts', '**/index.ts'],
       reporter: ['text-summary', 'lcov'],
       thresholds: {
-        'packages/units/src/**': DOMAIN_THRESHOLD,
+        'packages/core/src/**': DOMAIN_THRESHOLD,
         'packages/pricing/src/**': DOMAIN_THRESHOLD,
       },
     },

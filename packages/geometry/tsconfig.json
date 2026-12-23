@@ -1,7 +1,0 @@
-{
-  "extends": "@openglazier/tsconfig/library.json",
-  "compilerOptions": {
-    "noEmit": true
-  },
-  "include": ["src"]
-}

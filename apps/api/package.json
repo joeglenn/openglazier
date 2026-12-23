@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@openglazier/contracts": "workspace:*",
-    "@openglazier/units": "workspace:*",
+    "@openglazier/core": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

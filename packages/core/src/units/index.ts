@@ -5,4 +5,5 @@ export {
   type LengthUnit,
   type ParseLengthError,
   type ParseLengthErrorKind,
+  type Result,
 } from './parse.js';

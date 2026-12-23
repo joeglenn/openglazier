@@ -1,5 +1,8 @@
-import { err, ok, type Result } from 'neverthrow';
 import { Length, NM_PER_INCH, NM_PER_MM } from './length.js';
+
+/** Expected-failure return type (plan §2.7): callers branch on `ok`. */
+export type Result<T, E> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
 
 export type LengthUnit = 'in' | 'ft' | 'mm' | 'cm' | 'm';
 
@@ -84,7 +87,7 @@ const MESSAGES: Readonly<Record<ParseLengthErrorKind, string>> = {
 };
 
 function failure(kind: ParseLengthErrorKind, input: string): Result<Length, ParseLengthError> {
-  return err({ kind, input, message: MESSAGES[kind] });
+  return { ok: false, error: { kind, input, message: MESSAGES[kind] } };
 }
 
 function normalise(input: string): string {
@@ -142,5 +145,5 @@ export function parseLength(
 
   const result = Number(sign * nm);
   if (!Number.isSafeInteger(result)) return failure('OUT_OF_RANGE', input);
-  return ok(Length.nm(result));
+  return { ok: true, value: Length.nm(result) };
 }

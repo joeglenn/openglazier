@@ -16,7 +16,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@openglazier/units": "workspace:*"
+    "@openglazier/core": "workspace:*"
   },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",

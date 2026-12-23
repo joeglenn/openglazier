@@ -1,6 +1,7 @@
 /** Layering rules from plan §2.1. */
 
-const PURE_PACKAGES = '^packages/(units|geometry|design-engine|design-modules|pricing)/';
+const PURE_PACKAGES = '^packages/(core|pricing)/';
+const API_DOMAIN = '^apps/api/src/modules/[^/]+/domain/';
 
 /**
  * Restricts which workspace packages a package may import.
@@ -15,6 +16,22 @@ function onlyImports(pkg, allowed) {
     severity: 'error',
     from: { path: `^packages/${pkg}/` },
     to: { path: `^packages/(?!(${permitted})/)` },
+  };
+}
+
+/**
+ * Restricts which packages/core/src folders `fromPath` may import.
+ * @param {string} name
+ * @param {string} fromPath
+ * @param {string[]} allowed
+ */
+function coreFolders(name, fromPath, allowed) {
+  return {
+    name: `${name}-core-folders`,
+    comment: `${fromPath} may only import core folders: ${allowed.join(', ')}`,
+    severity: 'error',
+    from: { path: fromPath },
+    to: { path: `^packages/core/src/(?!(${allowed.join('|')})/)` },
   };
 }
 
@@ -39,30 +56,57 @@ module.exports = {
       from: { path: '^apps/([^/]+)/' },
       to: { path: '^apps/', pathNot: '^apps/$1/' },
     },
-    onlyImports('units', []),
-    onlyImports('geometry', ['units']),
-    onlyImports('design-engine', ['geometry', 'units']),
-    onlyImports('design-modules', ['design-engine']),
-    onlyImports('pricing', ['units', 'contracts']),
-    onlyImports('contracts', ['units']),
+    onlyImports('core', []),
+    onlyImports('pricing', ['core', 'contracts']),
+    onlyImports('contracts', ['core']),
+    coreFolders('units', '^packages/core/src/units/', ['units']),
+    coreFolders('geometry', '^packages/core/src/geometry/', ['geometry', 'units']),
+    coreFolders('design-engine', '^packages/core/src/design-engine/', [
+      'design-engine',
+      'geometry',
+      'units',
+    ]),
+    coreFolders('design-modules', '^packages/core/src/design-modules/', [
+      'design-modules',
+      'design-engine',
+      'units',
+    ]),
+    coreFolders('pricing', '^packages/pricing/', ['units']),
+    coreFolders('contracts', '^packages/contracts/', ['units']),
     {
       name: 'pure-packages-no-io',
-      comment: 'Domain packages are pure: no Node core modules (fs, net, child_process, …)',
+      comment: 'core and pricing are pure: no Node core modules (fs, net, child_process, …)',
       severity: 'error',
       from: { path: PURE_PACKAGES, pathNot: '\\.test\\.ts$' },
       to: { dependencyTypes: ['core'] },
     },
     {
-      name: 'api-domain-framework-free',
-      comment: 'modules/<context>/domain imports nothing framework-specific',
+      name: 'no-undeclared-deps',
+      comment:
+        'every npm import must be declared in the importing package.json (tests may use root dev tools)',
       severity: 'error',
-      from: { path: '^apps/api/src/modules/[^/]+/domain/' },
+      from: { pathNot: '\\.test\\.ts$' },
+      to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
+    },
+    {
+      name: 'api-domain-framework-free',
+      comment: 'modules/<context>/domain imports nothing framework-specific or infrastructural',
+      severity: 'error',
+      from: { path: API_DOMAIN },
       to: {
         path: [
           '^apps/api/src/modules/[^/]+/(application|infrastructure|interface)/',
-          'node_modules/(@nestjs|@prisma|prisma|bullmq|ioredis|pino|express|fastify)',
+          '^apps/api/src/shared/infrastructure/',
+          'node_modules/(@prisma|prisma|pg-boss|pino|fastify|@fastify)',
         ],
       },
+    },
+    {
+      name: 'api-domain-no-node',
+      comment: 'modules/<context>/domain is pure: no Node core modules',
+      severity: 'error',
+      from: { path: API_DOMAIN },
+      to: { dependencyTypes: ['core'] },
     },
     {
       name: 'api-contexts-isolated',
@@ -83,7 +127,8 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(dist|coverage|\\.turbo)/' },
+    // Anchored: an unanchored `dist/` also hid every npm package that ships from dist/.
+    exclude: { path: '^(apps|packages)/[^/]+/(dist|coverage)/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: {

@@ -1,4 +1,0 @@
-{
-  "extends": ["./tsconfig.json", "@openglazier/tsconfig/build.json"],
-  "exclude": ["src/**/*.test.ts"]
-}

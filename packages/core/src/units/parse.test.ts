@@ -1,10 +1,16 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { Length } from './length.js';
-import { parseLength, type ParseLengthErrorKind } from './parse.js';
+import { parseLength, type LengthUnit, type ParseLengthErrorKind } from './parse.js';
 
 const inch = (whole: number, num = 0, den = 1) => Length.inches(whole, num, den).nm;
 const mm = (v: number) => Length.mm(v).nm;
+
+function parsedNm(input: string, defaultUnit: LengthUnit): number {
+  const result = parseLength(input, defaultUnit);
+  if (!result.ok) throw new Error(`expected ${input} to parse, got ${result.error.kind}`);
+  return result.value.nm;
+}
 
 describe('parseLength accepts', () => {
   const cases: [input: string, defaultUnit: 'in' | 'mm', expectedNm: number][] = [
@@ -42,9 +48,7 @@ describe('parseLength accepts', () => {
   ];
 
   it.each(cases)('%j (default %s)', (input, defaultUnit, expectedNm) => {
-    const result = parseLength(input, defaultUnit);
-    expect(result.isOk()).toBe(true);
-    expect(result._unsafeUnwrap().nm).toBe(expectedNm);
+    expect(parsedNm(input, defaultUnit)).toBe(expectedNm);
   });
 });
 
@@ -69,8 +73,8 @@ describe('parseLength rejects', () => {
 
   it.each(cases)('%j as %s', (input, kind) => {
     const result = parseLength(input, 'in');
-    expect(result.isErr()).toBe(true);
-    const error = result._unsafeUnwrapErr();
+    if (result.ok) throw new Error(`expected ${input} to fail`);
+    const { error } = result;
     expect(error.kind).toBe(kind);
     expect(error.input).toBe(input);
     expect(error.message).not.toBe('');
@@ -82,7 +86,7 @@ describe('parseLength properties', () => {
     await fc.assert(
       fc.property(fc.integer({ min: 0, max: 200 }), fc.integer({ min: 0, max: 15 }), (a, b) => {
         const length = Length.inches(a, b, 16);
-        expect(parseLength(length.toFractionalInches(16), 'mm')._unsafeUnwrap().nm).toBe(length.nm);
+        expect(parsedNm(length.toFractionalInches(16), 'mm')).toBe(length.nm);
       }),
     );
   });
@@ -90,7 +94,7 @@ describe('parseLength properties', () => {
   it('parses whole millimetres exactly', async () => {
     await fc.assert(
       fc.property(fc.integer({ min: 0, max: 20_000 }), (v) => {
-        expect(parseLength(`${v}mm`, 'in')._unsafeUnwrap().nm).toBe(v * 1_000_000);
+        expect(parsedNm(`${v}mm`, 'in')).toBe(v * 1_000_000);
       }),
     );
   });
