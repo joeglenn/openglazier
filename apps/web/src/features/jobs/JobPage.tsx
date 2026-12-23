@@ -1,4 +1,4 @@
-import type { ItemCategory, JobItem } from '@openglazier/contracts';
+import type { ItemCategory, Job, JobItem } from '@openglazier/contracts';
 import { formatMeasured, parseLength, type UnitSystem } from '@openglazier/core/units';
 import {
   Button,
@@ -24,8 +24,12 @@ import { formatMoney } from '../catalog/format.js';
 import { designsQuery } from '../design/api.js';
 import { QuoteBadges } from '../quotes/badges.js';
 import { itemCategoriesQuery } from '../quotes/api.js';
-import { jobQuery, jobsApi } from './api.js';
+import { customStatusesQuery, jobQuery, jobsApi } from './api.js';
 import { Diary } from './Diary.js';
+import { StatusBadge } from './StatusBadge.js';
+import { TasksPanel } from './TasksPanel.js';
+import { WorkOrdersPanel } from './WorkOrdersPanel.js';
+import { WriteError } from './WriteError.js';
 
 type Source = 'design' | 'category' | 'plain';
 
@@ -167,6 +171,48 @@ function AddItem({ jobId, units }: { jobId: string; units: UnitSystem }) {
   );
 }
 
+/** The owner's label for the job; clearing it shows the automatic status again. */
+function CustomStatusSelect({ job }: { job: Job }) {
+  const queryClient = useQueryClient();
+  const { data: statuses = [] } = useQuery(customStatusesQuery);
+  const save = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: (customStatusId: string | null) =>
+      jobsApi.update(job.id, {
+        customerId: job.customerId,
+        siteId: job.siteId,
+        title: job.title,
+        location: job.location,
+        customStatusId,
+        version: job.version,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+  });
+  return (
+    <Stack gap={4}>
+      <Select
+        aria-label="Custom status"
+        placeholder="Custom status"
+        clearable
+        size="xs"
+        data={statuses.map((s) => ({ value: s.id, label: s.name }))}
+        value={job.customStatusId ?? null}
+        onChange={(v) => {
+          save.mutate(v);
+        }}
+        maw={200}
+      />
+      <WriteError
+        error={save.error}
+        onReload={() => {
+          save.reset();
+          void queryClient.invalidateQueries({ queryKey: ['jobs', job.id] });
+        }}
+      />
+    </Stack>
+  );
+}
+
 export function JobPage() {
   const { id = '' } = useParams({ strict: false });
   const navigate = useNavigate();
@@ -188,7 +234,11 @@ export function JobPage() {
   return (
     <Stack>
       <div>
-        <Title order={2}>{`${job.number} · ${job.title}`}</Title>
+        <Group gap="sm" align="center">
+          <Title order={2}>{`${job.number} · ${job.title}`}</Title>
+          {job.status && <StatusBadge status={job.status} />}
+          <CustomStatusSelect job={job} />
+        </Group>
         <Group gap="xs">
           <RouterAnchor to="/customers/$id" params={{ id: job.customerId }}>
             {job.customerName}
@@ -269,10 +319,14 @@ export function JobPage() {
                 </Stack>
               )}
             </Card>
+            <WorkOrdersPanel jobId={id} workOrders={job.workOrders ?? []} items={job.items} />
           </Stack>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
-          <Diary jobId={id} />
+          <Stack>
+            <TasksPanel jobId={id} />
+            <Diary jobId={id} />
+          </Stack>
         </Grid.Col>
       </Grid>
     </Stack>

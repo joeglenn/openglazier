@@ -457,7 +457,8 @@ export function QuotePage() {
                 run((version) => quotesApi.revise(id, version));
               }}
             >
-              Revise
+              {/* J7: a revision after acceptance is a variation of the job. */}
+              {q.status === 'ACCEPTED' ? 'Start variation' : 'Revise'}
             </Button>
           )}
           <Button

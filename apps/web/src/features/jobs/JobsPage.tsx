@@ -1,3 +1,4 @@
+import { JOB_AUTO_STATUSES, type JobAutoStatus } from '@openglazier/contracts';
 import { Button, Group, Modal, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -6,6 +7,7 @@ import { applyFieldErrors } from '../../api/client.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
 import { customerQuery, customersQuery } from '../crm/api.js';
 import { jobsApi, jobsQuery } from './api.js';
+import { AUTO_LABEL, StatusBadge } from './StatusBadge.js';
 
 /** A new job for a customer (picked here when not given); opens the job. */
 export function NewJobModal({ customerId, onClose }: { customerId?: string; onClose: () => void }) {
@@ -79,8 +81,9 @@ export function NewJobModal({ customerId, onClose }: { customerId?: string; onCl
 
 export function JobsPage() {
   const [q, setQ] = useState('');
+  const [status, setStatus] = useState<JobAutoStatus | null>(null);
   const [adding, setAdding] = useState(false);
-  const { data: jobs = [] } = useQuery(jobsQuery(q));
+  const { data: jobs = [] } = useQuery(jobsQuery(q, undefined, status ?? undefined));
   return (
     <Stack>
       <Group justify="space-between">
@@ -94,16 +97,30 @@ export function JobsPage() {
           New job
         </Button>
       </Group>
-      <TextInput
-        aria-label="Search jobs"
-        placeholder="Search by number, title or customer"
-        data-hotkey-search
-        value={q}
-        onChange={(e) => {
-          setQ(e.currentTarget.value);
-        }}
-        maw={420}
-      />
+      <Group>
+        <TextInput
+          aria-label="Search jobs"
+          placeholder="Search by number, title or customer"
+          data-hotkey-search
+          value={q}
+          onChange={(e) => {
+            setQ(e.currentTarget.value);
+          }}
+          w={420}
+          maw="100%"
+        />
+        <Select
+          aria-label="Status"
+          placeholder="Any status"
+          clearable
+          data={JOB_AUTO_STATUSES.map((s) => ({ value: s, label: AUTO_LABEL[s] }))}
+          value={status}
+          onChange={(v) => {
+            setStatus(JOB_AUTO_STATUSES.find((s) => s === v) ?? null);
+          }}
+          maw={200}
+        />
+      </Group>
       {jobs.length === 0 ? (
         <Text c="dimmed">No jobs yet.</Text>
       ) : (
@@ -114,6 +131,7 @@ export function JobsPage() {
                 <Table.Th>Number</Table.Th>
                 <Table.Th>Customer</Table.Th>
                 <Table.Th>Title</Table.Th>
+                <Table.Th>Status</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -126,6 +144,7 @@ export function JobsPage() {
                   </Table.Td>
                   <Table.Td>{j.customerName}</Table.Td>
                   <Table.Td>{j.title}</Table.Td>
+                  <Table.Td>{j.status && <StatusBadge status={j.status} />}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>

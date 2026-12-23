@@ -19,6 +19,14 @@ const TABS = {
       })),
     ),
   },
+  statuses: {
+    label: 'Statuses',
+    panel: lazy(() =>
+      import('../features/jobs/CustomStatusesSettings.js').then((m) => ({
+        default: m.CustomStatusesPanel,
+      })),
+    ),
+  },
 } as const;
 export type SettingsTab = keyof typeof TABS;
 
