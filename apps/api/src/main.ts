@@ -84,7 +84,7 @@ if (parts.workers) {
     'email.send': {
       concurrency: 2,
       handler: (data) => {
-        log.info({ template: data.template, quoteId: data.quoteId }, 'email.send (not sent yet)');
+        log.info({ ...data }, 'email.send (not sent yet)');
         return Promise.resolve();
       },
     },

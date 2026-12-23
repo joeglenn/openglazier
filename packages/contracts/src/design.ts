@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { MoneySchema } from './catalog.js';
 
-/** Zod mirror of docs/contracts/design.md v1.2. Lengths inside `input` and `result` are ticks. */
+/** Zod mirror of docs/contracts/design.md v1.4. Lengths inside `input` and `result` are ticks. */
 
 /** The modules the server can solve; each later designer adds its id here. */
-export const DesignModuleIdSchema = z.enum(['test-panel', 'shower', 'flat-glass', 'entrance']);
+export const DesignModuleIdSchema = z.enum([
+  'test-panel',
+  'shower',
+  'flat-glass',
+  'entrance',
+  'railing',
+]);
 export type DesignModuleId = z.infer<typeof DesignModuleIdSchema>;
 
 /** `resultHash`: FNV-1a 64-bit over the canonical JSON of the result, 16 lower-case hex chars. */
