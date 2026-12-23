@@ -409,6 +409,13 @@ importers:
         version: 6.0.3
 
   packages/core:
+    dependencies:
+      clipper2-ts:
+        specifier: ^3.0.1
+        version: 3.0.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@openglazier/tsconfig':
         specifier: workspace:*
@@ -2582,6 +2589,10 @@ packages:
   cli-width@4.1.0:
     resolution: {integrity: sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ==}
     engines: {node: '>= 12'}
+
+  clipper2-ts@3.0.1:
+    resolution: {integrity: sha512-rNtb8/Qa9UXYM2PYaVrWSvpdwyVC30b0/cDjHv5/TbXtV/gf9L7NAuPELjMjqRgtfTErJGqYCZS1m95qyPh5ew==}
+    engines: {node: '>=14.0.0'}
 
   cliui@8.0.1:
     resolution: {integrity: sha512-BSeNnyus75C4//NQ9gQt1/csTXyo/8Sb+afLAkzAptFuMsod9HFokGNudZpi/oQV73hnVK+sR+5PVRMd+Dr7YQ==}
@@ -6816,6 +6827,8 @@ snapshots:
   citty@0.2.2: {}
 
   cli-width@4.1.0: {}
+
+  clipper2-ts@3.0.1: {}
 
   cliui@8.0.1:
     dependencies:

@@ -19,5 +19,9 @@
     "@openglazier/tsconfig": "workspace:*",
     "fast-check": "catalog:",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "clipper2-ts": "^3.0.1",
+    "zod": "catalog:"
   }
 }
