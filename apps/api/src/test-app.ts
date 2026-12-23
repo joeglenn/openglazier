@@ -75,6 +75,11 @@ export async function buildDbTestApp(
   };
 }
 
+/** Empties every account table, so each test starts unconfigured. */
+export async function resetDb(prisma: PrismaClient): Promise<void> {
+  await prisma.$executeRaw`TRUNCATE users, sessions, login_attempts, company_profile, instance_settings, audit_log CASCADE`;
+}
+
 /** A finished setup with one owner, written straight to the database. */
 export async function seedOwner(prisma: PrismaClient, email = 'owner@example.com'): Promise<void> {
   await prisma.user.create({ data: { email, passwordHash: 'unused' } });

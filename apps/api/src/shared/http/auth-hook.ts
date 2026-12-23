@@ -16,9 +16,13 @@ export const SESSION_COOKIE = 'og_session';
 export const CSRF_COOKIE = 'og_csrf';
 
 /** Pre-session routes: no CSRF token exists yet, so they check Origin and the HTTPS rule instead. */
-const PRE_SESSION: ReadonlySet<string> = new Set<string>([]);
+const PRE_SESSION: ReadonlySet<string> = new Set(['POST /api/setup']);
 
-export const PUBLIC_ROUTES: ReadonlySet<string> = new Set(['GET /healthz', ...PRE_SESSION]);
+export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
+  'GET /healthz',
+  'GET /api/setup/status',
+  ...PRE_SESSION,
+]);
 
 export interface AuthDeps {
   readonly config: Pick<Config, 'trustedProxies' | 'plainHttpClients'>;
@@ -84,8 +88,10 @@ function checkPreSession(req: FastifyRequest, config: AuthDeps['config']): void 
       'Sign-in over plain HTTP is only allowed on your own network. Use https://.',
     );
   }
-  const origin = req.headers.origin;
-  if (origin !== undefined && URL.parse(origin)?.host !== req.headers.host) {
+  // Normalise Host through the Origin's scheme, so `example.com:80` equals `http://example.com`.
+  const origin = req.headers.origin === undefined ? undefined : URL.parse(req.headers.origin);
+  const host = origin && URL.parse(`${origin.protocol}//${req.headers.host ?? ''}`)?.host;
+  if (req.headers.origin !== undefined && (!origin || host !== origin.host)) {
     throw new ForbiddenError('ORIGIN_MISMATCH', 'Cross-origin request refused.');
   }
 }

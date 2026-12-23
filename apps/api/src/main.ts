@@ -3,6 +3,7 @@ import { pino } from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createSessionStore } from './modules/account/sessions.js';
+import { createSetupService } from './modules/account/setup.service.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { createPrisma } from './shared/db/prisma.js';
@@ -42,6 +43,15 @@ const cpu = createCpuPool({ maxThreads: config.cpuPoolThreads });
 
 const parts = partsForRole(config.role);
 const app = parts.http ? buildApp({ config, log, prisma, clock }) : undefined;
+if (parts.http) {
+  const setupToken = await createSetupService(
+    prisma,
+    createSessionStore(prisma),
+    clock,
+  ).ensureSetupToken();
+  // Printed on purpose (spec: the wizard's token comes from the log); one-time and valid 24 h.
+  if (setupToken !== null) log.warn(`Setup token (valid 24 h): ${setupToken}`);
+}
 if (parts.workers) {
   const sessions = createSessionStore(prisma);
   await boss.schedule('account.sweep-sessions', '0 * * * *');

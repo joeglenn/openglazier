@@ -4,6 +4,9 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
+  "bin": {
+    "openglazier": "dist/cli.js"
+  },
   "exports": {
     ".": {
       "@openglazier/source": "./src/index.ts",

@@ -83,6 +83,7 @@ model InstanceSettings {
   domain           String?
   setupCompletedAt DateTime? @map("setup_completed_at") @db.Timestamptz
   setupTokenHash   String    @map("setup_token_hash")
+  setupTokenExpiresAt DateTime? @map("setup_token_expires_at") @db.Timestamptz
   dashboard        Json      @default("{}")
   reminders        Json      @default("{}")
   surcharge        Json      @default("{}")

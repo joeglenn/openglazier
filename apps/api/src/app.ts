@@ -6,6 +6,8 @@ import type { Logger } from 'pino';
 import type { Config } from './config.js';
 import { healthRoutes } from './health.routes.js';
 import { createSessionStore } from './modules/account/sessions.js';
+import { setupRoutes } from './modules/account/setup.routes.js';
+import { createSetupService } from './modules/account/setup.service.js';
 import { NotFoundError } from './shared/errors.js';
 import { registerAuth } from './shared/http/auth-hook.js';
 import { registerErrorHandler } from './shared/http/error-handler.js';
@@ -37,15 +39,17 @@ export function createServer(log: Logger): FastifyInstance {
 
 /** Routes load on `ready()`, so a caller (the route-table test) can still add an onRoute hook. */
 export function buildApp(deps: AppDeps): FastifyInstance {
+  const { config, prisma, clock } = deps;
   const app = createServer(deps.log);
+  const sessions = createSessionStore(prisma);
+  const setup = createSetupService(prisma, sessions, clock);
   registerAuth(app, {
-    config: deps.config,
-    sessions: createSessionStore(deps.prisma),
-    clock: deps.clock,
-    isConfigured: async () =>
-      (await deps.prisma.instanceSettings.count({ where: { setupCompletedAt: { not: null } } })) >
-      0,
+    config,
+    sessions,
+    clock,
+    isConfigured: async () => (await setup.status()).configured,
   });
   void app.register(healthRoutes);
+  void app.register(setupRoutes, { setup, config });
   return app;
 }
