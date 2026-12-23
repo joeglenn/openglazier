@@ -28,7 +28,11 @@ export const ImportProfile = z.object({
   version: z.number().int().positive(),
   source: z.enum(['csv', 'xlsx', 'pdf']),
   /** PDF only: left edge (pt) of each column; text items left of the first fall in column 0. */
-  pdfColumnsX: z.array(z.number()).min(1).optional(),
+  pdfColumnsX: z
+    .array(z.number())
+    .min(1)
+    .refine((xs) => xs.every((x, i) => i === 0 || (xs[i - 1] ?? x) < x), 'must be ascending')
+    .optional(),
   tables: z.array(
     z.discriminatedUnion('layout', [
       z.object({

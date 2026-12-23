@@ -39,6 +39,15 @@
 - Task 6: a unit change, or a price from or to zero, is also `suspicious`. `pctBp` is `0n` when the old price is zero.
 - The fixtures README says Bow River converts half-even. The code rounds half-up (the global rule), and both give $18.39.
 
+## Deviations (Task 7, branch `p2b-sheet-readers`)
+
+- XLSX uses `read-excel-file` (MIT, maintained, `parseNumber` keeps a number cell's exact XML text) instead of `exceljs`, whose last stable release is from 2023 and which pulls in `archiver`, `tmp` and `unzipper`.
+- `pdfColumnsX` lives on `ImportProfile` (optional, PDF only), so the import service can pass `profile.pdfColumnsX` to `sheet.parse`.
+- `runImport`: a PDF page with no header row continues the previous page's table until `stopAt`. CSV and XLSX tables never borrow a header.
+- `sheet.parse` throws `DomainError` `SHEET_UNREADABLE` for corrupt or over-cap files. Limits are 10 MiB, 100 MiB declared unzipped size, 20 sheets or pages, and 20 000 rows. The worker sends a `DomainError`'s code back across the thread, and `CpuPool.run` rethrows it as a `DomainError`.
+- The Bow River laminated row's "Min area 0.3 m2" note is per line, and `minBillable` is book-wide, so the profile does not import it.
+- The Tasks 5–6 tests now use the shipped SYNTHETIC profiles. The test-only copies are deleted.
+
 ---
 
 ## File structure

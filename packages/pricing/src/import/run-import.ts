@@ -55,6 +55,8 @@ export function runImport(tables: readonly RawTable[], profile: ImportProfile): 
     const stopAt = spec.stopAt === undefined ? undefined : new RegExp(spec.stopAt, 'i');
     let found = false;
     // A PDF table runs on over page breaks that do not repeat the header, until stopAt.
+    // shortcut: a PDF with several tables needs stopAt on each, or a later page's rows are also read
+    // with this table's header; track the other tables' headers if a real sheet needs it.
     let carried: readonly string[] | undefined;
 
     for (const [tableIndex, t] of tables.entries()) {

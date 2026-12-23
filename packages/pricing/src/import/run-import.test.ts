@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PriceBookLine } from '../types.js';
 import { csvTable, northlineProfile, prairieProfile, table } from './csv.test-support.js';
+import { bowRiverProfile } from './profiles/synthetic/bow-river.js';
 import { ImportFormatError, ImportProfile, type ImportResult } from './profile.js';
 import { runImport } from './run-import.js';
 
@@ -204,39 +205,9 @@ describe('runImport row errors', () => {
   });
 });
 
-describe('runImport metric list (Bow River shape, rows typed inline; the XLSX reader is Task 7)', () => {
+describe('runImport metric list (Bow River shape, rows typed inline)', () => {
   // SYNTHETIC rows copied from the Bow River fixture's two sheets.
-  const profile = ImportProfile.parse({
-    id: 'bow-river-test',
-    supplierId: 'bow-river',
-    version: 1,
-    source: 'xlsx',
-    tables: [
-      {
-        layout: 'list',
-        headerMatch: ['Code', 'Thickness (mm)'],
-        kind: 'glass',
-        columns: {
-          key: 'Code',
-          price: 'Price / m2',
-          thickness: 'Thickness (mm)',
-          glassType: 'Product',
-        },
-        keyMap: { 'Clear toughened': 'clear', 'Laminated 10.38 clear': 'laminated-clear' },
-      },
-      {
-        layout: 'list',
-        headerMatch: ['Code', 'Operation'],
-        kind: 'process',
-        columns: { key: 'Code', price: 'Price', unit: 'Unit' },
-        keyMap: { 'FAB-POL': 'edge:flat-polish', 'FAB-NOT': 'notch:hinge' },
-      },
-    ],
-    priceUnit: 'per_m2',
-    thicknessUnit: 'mm',
-    unitMap: { each: 'each' },
-    unitConvert: { 'per metre': 'm_to_linft' },
-  });
+  const profile = bowRiverProfile;
   const r = runImport(
     [
       table(
@@ -286,6 +257,12 @@ describe('runImport metric list (Bow River shape, rows typed inline; the XLSX re
 });
 
 describe('ImportProfile schema', () => {
+  it('rejects PDF column edges that are not ascending', () => {
+    expect(ImportProfile.safeParse({ ...northlineProfile, pdfColumnsX: [10, 5] }).success).toBe(
+      false,
+    );
+  });
+
   it('rejects a profile with an invalid regex', () => {
     const bad = { ...northlineProfile, skipRows: ['('] };
     expect(ImportProfile.safeParse(bad).success).toBe(false);
