@@ -15,6 +15,9 @@ React 19, Vite, TanStack Router and Query, Mantine. It talks only to `/api`
 | `pnpm --filter @openglazier/web e2e:docker` | The same e2e inside `mcr.microsoft.com/playwright` (no system libraries needed)  |
 
 Set `OG_SHOTS=/some/dir` on an e2e run to save mock-backed screenshots there (`mock-<width>-<name>.png`).
+The 3D viewer needs WebGL; headless Chromium has no GPU, so `playwright.config.ts` runs it on SwiftShader.
+`build` also fails if three.js lands in the initial bundle (`scripts/assert-lazy-three.mjs`): the viewer
+loads with the `/designs/_test-panel` route.
 
 ## Mock api
 

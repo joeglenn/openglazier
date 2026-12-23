@@ -34,7 +34,11 @@ function dispose(group: THREE.Group) {
 /** Fits the design in view, looking from `direction` (a unit vector from the target). */
 function frame(v: View, group: THREE.Group, direction: THREE.Vector3) {
   const sphere = new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());
-  const distance = (sphere.radius || 1) / Math.sin(THREE.MathUtils.degToRad(v.camera.fov / 2));
+  if (sphere.isEmpty()) {
+    v.render(); // no panels (invalid input): keep the camera where it is
+    return;
+  }
+  const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(v.camera.fov / 2));
   v.camera.position.copy(sphere.center).addScaledVector(direction, distance * 1.2);
   v.controls.target.copy(sphere.center);
   v.controls.update(); // fires 'change' → render

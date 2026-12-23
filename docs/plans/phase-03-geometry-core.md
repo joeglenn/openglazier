@@ -902,6 +902,14 @@ git add packages/core && git commit -m "feat(units): accept unicode fractions, m
 - **`doorWeightGrams(p, densityMgPerCm3?)`** takes the density from the rule set (default 2500); it weighs the outline area, so holes make it err heavy.
 - **CpuPool task entries** (`svg.draw`, `dxf.write`) are left to Task 6.
 
+### Deviations (Tasks 7 and 11, branch `p3b-browser-viewer`)
+
+- **`useLiveSolve` takes a `SolveContext`, not a `SerializedSolveContext`** (Task 7): structured clone carries its `Map`s to the worker, so no serialized form is needed in the browser. Task 6 defines one for JSON if the api needs it. The parity test in `apps/api` is left to Task 6.
+- **Latest input wins by cancelling, not only by dropping** (Task 7): a new request that finds an older solve still running terminates the worker and starts a fresh one; stale responses are dropped too. The hook also returns `retry()` (fresh worker), and a worker that cannot start or fires `error` becomes `WORKER_CRASHED`.
+- **Plain three.js, no react-three-fiber or drei** (Task 11): one component with on-demand rendering (no frame loop) needs neither, and fiber 9 pins `react <19.4`. `buildScene` is exported from `@openglazier/render/scene3d`, so the api never loads three.
+- **`buildScene(r, mode, { units, cutouts, tint })`** (Task 11): cuts the finished glass with `applyFeatures` (arcs at the core 1/64" tolerance, not 1/32"), adds cut-size dimension lines on `DIMENSION_LAYER` and a cylinder per scene hinge axis. Other hardware has no position in the SPI yet.
+- **e2e lives in `apps/web/e2e/designer.spec.ts`** with the other e2e specs; WebGL runs on SwiftShader (`--use-angle=swiftshader --enable-unsafe-swiftshader`). `scripts/assert-lazy-three.mjs` fails the build if three reaches the initial bundle.
+
 ### Task 11: Scene3D and the viewer
 
 **Files:**

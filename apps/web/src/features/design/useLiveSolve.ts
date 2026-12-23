@@ -131,6 +131,7 @@ export function useLiveSolve(
     }, debounceMs);
     return () => {
       clearTimeout(debounce);
+      clearTimeout(timeout); // this request is stale now; the next one restarts a busy worker
     };
   }, [moduleId, input, ctx, debounceMs, timeoutMs, startWorker, attempt]);
 
