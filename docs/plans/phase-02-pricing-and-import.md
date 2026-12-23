@@ -29,6 +29,16 @@
 4. **A price that jumped more than 50% or dropped to zero since the active version** is flagged in the diff as `suspicious`, so the owner sees it before committing (Task 6).
 5. **A price book committed while a quote is open:** costings carry `priceBookId` and `version`, so a later quote revision can tell that its prices moved (Task 3).
 
+## Deviations (Tasks 1–6, branch `p2a-pricing-import`)
+
+- Task 1: the money lint ban uses `no-restricted-syntax`; a second `no-restricted-properties` / `no-restricted-globals` block would have replaced the pure-package bans for `packages/pricing`.
+- Task 2: `roundUpToQuarter: false` rounds half-up to the nearest ¼ sq ft (the plan did not say).
+- Task 3: `lines` hold priced items and labour; extras pass through outside them (`cost` = lines + extras). Hardware `qty` counts the line's price unit. A lin-ft process without `lengthTicks` throws `RangeError` instead of pricing as zero.
+- Task 4: `compareVendors` ranks fewer `MISSING_PRICE` first, then sell. Sorting by sell first ranked a book missing the glass price as cheapest.
+- Task 5: `keyTemplate` became `keyMap`, since a template cannot turn `Hinge notch` into `notch:hinge`. Added `thicknessUnit`, because Bow River thickness cells are bare mm. Dropped `columns.description`, because nothing reads it (`PriceBookLine` has no description). Added `MISSING_KEY`. The four SYNTHETIC profiles stay in Task 7. Tasks 5–6 tests use test-only profiles and a test-only CSV splitter (`*.test-support.ts`, excluded from the build) over the two CSV fixtures. The Bow River rows are typed inline until the XLSX reader exists.
+- Task 6: a unit change, or a price from or to zero, is also `suspicious`. `pctBp` is `0n` when the old price is zero.
+- The fixtures README says Bow River converts half-even. The code rounds half-up (the global rule), and both give $18.39.
+
 ---
 
 ## File structure
@@ -71,7 +81,7 @@ eslint.config.js                                  # money lint override (integra
 **Interfaces:**
 
 - Consumes: `Money` (CAD-only, `mulBp` half-up).
-- Produces: `Money.prototype.mulFrac(num: bigint, den: bigint): Money`. It rounds half away from zero and throws `RangeError` when `den <= 0n`. ESLint `no-restricted-properties` / `no-restricted-globals` for `parseFloat`, `toFixed` and `Math.round`, in `packages/pricing/src/**` and `apps/api/src/modules/billing/**`.
+- Produces: `Money.prototype.mulFrac(num: bigint, den: bigint): Money`. It rounds half away from zero and throws `RangeError` when `den <= 0n`. ESLint `no-restricted-syntax` for `parseFloat`, `Number.parseFloat`, `.toFixed` and `Math.round`, in `packages/pricing/src/**` and `apps/api/src/modules/billing/**` (not `no-restricted-properties` / `no-restricted-globals`: a flat-config block would replace the pure-package bans from `@openglazier/eslint-config`).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -136,7 +146,7 @@ export interface PriceBookLine {
 }
 export interface MinBillableArea {
   readonly minSqftQuarters: number; // 12 = 3 sq ft
-  readonly roundUpToQuarter: boolean;
+  readonly roundUpToQuarter: boolean; // false: round half-up to the nearest ¼ sq ft
 }
 export interface PriceBook {
   readonly id: string;
@@ -344,7 +354,7 @@ export function compareVendors(
   input: PricingInput,
   books: readonly PriceBook[],
   opts: PriceOptions,
-): readonly Costing[]; // sorted by sell ascending, then fewer MISSING_PRICE warnings first
+): readonly Costing[]; // fewer MISSING_PRICE warnings first (an incomplete book only looks cheap), then sell ascending
 export function bulkAdjust(
   book: PriceBook,
   pctBp: bigint,
@@ -424,11 +434,10 @@ export const ImportProfile = z.object({
           key: z.string(),
           price: z.string(),
           unit: z.string().optional(),
-          description: z.string().optional(),
           thickness: z.string().optional(),
           glassType: z.string().optional(),
         }),
-        keyTemplate: z.string().optional(), // e.g. 'edge:{slug(description)}'; default = the key column
+        keyMap: z.record(z.string(), z.string()).default({}), // exact cell → target key, e.g. 'Hinge notch' → 'notch:hinge'; glass rows with thickness + glassType map the type cell and key on `<slug(type)>|<ticks>`; unmapped cells are used as-is
         stopAt: z.string().optional(), // regex on the first cell: ends this table
       }),
       z.object({
@@ -441,6 +450,7 @@ export const ImportProfile = z.object({
     ]),
   ),
   priceUnit: z.enum(['per_sqft', 'per_m2', 'per_linft', 'per_m', 'each']).default('each'), // when no unit column
+  thicknessUnit: z.enum(['in', 'mm']).default('in'), // thickness cells without a unit mark (Bow River: bare mm)
   unitMap: z.record(z.string(), z.enum(['sqft', 'linft', 'each', 'hour'])), // 'LF'→linft, 'L/F'→linft, 'LIN FT'→linft, 'EA','PC','KIT','pr','set'→each
   unitConvert: z.record(z.string(), z.enum(['m2_to_sqft', 'm_to_linft'])).default({}), // raw unit → conversion
   discontinued: z.object({ column: z.string(), pattern: z.string() }).optional(),
@@ -456,9 +466,10 @@ export type RowErrorCode =
   | 'DUPLICATE_KEY'
   | 'DISCONTINUED'
   | 'BAD_THICKNESS'
-  | 'NOT_AVAILABLE';
+  | 'NOT_AVAILABLE'
+  | 'MISSING_KEY';
 export interface RowError {
-  readonly table: number;
+  readonly table: number; // index of the RawTable (file, sheet or page)
   readonly sourceRow: number;
   readonly code: RowErrorCode;
   readonly message: string;
@@ -532,7 +543,7 @@ Expected: FAIL, modules not found.
 - [ ] **Step 3: Implement**
 
 - `parseMoneyCell` accepts `/^\$?\d{1,3}(,\d{3})*(\.\d{1,2})?$|^\$?\d+(\.\d{1,2})?$/` after trimming whitespace and NBSP. A zero amount is null. It builds cents from the string digits, never through `Number`.
-- Matching a header to a profile column ignores case and repeated whitespace.
+- Matching a header to a profile column ignores case and repeated whitespace. Blank rows and repeated header rows are skipped. Profile regexes are case-insensitive and validated by the schema.
 - A grid key is `slug(column)|thicknessTicks`, with the thickness from `parseLength(cell, 'in')`.
 - A list price whose raw unit is in `unitConvert` gets `mulFrac(9_290_304n, 100_000_000n)` (m²) or `mulFrac(3_048n, 10_000n)` (m), and becomes unit `sqft` or `linft`.
 
