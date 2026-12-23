@@ -1155,6 +1155,15 @@ it('fieldVisitQuery falls back to the IndexedDB snapshot when fetch throws', asy
 - [ ] **Step 4: Run** the same command, plus `pnpm --filter @openglazier/web exec vitest run` → PASS.
 - [ ] **Step 5: Commit.** `git add apps/web && git commit -m "feat(web): field data layer over the outbox and MSW mocks that refuse what the api refuses"`
 
+**Deviations (as built):**
+
+- `fieldMeQuery`, `fieldVisitsQuery(date)` and `fieldVisitQuery(id)` resolve to `{ data, offline }` (not `meta: { offline }`). The day list and `me` are saved too (keys `day:<date>` and `me`), so Today opens offline; the saved copy is used on a `NetworkError` or a 5xx.
+- `fieldWrite.outcome(visitId, taskId, title, o)`, `clockOut(visitId, logId, at)` and `done(visitId, d)` take the visit id and a label, which the outbox item needs. `pairApi.pair(token)` is extra.
+- `useOutbox()` returns `{ items, stopped }` (the last drain's stop, for the 401 hint). `syncNow(force?)` queues page drains behind each other (no Web Locks on plain HTTP or in jsdom, and a forced drain must not race one that is backing off) and copies `og_csrf` into IndexedDB before each drain.
+- Mock state lives in `WorkDb`: `visitTasks`, `timeLogs`, `devices`, `pairTokens`, `fieldDevice` (stands in for the `og_field` cookie), `fieldSettings`, `signOffs` and `idempotency`. Tasks are seeded at booking, and on first sight for older visits (`visitTasksOf`, `work-db.ts`). The schedule mock's `view` is exported and fills `doneAt`, `tasks` and `signedBy`; the costing mock counts labour from closed logs (both `TODO(Task 9)`s are gone). `design-handlers.saveDesignInput` solves a measures write.
+- The mock keeps a key only for a 2xx answer (the api's transaction rolls back on an error), and measures keep no key (idempotent by state). Mock-only: `navigator.onLine === false` answers a network error, so `context.setOffline` works with the MSW worker.
+- Test helpers `src/test/field.ts` (`fieldVisit`, `send`).
+
 ### Task 10: Field shell, pairing page, today's visits and the visit page (read)
 
 **Files:**
@@ -1212,6 +1221,15 @@ it('unpaired and signed out: shows the pairing hint, not the login redirect loop
 - [ ] **Step 3: Implement** with Mantine (`Card`, `Badge`, `Table`) as one scrolling page with section anchors, not tabs.
 - [ ] **Step 4: Run** the same command, plus `pnpm -w depcheck` (the new rule) → PASS.
 - [ ] **Step 5: Commit.** `git add apps/web .dependency-cruiser.cjs && git commit -m "feat(web): field app shell, crew pairing page, today's visits and the offline-ready visit page"`
+
+**Deviations (as built):**
+
+- `GlassList`, `PickingList`, `Drawings` and the section frame live in `VisitPage.tsx`; `ui.ts` holds `TOUCH` and `clock` (it breaks a `FieldRoot` ↔ `SyncBar` import cycle).
+- No crew colour dots on Today: a crew phone can't read `/crew-members` (`shortcut:` in `TodayPage.tsx`).
+- The pair page shows "Paired as <name>" with an "Open today's visits" button rather than navigating away at once. It posts through a query keyed by the token, so React's double mount posts the single-use token once.
+- `router.tsx`: the global 401 → `/login` redirect skips `/field` and `/pair` (the page shows the pairing hint). `routes/login.tsx` honours `?next=/field` (only that value). `Shell.tsx`'s office "You are offline" banner is hidden on `/field`.
+- Drawings use the house `dark.css` invert in dark mode, like the designer pages.
+- `field-no-3d` exempts `*.test.tsx` (tests seed designs through `features/design/api`).
 
 ### Task 11: Capture and sync: notes, photos, outcomes, clock, measures, sign-off and Done
 
@@ -1278,6 +1296,14 @@ it('Done is disabled with a pending task; with a name and signature it queues on
 - [ ] **Step 4: Run** the same command → PASS.
 - [ ] **Step 5: Commit.** `git add apps/web && git commit -m "feat(web): field capture (photos, notes, outcomes, clock, measures, sign-off, Done) with per-item sync status and conflict handling"`
 
+**Deviations (as built):**
+
+- Files: `Capture.tsx` (`NoteForm`, `PhotoCapture`, `PendingPhotos`, `OutcomeDialog`, `TaskList`, `ClockPanel`, `MeasuresForm` and the `pendingOf` overlay), `FinishPanel.tsx` (with `SignaturePad`) and `SyncBar.tsx` (with `ConflictDialog`).
+- The open log's id comes from the outbox overlay (a queued clock-in) or the bundle, so no separate local copy is kept.
+- The dropped notice is a Mantine notification. Resolve opens only for a measures conflict; any other conflict (a clock-out the office changed) offers Discard, since a retry would conflict again.
+- The owner's field header has Sign out, which warns with the waiting count (native confirm).
+- Measure rows are labelled with the path, with a metric switch per design. The signature PNG is painted on white, so it reads on any background.
+
 ### Task 12: Service worker, background sync, persistence and installability
 
 **Files:**
@@ -1328,6 +1354,12 @@ it('persist() is requested once and its result remembered', async () => {
 - [ ] **Step 3: Implement.** `pnpm add -D --filter @openglazier/web workbox-precaching workbox-routing` (name them in the report). Run `pnpm --filter @openglazier/web build`; it must exit 0 with both assertion scripts passing.
 - [ ] **Step 4: Run** the same command, plus the build → PASS.
 - [ ] **Step 5: Commit.** `git add apps/web && git commit -m "feat(web): injectManifest service worker: app-shell precache and background outbox sync; storage persistence; field start URL"`
+
+**Deviations (as built):**
+
+- `sw.ts` types the few service-worker members it uses (the app's tsconfig has the DOM lib only) and declares `Window.__WB_MANIFEST`. It calls `skipWaiting` and `clients.claim` for `registerType: 'autoUpdate'`.
+- `sw-register.ts` also holds `persistOnce()`; `requestSync()` runs after every enqueue. The built `sw.js` is about 39 kB gzipped (zod comes in through `toApiError`).
+- Task 14's mock half: `e2e/field.spec.ts` runs on phone and desktop (outcome, photo, clock in, offline note and clock-out, reconnect, signature, Done, calendar). It uses `context.setOffline` with the mock's `navigator.onLine` check, and it does not reload offline (the dev server has no service worker). `e2e-real/phase8.spec.ts` is a skipped placeholder (`TODO(Task 14)`). `e2e/helpers.ts`'s `shot` gains a `fullPage` flag.
 
 ---
 

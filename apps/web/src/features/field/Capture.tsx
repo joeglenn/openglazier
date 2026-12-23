@@ -24,7 +24,7 @@ import {
 } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { fieldWrite } from './api.js';
-import { TOUCH, clock } from './ui.js';
+import { TALL_LABEL, TOUCH, clock } from './ui.js';
 import { StorageFullError, ensureRoom, type OutboxItem } from './outbox.js';
 import { shrinkPhoto } from './photo.js';
 
@@ -133,7 +133,7 @@ export function PhotoCapture({ visitId }: { visitId: string }) {
       <Chip.Group multiple value={tags} onChange={setTags}>
         <Group gap="xs">
           {TAGS.map(([value, label]) => (
-            <Chip key={value} value={value} size="md">
+            <Chip key={value} value={value} size="lg" styles={{ label: { height: 44 } }}>
               {label}
             </Chip>
           ))}
@@ -167,7 +167,9 @@ export function PhotoCapture({ visitId }: { visitId: string }) {
 
 /** Queued photos as object URLs, freed when the list changes. */
 export function PendingPhotos({ photos }: { photos: Pending['photos'] }) {
-  const urls = useMemo(() => photos.map((p) => URL.createObjectURL(p.file)), [photos]);
+  // Keyed by the queued ids: the outbox is re-read every second, and each read is a new array.
+  const ids = photos.map((p) => p.id).join();
+  const urls = useMemo(() => photos.map((p) => URL.createObjectURL(p.file)), [ids]);
   useEffect(
     () => () => {
       urls.forEach((u) => {
@@ -224,7 +226,7 @@ function OutcomeDialog({
       <Stack gap="sm">
         <SegmentedControl
           fullWidth
-          size="md"
+          size="lg"
           data={CHOICES}
           value={outcome}
           onChange={setOutcome}
@@ -457,6 +459,7 @@ function DesignMeasures({
       <Group justify="space-between">
         <Text fw={600}>{`${d.item} · ${d.name}`}</Text>
         <Switch
+          styles={TALL_LABEL}
           label="Metric"
           checked={metric}
           onChange={(e) => {
@@ -487,6 +490,7 @@ function DesignMeasures({
               }}
             />
             <Switch
+              styles={TALL_LABEL}
               label="Approximate"
               checked={r.approximate}
               onChange={(e) => {

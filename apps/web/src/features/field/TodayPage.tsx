@@ -22,6 +22,7 @@ export function StatusBadge({ status }: { status: Visit['status'] }) {
 }
 
 /** Today's visits (company timezone), each pre-fetched and saved for offline use. */
+// shortcut: no crew colour dots (a crew phone can't read /crew-members); add names to Visit if asked.
 export function TodayPage() {
   const me = useQuery(fieldMeQuery).data?.data;
   const tz = me?.timeZone ?? 'UTC';
@@ -93,7 +94,7 @@ export function TodayPage() {
                   params={{ id: v.id }}
                   fw={600}
                   size="lg"
-                  py={6}
+                  py={8}
                 >
                   {`${clock(v.startsAt, tz)}–${clock(v.endsAt, tz)} · ${v.customerName}`}
                 </RouterAnchor>

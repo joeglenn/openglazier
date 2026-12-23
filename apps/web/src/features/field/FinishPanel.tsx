@@ -1,14 +1,22 @@
 import type { FieldMe, FieldVisit } from '@openglazier/contracts';
 import { Alert, Button, Checkbox, Group, Stack, Text, TextInput } from '@mantine/core';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fieldWrite } from './api.js';
 import { openLog, type Pending } from './Capture.js';
-import { TOUCH } from './ui.js';
+import { TALL_LABEL, TOUCH } from './ui.js';
 
 async function base64(blob: Blob): Promise<string> {
   let s = '';
   for (const byte of new Uint8Array(await blob.arrayBuffer())) s += String.fromCharCode(byte);
   return btoa(s);
+}
+
+/** White paper inside the PNG itself, so the stored signature reads on any background. */
+function paper(c: HTMLCanvasElement | null) {
+  const ctx = c?.getContext('2d');
+  if (!c || !ctx) return;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
 }
 
 /** A finger signature on a canvas. The typed name beside it is the keyboard way to sign off. */
@@ -20,10 +28,15 @@ export function SignaturePad({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
+  // CSS may shrink the canvas on a narrow phone: map screen pixels to canvas pixels.
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const k = e.currentTarget.width / r.width;
+    return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
   };
+  useEffect(() => {
+    paper(canvas.current);
+  }, []);
   return (
     <Stack gap={4}>
       <Text size="sm">Signature (optional)</Text>
@@ -32,14 +45,11 @@ export function SignaturePad({
         width={340}
         height={140}
         aria-label="Signature pad: sign with a finger"
-        data-testid="signature"
         style={{
           touchAction: 'none',
           maxWidth: '100%',
           border: '1px solid var(--mantine-color-default-border)',
           borderRadius: 'var(--mantine-radius-sm)',
-          // Ink on paper: the pad stays white so the stored PNG reads the same in dark mode.
-          background: 'var(--mantine-color-white)',
         }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -68,8 +78,7 @@ export function SignaturePad({
         variant="subtle"
         {...TOUCH}
         onClick={() => {
-          const c = canvas.current;
-          c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+          paper(canvas.current);
           onChange(null);
         }}
       >
@@ -118,7 +127,7 @@ export function FinishPanel({ b, me, pending }: { b: FieldVisit; me: FieldMe; pe
           <Group justify="space-between">
             <Text size="sm">You are still clocked in.</Text>
             <Button
-              size="md"
+              {...TOUCH}
               onClick={() => {
                 void fieldWrite.clockOut(b.visit.id, clockedIn.id, new Date().toISOString());
               }}
@@ -145,6 +154,7 @@ export function FinishPanel({ b, me, pending }: { b: FieldVisit; me: FieldMe; pe
       )}
       {issued && (
         <Checkbox
+          styles={TALL_LABEL}
           size="lg"
           label="Finish the work order"
           checked={finishWo ?? tasks.every((o) => o === 'complete')}

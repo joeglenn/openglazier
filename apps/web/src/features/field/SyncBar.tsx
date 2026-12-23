@@ -179,23 +179,25 @@ export function SyncBar({ me }: { me: FieldMe }) {
                 )}
               </div>
               {(i.status === 'failed' || i.status === 'conflict') && (
-                <Group gap={4} wrap="nowrap">
-                  {i.status === 'conflict' ? (
+                <Group gap={4}>
+                  {i.status === 'conflict' && i.path.endsWith('/measures') && (
                     <Button
-                      size="md"
+                      {...TOUCH}
                       onClick={() => {
                         setConflict(i);
                       }}
                     >
                       Resolve
                     </Button>
-                  ) : (
-                    <Button size="md" onClick={() => void retry(i.id).then(() => syncNow())}>
+                  )}
+                  {/* A clock-out the office changed can't be retried: only Discard keeps the office's. */}
+                  {i.status === 'failed' && (
+                    <Button {...TOUCH} onClick={() => void retry(i.id).then(() => syncNow())}>
                       Retry
                     </Button>
                   )}
                   <Button
-                    size="md"
+                    {...TOUCH}
                     color="red"
                     variant={confirm === i.id ? 'filled' : 'light'}
                     onClick={() => {

@@ -31,7 +31,7 @@ import {
   pendingOf,
 } from './Capture.js';
 import { FinishPanel } from './FinishPanel.js';
-import { TOUCH, clock } from './ui.js';
+import { TALL_LABEL, TOUCH, clock } from './ui.js';
 import { StatusBadge } from './TodayPage.js';
 
 const SECTIONS = [
@@ -115,6 +115,7 @@ function PickingList({
         const length = r.lengthTicks === null ? '' : ` @ ${formatCut(r.lengthTicks, 16, units)}`;
         return (
           <Checkbox
+            styles={TALL_LABEL}
             key={id}
             size="lg"
             checked={picked.includes(id)}
@@ -221,7 +222,7 @@ export function VisitPage() {
       </Stack>
       <Group gap={4} component="nav" aria-label="Sections">
         {SECTIONS.map(([anchor, label]) => (
-          <Anchor key={anchor} href={`#${anchor}`} size="sm" px={6} py={10}>
+          <Anchor key={anchor} href={`#${anchor}`} size="sm" px={6} py={12}>
             {label}
           </Anchor>
         ))}

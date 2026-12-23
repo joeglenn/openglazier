@@ -15,7 +15,7 @@ import {
 } from '@openglazier/contracts';
 import { queryOptions, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { NetworkError, apiFetch } from '../../api/client.js';
+import { ApiError, NetworkError, apiFetch } from '../../api/client.js';
 import {
   drain,
   enqueue,
@@ -39,7 +39,9 @@ async function orSaved<T>(key: string, get: () => Promise<T>) {
     await saveSnapshot(key, data).catch(() => undefined); // a full phone still shows the page
     return { data, offline: false };
   } catch (e) {
-    const saved = e instanceof NetworkError ? await loadSnapshot<T>(key) : undefined;
+    // No answer, or a dead proxy in front of the server: both mean "use the phone's copy".
+    const down = e instanceof NetworkError || (e instanceof ApiError && e.status >= 500);
+    const saved = down ? await loadSnapshot<T>(key) : undefined;
     if (saved !== undefined) return { data: saved, offline: true };
     throw e;
   }
