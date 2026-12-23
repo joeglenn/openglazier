@@ -30,19 +30,20 @@ import { QuoteBadges } from './badges.js';
 import { LinesTable } from './LinesTable.js';
 import { SendDialog } from './SendDialog.js';
 
+/** A quote write, given the quote's latest version when it runs. */
+type Write = (version: number) => Promise<Quote>;
+
 const taxCodesQuery = { queryKey: ['settings', 'tax-codes'], queryFn: quotesApi.taxCodes };
 const STALE_CODES = new Set(['CONFLICT', 'REVISION_LOCKED']);
 
 function AddLine({
-  version,
   optionId,
   jobId,
   onAdd,
 }: {
-  version: number;
   optionId: string;
   jobId: string;
-  onAdd: (fn: () => Promise<Quote>) => void;
+  onAdd: (fn: Write) => void;
 }) {
   const { data: job } = useQuery(jobQuery(jobId));
   const [description, setDescription] = useState('');
@@ -65,7 +66,7 @@ function AddLine({
             return;
           }
           setError(null);
-          onAdd(() =>
+          onAdd((version) =>
             quotesApi.addLine(optionId, {
               version,
               line: {
@@ -140,7 +141,7 @@ function AddLine({
           disabled={itemId === null}
           onClick={() => {
             if (itemId)
-              onAdd(() =>
+              onAdd((version) =>
                 quotesApi.addLine(optionId, { version, line: { kind: 'item', jobItemId: itemId } }),
               );
             setItemId(null);
@@ -153,7 +154,7 @@ function AddLine({
   );
 }
 
-function Header({ q, onSave }: { q: Quote; onSave: (fn: () => Promise<Quote>) => void }) {
+function Header({ q, onSave }: { q: Quote; onSave: (fn: Write) => void }) {
   const r = q.revision;
   const [h, setH] = useState<Omit<QuoteHeaderUpdate, 'version'>>({
     coverNote: r.coverNote,
@@ -237,7 +238,7 @@ function Header({ q, onSave }: { q: Quote; onSave: (fn: () => Promise<Quote>) =>
           variant="default"
           style={{ alignSelf: 'flex-start' }}
           onClick={() => {
-            onSave(() => quotesApi.updateHeader(q.id, { ...h, version: q.version }));
+            onSave((version) => quotesApi.updateHeader(q.id, { ...h, version }));
           }}
         >
           Save details
@@ -273,7 +274,7 @@ function SentRevision({ q }: { q: Quote }) {
   );
 }
 
-function Draft({ q, write }: { q: Quote; write: (fn: () => Promise<Quote>) => void }) {
+function Draft({ q, write }: { q: Quote; write: (fn: Write) => void }) {
   const { data: taxCodes = [] } = useQuery(taxCodesQuery);
   const { data: settings } = useQuery(quotingSettingsQuery);
   const { data: company } = useQuery(companyQuery);
@@ -302,9 +303,9 @@ function Draft({ q, write }: { q: Quote; write: (fn: () => Promise<Quote>) => vo
           size="xs"
           variant="light"
           onClick={() => {
-            write(() =>
+            write((version) =>
               quotesApi.addOption(q.id, {
-                version: q.version,
+                version,
                 label: `Option ${String.fromCharCode(65 + options.length)}`,
               }),
             );
@@ -323,7 +324,7 @@ function Draft({ q, write }: { q: Quote; write: (fn: () => Promise<Quote>) => vo
                 onBlur={(e) => {
                   const label = e.currentTarget.value.trim();
                   if (label !== '' && label !== option.label)
-                    write(() => quotesApi.renameOption(option.id, { version: q.version, label }));
+                    write((version) => quotesApi.renameOption(option.id, { version, label }));
                 }}
               />
               <Button
@@ -331,7 +332,7 @@ function Draft({ q, write }: { q: Quote; write: (fn: () => Promise<Quote>) => vo
                 color="red"
                 disabled={options.length === 1}
                 onClick={() => {
-                  write(() => quotesApi.removeOption(option.id, q.version));
+                  write((version) => quotesApi.removeOption(option.id, version));
                 }}
               >
                 Remove option
@@ -344,13 +345,13 @@ function Draft({ q, write }: { q: Quote; write: (fn: () => Promise<Quote>) => vo
               units={company?.units ?? 'imperial'}
               readOnly={false}
               onUpdate={(lineId, patch) => {
-                write(() => quotesApi.updateLine(lineId, { ...patch, version: q.version }));
+                write((version) => quotesApi.updateLine(lineId, { ...patch, version }));
               }}
               onRemove={(lineId) => {
-                write(() => quotesApi.removeLine(lineId, q.version));
+                write((version) => quotesApi.removeLine(lineId, version));
               }}
             />
-            <AddLine version={q.version} optionId={option.id} jobId={q.jobId} onAdd={write} />
+            <AddLine optionId={option.id} jobId={q.jobId} onAdd={write} />
           </Stack>
         </Card>
       )}
@@ -375,14 +376,20 @@ export function QuotePage() {
     await queryClient.invalidateQueries({ queryKey: ['quotes', 'list'] });
     await queryClient.invalidateQueries({ queryKey: ['jobs', next.jobId] });
   };
+  // One at a time, each with the version the last one left (a blur-save then a click must not
+  // collide); a version changed by another device still gets 409 CONFLICT.
+  const scope = { id: `quote-${id}` };
+  const latest = () => queryClient.getQueryData(quoteQuery(id).queryKey)?.version ?? q.version;
   const write = useMutation({
     meta: { inlineErrors: true },
-    mutationFn: (fn: () => Promise<Quote>) => fn(),
+    scope,
+    mutationFn: (fn: Write) => fn(latest()),
     onSuccess: settle,
   });
   const send = useMutation({
     meta: { inlineErrors: true },
-    mutationFn: () => quotesApi.send(id, q.version),
+    scope,
+    mutationFn: () => quotesApi.send(id, latest()),
     onSuccess: async (r) => {
       await settle(r.quote);
       setShare({ url: r.portalUrl });
@@ -394,7 +401,7 @@ export function QuotePage() {
   });
   const error = write.error ?? send.error;
   const stale = error instanceof ApiError && STALE_CODES.has(error.code);
-  const run = (fn: () => Promise<Quote>) => {
+  const run = (fn: Write) => {
     write.mutate(fn);
   };
   const draft = q.status === 'DRAFT' && !sentRev(q.revision);
@@ -418,7 +425,7 @@ export function QuotePage() {
           <Button
             component="a"
             variant="default"
-            href={quotesApi.pdfUrl(id, q.revision.revNo)}
+            href={quotesApi.pdfUrl(id, sentRev(q.revision) ? q.revision.revNo : undefined)}
             target="_blank"
             rel="noreferrer"
           >
@@ -447,7 +454,7 @@ export function QuotePage() {
             <Button
               variant="light"
               onClick={() => {
-                run(() => quotesApi.revise(id, q.version));
+                run((version) => quotesApi.revise(id, version));
               }}
             >
               Revise
@@ -478,7 +485,7 @@ export function QuotePage() {
               variant="subtle"
               color="gray"
               onClick={() => {
-                run(() => quotesApi.cancel(id, q.version));
+                run((version) => quotesApi.cancel(id, version));
               }}
             >
               Cancel quote
@@ -559,7 +566,7 @@ export function QuotePage() {
             <Button
               disabled={reason.trim() === ''}
               onClick={() => {
-                run(() => quotesApi.lose(id, q.version, reason));
+                run((version) => quotesApi.lose(id, version, reason));
                 setLosing(false);
               }}
             >

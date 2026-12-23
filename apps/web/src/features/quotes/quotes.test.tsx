@@ -64,6 +64,21 @@ describe('quote editor', () => {
     expect(screen.getByRole('row', { name: /^Total/ })).toHaveTextContent('$315.00');
   });
 
+  it('a blur-save and a click right after both land, in order', async () => {
+    const { quote } = await draft();
+    renderApp(`/quotes/${quote.id}`);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: /Q-000001/ });
+    await addManual(user, 'Install, per hour', '1', '100');
+    const qty = screen.getByLabelText('Qty of Install, per hour');
+    await user.clear(qty);
+    await user.type(qty, '4');
+    await user.click(screen.getByRole('button', { name: 'Add option' })); // blurs the qty first
+    expect(await screen.findByRole('tab', { name: 'Option B' })).toBeInTheDocument();
+    expect(screen.queryByText('Changed on another device')).not.toBeInTheDocument();
+    expect(loadWork().quotes[0]?.revisions[0]?.options[0]?.lines[0]?.qty).toBe(4);
+  });
+
   it('a stale write shows "Changed on another device" with Reload', async () => {
     const { quote } = await draft();
     renderApp(`/quotes/${quote.id}`);

@@ -1,6 +1,9 @@
-import { Kbd, Modal, Table } from '@mantine/core';
 import { useDisclosure, useHotkeys, type HotkeyItem } from '@mantine/hooks';
 import { useNavigate } from '@tanstack/react-router';
+import { Suspense, lazy } from 'react';
+
+// The list is code-split: Modal is not otherwise in the initial bundle.
+const ShortcutsHelp = lazy(() => import('./ShortcutsHelp.js'));
 
 const GO = [
   ['d', '/', 'Dashboard'],
@@ -35,19 +38,10 @@ export function Shortcuts() {
     ['?', 'This list'],
   ];
   return (
-    <Modal opened={opened} onClose={close} title="Keyboard shortcuts">
-      <Table>
-        <Table.Tbody>
-          {rows.map(([k, what]) => (
-            <Table.Tr key={k}>
-              <Table.Td>
-                <Kbd>{k}</Kbd>
-              </Table.Td>
-              <Table.Td>{what}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Modal>
+    opened && (
+      <Suspense fallback={null}>
+        <ShortcutsHelp rows={rows} onClose={close} />
+      </Suspense>
+    )
   );
 }

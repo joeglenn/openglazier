@@ -66,7 +66,7 @@ export function CustomerModal({
 }) {
   const queryClient = useQueryClient();
   const form = useForm<CustomerBody>({
-    initialValues: customer ?? blank,
+    initialValues: customer ? CustomerInputSchema.parse(customer) : blank,
     validate: schemaResolver(CustomerInputSchema, { sync: true }),
   });
   const save = useMutation({
