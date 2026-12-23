@@ -323,7 +323,7 @@ it('design moduleId accepts "railing"', () => {
 **Deviations (as built):**
 
 - zod 4 cannot `.extend` a refined object, so `VisitCreateSchema` and `VisitUpdateSchema` each carry the three refines (end after start, at most 16 h, unique crew), and `BlockedTimeSchema`/`VisitSchema` extend the unrefined fields (responses).
-- `VisitListQuerySchema` enforces the 1…42-day span itself (`path: ['to']`), so the api and the MSW mock refuse the same ranges; `GET /blocked-time` reuses it. Extra export: `VisitStatusSchema`.
+- `VisitListQuerySchema` enforces the 1…42-day span itself (`path: ['to']`), so the api and the MSW mock refuse the same ranges; `GET /blocked-time` reuses it. Extra exports: `VisitStatusSchema`, and the PUT bodies `CrewMemberUpdateSchema` and `BlockedTimeUpdateSchema` (the latter repeats the refine for the same reason).
 - The `registered()` guard is Phase 6's, restored by reverting `b15ba6a` with `entrance` → `railing` (api `save-design.ts`, `save-design.test.ts` `skipIf('railing' in DESIGN_MODULES)`, `mocks/design-handlers.ts`). `DesignsPage` gains the `railing: 'Railing'` label (its `MODULE_NAMES` is keyed by `DesignModuleId`). Task 17/18 deletes the guards and the skipped test.
 - scheduling.md fixes choices the plan left open: a rescheduled `CHANGE_REQUESTED` visit also returns to `SCHEDULED`; `PUT /crew-members/:id` is `400` on a taken name; `PUT/DELETE /blocked-time/:id` are `404` on an unknown id; `GET /run-sheet` is `400` on a bad `date`. Lane B may correct these in the doc along with its routes.
 

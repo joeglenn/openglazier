@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DesignModuleIdSchema } from './design.js';
 import {
   BlockedTimeInputSchema,
+  BlockedTimeUpdateSchema,
   CrewMemberInputSchema,
   SCHEDULING_DEFAULTS,
   SchedulingSettingsSchema,
@@ -67,6 +68,9 @@ describe('phase 7 contracts', () => {
 
   it('blocked time ends after it starts; a crew colour is #rrggbb', () => {
     expect(BlockedTimeInputSchema.safeParse({ ...v, endsAt: v.startsAt }).success).toBe(false);
+    expect(
+      BlockedTimeUpdateSchema.safeParse({ ...v, endsAt: v.startsAt, version: 0 }).success,
+    ).toBe(false);
     expect(
       BlockedTimeInputSchema.parse({ ...v, endsAt: '2026-12-24T16:00:00.000Z' }).crewMemberId,
     ).toBeNull();

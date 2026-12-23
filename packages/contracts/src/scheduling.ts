@@ -26,6 +26,7 @@ export const CrewMemberInputSchema = z.object({
   active: z.boolean().default(true),
 });
 export const CrewMemberSchema = withRow(CrewMemberInputSchema);
+export const CrewMemberUpdateSchema = CrewMemberInputSchema.extend({ version: Version });
 
 const BlockedTimeFields = z.object({
   /** null blocks everyone. */
@@ -35,6 +36,11 @@ const BlockedTimeFields = z.object({
   reason: z.string().max(200).default(''),
 });
 export const BlockedTimeInputSchema = BlockedTimeFields.refine(endsAfterStart, AFTER_START);
+// zod 4 cannot extend a refined object, so the update body repeats the refine.
+export const BlockedTimeUpdateSchema = BlockedTimeFields.extend({ version: Version }).refine(
+  endsAfterStart,
+  AFTER_START,
+);
 export const BlockedTimeSchema = withRow(BlockedTimeFields);
 
 export const VISIT_STATUSES = ['SCHEDULED', 'CONFIRMED', 'CHANGE_REQUESTED', 'CANCELLED'] as const;
@@ -181,8 +187,10 @@ export const CalendarFeedCreatedSchema = z.object({
 
 export type CrewMemberInput = z.infer<typeof CrewMemberInputSchema>;
 export type CrewMember = z.infer<typeof CrewMemberSchema>;
+export type CrewMemberUpdate = z.infer<typeof CrewMemberUpdateSchema>;
 export type BlockedTimeInput = z.infer<typeof BlockedTimeInputSchema>;
 export type BlockedTime = z.infer<typeof BlockedTimeSchema>;
+export type BlockedTimeUpdate = z.infer<typeof BlockedTimeUpdateSchema>;
 export type VisitStatus = z.infer<typeof VisitStatusSchema>;
 export type VisitCreate = z.infer<typeof VisitCreateSchema>;
 export type VisitUpdate = z.infer<typeof VisitUpdateSchema>;
