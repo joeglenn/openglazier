@@ -309,6 +309,10 @@ export function createQuoteService(deps: QuoteDeps): QuoteService {
     );
     if (costing === undefined) throw noPriceBook();
     const errors = design.result.diagnostics.some((d) => d.severity === 'error');
+    const staleBefore = new Date(clock());
+    staleBefore.setUTCMonth(staleBefore.getUTCMonth() - s.priceBookStaleMonths);
+    const from = books.find((b) => b.id === costing.priceBookId)?.effectiveFrom;
+    const stale = from !== undefined && from < staleBefore;
     return {
       unitPrice: costing.sell,
       cost: costing.cost,
@@ -328,6 +332,7 @@ export function createQuoteService(deps: QuoteDeps): QuoteService {
           ...new Set([
             ...costing.warnings.map((w) => w.code),
             ...(errors ? ['DESIGN_HAS_ERRORS'] : []),
+            ...(stale ? ['PRICE_BOOK_STALE'] : []),
           ]),
         ],
       },

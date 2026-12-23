@@ -5,7 +5,7 @@ import { ResultHashSchema } from './design.js';
 import { PurchaseOrderSummarySchema } from './procurement.js';
 
 /**
- * Zod mirror of docs/contracts/sales.md v1.1: jobs and their status, custom statuses, tasks, work
+ * Zod mirror of docs/contracts/sales.md v1.2: jobs and their status, custom statuses, tasks, work
  * orders, job items, quotes, quoting settings and the public customer portal. Routes are relative to `/api`.
  */
 
@@ -130,6 +130,8 @@ export const QuotingSettingsSchema = z.object({
   validDays: Days(365),
   followUpDays: Days(60),
   overdueForSendingDays: Days(60),
+  /** A design line priced from a book dated further back than this warns PRICE_BOOK_STALE. */
+  priceBookStaleMonths: z.int().min(1).max(120),
   /** Tax `code`s (e.g. `GST`) a new line gets. */
   defaultTaxCodes: z.array(z.string()),
 });

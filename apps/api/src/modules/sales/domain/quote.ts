@@ -43,6 +43,7 @@ export const QUOTING_DEFAULTS: QuotingSettings = {
   validDays: 30,
   followUpDays: 3,
   overdueForSendingDays: 2,
+  priceBookStaleMonths: 12,
   defaultTaxCodes: ['GST'],
 };
 

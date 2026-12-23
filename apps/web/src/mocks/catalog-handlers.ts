@@ -1,4 +1,5 @@
 import {
+  CommitImportInputSchema,
   CutoutDefInputSchema,
   GlassProductInputSchema,
   HardwareItemInputSchema,
@@ -383,7 +384,9 @@ export const catalogHandlers: HttpHandler[] = [
 
   http.post(
     '/api/catalog/imports/:id/commit',
-    authed((c) => {
+    authed(async (c) => {
+      const input = await body(c.request, CommitImportInputSchema.nullish());
+      if (!input.ok) return input.res;
       const run = c.db.runs.find((r) => r.id === param(c));
       if (run === undefined) return notFound('Import run');
       if (run.status !== 'previewed') return conflict(`This import is already ${run.status}.`);
@@ -410,7 +413,11 @@ export const catalogHandlers: HttpHandler[] = [
         supplierId: run.supplierId,
         version,
         status: 'active' as const,
-        effectiveFrom: new Date().toISOString(),
+        effectiveFrom: new Date(
+          input.data?.effectiveFrom === undefined
+            ? Date.now()
+            : `${input.data.effectiveFrom}T00:00:00Z`,
+        ).toISOString(),
         sourceImportRunId: run.id,
         minBillable: run.minBillable,
         lineCount: run.lines.length,

@@ -64,7 +64,12 @@ export const catalogApi = {
       body: form({ profileId }, file),
       schema: ImportRunSchema,
     }),
-  commit: (runId: string) =>
-    apiFetch(`/catalog/imports/${runId}/commit`, { method: 'POST', schema: CommitResultSchema }),
+  /** `effectiveFrom`: the date on the supplier's sheet (YYYY-MM-DD); today without it. */
+  commit: (runId: string, effectiveFrom: string) =>
+    apiFetch(`/catalog/imports/${runId}/commit`, {
+      method: 'POST',
+      schema: CommitResultSchema,
+      ...(effectiveFrom !== '' && { body: { effectiveFrom } }),
+    }),
   discard: (runId: string) => apiFetch(`/catalog/imports/${runId}/discard`, { method: 'POST' }),
 };

@@ -34,6 +34,7 @@ test('import Prairie CSV: preview flags suspicious rows, commit makes 3/8" clear
   await expect(changed.getByRole('row', { name: /notch:hinge.*Suspicious change/ })).toBeVisible();
   await shot(page, 'catalog-import-preview');
 
+  await page.getByLabel('Price list date').fill('2026-10-01');
   await page.getByRole('button', { name: 'Commit' }).click();
   await expect(page.getByText('Version 2 active')).toBeVisible();
   await page.getByRole('link', { name: 'See the price books' }).click();

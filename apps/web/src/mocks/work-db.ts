@@ -96,6 +96,7 @@ export const SYNTHETIC_QUOTING: QuotingSettings = {
   validDays: 30,
   followUpDays: 7,
   overdueForSendingDays: 3,
+  priceBookStaleMonths: 12,
   defaultTaxCodes: ['GST'],
 };
 

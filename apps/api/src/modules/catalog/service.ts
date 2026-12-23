@@ -269,6 +269,7 @@ export function createCatalogService(prisma: PrismaClient, storage: ObjectStorag
           id: b.id,
           supplierId: b.supplierId,
           version: b.version,
+          effectiveFrom: b.effectiveFrom,
           ...(min ? { minBillable: min } : {}),
           lines: b.lines.map((l) => ({
             targetKind: TargetKindSchema.parse(l.targetKind),

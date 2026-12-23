@@ -39,7 +39,7 @@ export function QuotingSettingsPanel() {
   });
   const rate = parseMoneyCell(labour);
   const days = (
-    key: 'validDays' | 'followUpDays' | 'overdueForSendingDays',
+    key: 'validDays' | 'followUpDays' | 'overdueForSendingDays' | 'priceBookStaleMonths',
     label: string,
     max: number,
   ) => (
@@ -89,6 +89,7 @@ export function QuotingSettingsPanel() {
         {days('validDays', 'Quotes valid for (days)', 365)}
         {days('followUpDays', 'Follow up after (days)', 60)}
         {days('overdueForSendingDays', 'Draft overdue after (days)', 60)}
+        {days('priceBookStaleMonths', 'Warn when a price book is older than (months)', 120)}
       </Group>
       <MultiSelect
         label="Tax on new lines"

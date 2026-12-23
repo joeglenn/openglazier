@@ -27,6 +27,8 @@ export interface PriceBook {
   readonly version: number;
   readonly lines: readonly PriceBookLine[];
   readonly minBillable?: MinBillableArea;
+  /** The date the supplier's prices took effect. */
+  readonly effectiveFrom?: Date;
 }
 
 export type Strategy =

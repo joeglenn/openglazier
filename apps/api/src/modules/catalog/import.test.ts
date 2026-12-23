@@ -44,8 +44,14 @@ afterAll(async () => {
 });
 
 const get = (url: string) => t.app.inject({ url, cookies: auth.cookies });
-const post = (url: string) =>
-  t.app.inject({ method: 'POST', url, cookies: auth.cookies, headers: auth.headers });
+const post = (url: string, payload?: object) =>
+  t.app.inject({
+    method: 'POST',
+    url,
+    cookies: auth.cookies,
+    headers: auth.headers,
+    ...(payload && { payload }),
+  });
 
 /** A browser-shaped multipart body: text fields first, then the file. */
 function form(fields: Record<string, string>, file?: { name: string; bytes: Buffer }) {
@@ -84,8 +90,8 @@ const preview = async (profile: string, file: string): Promise<ImportRun> => {
   expect([file, res.statusCode]).toEqual([file, 201]);
   return ImportRunSchema.parse(res.json());
 };
-const commit = async (runId: string) => {
-  const res = await post(`/api/catalog/imports/${runId}/commit`);
+const commit = async (runId: string, body?: object) => {
+  const res = await post(`/api/catalog/imports/${runId}/commit`, body);
   return { status: res.statusCode, body: res.json<unknown>() };
 };
 const activeBook = async (supplierId: string) => {
@@ -138,8 +144,14 @@ describe('price-sheet import over HTTP', () => {
   it('Bow River XLSX and Chinook PDF import through the API', async () => {
     const bow = await preview('SYNTHETIC – Bow River metric book', SHEETS.bowRiver);
     expect(bow.summary).toEqual({ lines: 13, errors: 0 });
-    expect((await commit(bow.id)).status).toBe(201);
-    expect(cents((await activeBook(bow.supplierId)) ?? { lines: [] }, 'clear|3200')).toBe('1839');
+    // The supplier's list date, not the day it was imported, dates the book (PRICE_BOOK_STALE).
+    expect((await commit(bow.id, { effectiveFrom: '2022-02-28' })).status).toBe(201);
+    const book = (await activeBook(bow.supplierId)) ?? { lines: [], effectiveFrom: '' };
+    expect([cents(book, 'clear|3200'), book.effectiveFrom]).toEqual([
+      '1839',
+      '2022-02-28T00:00:00.000Z',
+    ]);
+    expect((await commit(bow.id, { effectiveFrom: '28/02/2022' })).status).toBe(400);
 
     const chinook = await preview('SYNTHETIC – Chinook dealer net PDF', SHEETS.chinook);
     expect(chinook.summary).toEqual({ lines: 39, errors: 0 });

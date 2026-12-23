@@ -1,4 +1,4 @@
-# Catalogue and price-sheet import API contract (v1.1)
+# Catalogue and price-sheet import API contract (v1.2)
 
 Owner: the catalog branch (Phase 2, Tasks 8–11). Zod schemas: `packages/contracts/src/catalog.ts`. Every route is under `/api` and is authenticated: the shared rules and errors of [`auth-setup.md`](auth-setup.md) v1.3 apply (`409 SETUP_REQUIRED`, `401 UNAUTHENTICATED`, `403 CSRF_FAILED`, `400 VALIDATION_FAILED` with `errors[].path`). Errors are `application/problem+json`.
 
@@ -57,6 +57,11 @@ A price book is one supplier's prices at one `version`. Versions are made only b
 
 Line keys follow `packages/pricing`: glass `<glassType>|<thicknessTicks>` (`clear|3048` is 3/8" clear), processes such as `edge:flat-polish` and `notch:hinge`, hardware by SKU.
 
+- **Temper** is part of the glass type: a sheet with annealed and tempered columns gives `clear-annealed|1920` and `clear-tempered|1920`, and the design's glass type picks one. A greyed (not offered) cell has no line, so a tempered mirror is `MISSING_PRICE`.
+- **Bands:** a process key may end in `|<ticks>`: the price applies up to that size. Edges, notches and cut-outs band on the glass thickness (`edge:pencil|1920` prices 3–6 mm glass), holes on their diameter (`hole|12192` is a hole up to 1 1/2"). A design takes the exact key first, then the smallest band at or over its size, then the same for the key's family (`notch:hinge` → `notch`). Nothing fits: `MISSING_PRICE` on the plain key, never $0.
+- A flat-glass cut-out (a ring in the glass) is `cutout:outlet`; a per-side coating is a `sqft` process whose quantity is the number of sides.
+- A price book with `minBillable: { minSqftQuarters: 0, … }` has no minimum; area still rounds to ¼ sq ft as the rule says.
+
 ## Import profiles
 
 A profile tells the importer how to read one supplier's sheet. `profile` is the `ImportProfile` schema of `packages/pricing` without `id`, `supplierId` and `version` (the row holds those). It is validated on every write; a bad profile answers `400 VALIDATION_FAILED` with paths under `profile.` (`profile.tables.0.headerMatch`). Every `PUT` bumps `version`, and a run records the profile version it used.
@@ -71,19 +76,33 @@ A profile tells the importer how to read one supplier's sheet. `profile` is the 
 
 `check` runs a profile that is not saved yet against a sample file and stores nothing, so the profile editor can validate live.
 
+Profile tables (v1.2 adds the `matrix` layout and the fields marked new; the schema's comments are the reference):
+
+| Field                     | Meaning                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layout: list`            | one price per row: `columns.key`, `columns.price`, optional `unit`, `thickness`, `glassType`; new: `pricePattern` (the price is the regex's first group in the cell, for `3.29 per sq ft`) and a table `priceUnit`                                                                                       |
+| `layout: grid`            | rows are thicknesses, `valueColumns` are glass types                                                                                                                                                                                                                                                     |
+| `layout: matrix` (new)    | `rowKey` names each row's item (through `keyMap`); `valueColumns` maps each value column's header to a key suffix. With `thicknessColumn` the row carries the thickness; without it each column header is the thickness or a band (`3-6mm` keys on 6 mm). Blank cells are not offered: no line, no error |
+| columns                   | by header text, or by position `#0`, `#1`, … where a section has no header row                                                                                                                                                                                                                           |
+| `priceUnit`               | new `per_linin` (stored per lin ft, × 12, exact)                                                                                                                                                                                                                                                         |
+| `notAvailable` (new)      | regex for cells that mean "ask the supplier" (default `^n/?a$`; e.g. `^(n/?a                                                                                                                                                                                                                             | quote)$`): `NOT_AVAILABLE`, never $0 |
+| `pdfRowTolerancePt` (new) | text within this many points of a baseline is on that row (default 2)                                                                                                                                                                                                                                    |
+| `pdfSpanColumns` (new)    | PDF columns with merged cells: between two painted rules that cross the column, one label is copied onto every row (a thickness spanning its glass rows)                                                                                                                                                 |
+
 ## Imports: upload → preview → commit or discard
 
 | Route                               | Request                                      | Response                                                                                                                     |
 | ----------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `POST /catalog/imports`             | multipart: `profileId` and `file` (≤ 10 MiB) | `201 ImportRunDto` (`status: previewed`) · `200` the same run when this file was already previewed with this profile version |
 | `GET /catalog/imports`              |                                              | `200 ImportRunSummaryDto[]`, newest first (the history)                                                                      |
-| `POST /catalog/imports/:id/commit`  |                                              | `201 CommitResultDto` (a new active version) · `200` the active version when the run changes nothing · `409 CONFLICT`        |
+| `POST /catalog/imports/:id/commit`  | optional `{ effectiveFrom: "YYYY-MM-DD" }`   | `201 CommitResultDto` (a new active version) · `200` the active version when the run changes nothing · `409 CONFLICT`        |
 | `POST /catalog/imports/:id/discard` |                                              | `204` · `409 CONFLICT` (not `previewed`)                                                                                     |
 
 - **Upload** parses the file in the CPU pool with the profile and diffs the result against the supplier's active price book. The run stores the parsed lines, so commit writes exactly what the preview showed.
 - **Row errors** never fail the upload. Each names its `table` (0-based: the CSV, an XLSX sheet or a PDF page), `sheet` or `page` when there is one, the 1-based `sourceRow` in that file, sheet or page, a `code` (`BAD_PRICE`, `UNKNOWN_UNIT`, `DUPLICATE_KEY`, `DISCONTINUED`, `BAD_THICKNESS`, `NOT_AVAILABLE`, `MISSING_KEY`) and a `message`.
 - **Diff:** `changed[].suspicious` is true when a price moved more than 50%, went to or from zero, or changed unit. `pctBp` is the change in basis points.
 - **Idempotent:** the file is stored content-addressed (`sha256`). Uploading the same bytes with the same profile version while that run is still `previewed` returns that run. Committing a run whose diff is empty (no added, removed or changed lines, same minimum billable area) creates no version: it marks the run `committed` and answers `200` with the active version.
+- **Dated:** `effectiveFrom` is the date printed on the supplier's sheet; the new book takes it (UTC midnight), or the commit time without it. Quotes warn `PRICE_BOOK_STALE` when it is old (sales.md v1.2).
 - **Commit** is one transaction: it checks the run is still `previewed` and that the supplier's active version is still the one the preview diffed against, retires that version, writes the new `active` version with its lines, and writes the audit entry `pricebook.commit`.
 
 | Status | `code`              | When                                                                                                         |
@@ -103,3 +122,4 @@ Parsing is inline in the request (in the CPU pool, so the event loop stays free)
 
 - v1 (2026-12-23): first version.
 - v1.1 (2026-12-23): item categories.
+- v1.2 (2026-12-23): profile `matrix` layout, `notAvailable`, `per_linin`, `pricePattern`, positional `#n` columns, table `priceUnit`, `pdfRowTolerancePt`, `pdfSpanColumns`; band and family keys; commit `effectiveFrom`.

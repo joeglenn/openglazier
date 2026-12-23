@@ -10,6 +10,7 @@ import {
   Stack,
   Table,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -67,6 +68,7 @@ function ImportWizard() {
   const [file, setFile] = useState<File | null>(null);
   const [run, setRun] = useState<ImportRun | null>(null);
   const [done, setDone] = useState<CommitResult | null>(null);
+  const [listDate, setListDate] = useState('');
   const supplierName = (id: string) =>
     suppliers.find((s) => s.id === id)?.name ?? 'Unknown supplier';
 
@@ -82,7 +84,7 @@ function ImportWizard() {
     void queryClient.invalidateQueries({ queryKey: ['catalog'] });
   };
   const commit = useMutation({
-    mutationFn: (id: string) => catalogApi.commit(id),
+    mutationFn: (id: string) => catalogApi.commit(id, listDate),
     onSuccess: (result) => {
       setDone(result);
       reset();
@@ -167,6 +169,16 @@ function ImportWizard() {
           ? 'This supplier has no price book yet.'
           : `Compared with version ${run.baseVersion}.`}
       </Text>
+      <TextInput
+        type="date"
+        label="Price list date"
+        description="The date on the supplier's sheet. Quotes warn when the prices get old."
+        maw={280}
+        value={listDate}
+        onChange={(e) => {
+          setListDate(e.currentTarget.value);
+        }}
+      />
       <Group>
         <Button
           loading={commit.isPending}

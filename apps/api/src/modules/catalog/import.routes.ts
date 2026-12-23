@@ -1,5 +1,5 @@
 import multipart from '@fastify/multipart';
-import { SHEET_MAX_BYTES } from '@openglazier/contracts';
+import { CommitImportInputSchema, SHEET_MAX_BYTES } from '@openglazier/contracts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Config } from '../../config.js';
@@ -47,9 +47,14 @@ export async function importRoutes(
   r.get('/api/catalog/imports', () => imports.history());
   r.post(
     '/api/catalog/imports/:id/commit',
-    { schema: { params: IdParams } },
+    { schema: { params: IdParams, body: CommitImportInputSchema.nullish() } },
     async (req, reply) => {
-      const { result, created } = await imports.commit(req.params.id, actorOf(req, config));
+      const from = req.body?.effectiveFrom;
+      const { result, created } = await imports.commit(
+        req.params.id,
+        actorOf(req, config),
+        from === undefined ? undefined : new Date(`${from}T00:00:00Z`),
+      );
       return reply.code(created ? 201 : 200).send(result);
     },
   );

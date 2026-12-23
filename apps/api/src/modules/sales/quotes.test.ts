@@ -125,6 +125,33 @@ describe('quote drafts', () => {
     });
   });
 
+  it('a design line priced from a book older than priceBookStaleMonths warns PRICE_BOOK_STALE', async () => {
+    const book = await db.prisma.priceBook.findFirstOrThrow({ where: { status: 'active' } });
+    const settings = await api.get<QuotingSettings>('/api/settings/quoting');
+    expect(settings.priceBookStaleMonths).toBe(12);
+    const warningsAt = async (monthsOld: number) => {
+      const at = new Date();
+      at.setUTCMonth(at.getUTCMonth() - monthsOld);
+      await db.prisma.priceBook.update({ where: { id: book.id }, data: { effectiveFrom: at } });
+      const { job, quote } = await newQuote();
+      const { item } = await designItem(job.id);
+      return first(optionOf(await line(quote, { kind: 'item', jobItemId: item.id })).lines)
+        .warnings;
+    };
+    try {
+      expect(await warningsAt(11)).not.toContain('PRICE_BOOK_STALE');
+      expect(await warningsAt(13)).toContain('PRICE_BOOK_STALE');
+      await api.put('/api/settings/quoting', { ...settings, priceBookStaleMonths: 24 });
+      expect(await warningsAt(13)).not.toContain('PRICE_BOOK_STALE');
+    } finally {
+      await api.put('/api/settings/quoting', settings);
+      await db.prisma.priceBook.update({
+        where: { id: book.id },
+        data: { effectiveFrom: book.effectiveFrom },
+      });
+    }
+  });
+
   it('retiring the pinned price book marks the line price-book-changed', async () => {
     const { item } = await designItem(ctx.job.id);
     const q = await line(ctx.quote, { kind: 'item', jobItemId: item.id });

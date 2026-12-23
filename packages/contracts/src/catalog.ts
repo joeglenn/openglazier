@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Zod mirror of docs/contracts/catalog.md v1.1. Routes are relative to `/api`. */
+/** Zod mirror of docs/contracts/catalog.md v1.2. Routes are relative to `/api`. */
 
 export const SHEET_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -180,6 +180,8 @@ export const ImportRunSchema = ImportRunSummarySchema.extend({
   /** The active version the diff is against; null when the supplier had none. */
   baseVersion: z.number().int().positive().nullable(),
 });
+/** POST /catalog/imports/:id/commit: the supplier's list date; the book is dated today without it. */
+export const CommitImportInputSchema = z.object({ effectiveFrom: z.iso.date().optional() });
 export const CommitResultSchema = z.object({
   priceBookId: Id,
   version: z.number().int().positive(),
@@ -209,6 +211,7 @@ export type PriceDiffDto = z.infer<typeof PriceDiffSchema>;
 export type ImportRunSummary = z.infer<typeof ImportRunSummarySchema>;
 export type ImportRun = z.infer<typeof ImportRunSchema>;
 export type CommitResult = z.infer<typeof CommitResultSchema>;
+export type CommitImportInput = z.infer<typeof CommitImportInputSchema>;
 export type ImportCheck = z.infer<typeof ImportCheckSchema>;
 export type ItemField = z.infer<typeof ItemFieldSchema>;
 export type ItemCategoryInput = z.infer<typeof ItemCategoryInputSchema>;

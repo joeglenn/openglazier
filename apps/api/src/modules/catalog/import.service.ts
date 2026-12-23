@@ -42,7 +42,12 @@ export interface ImportService {
   upload(profileId: string, file: Upload): Promise<{ run: ImportRun; created: boolean }>;
   history(): Promise<ImportRunSummary[]>;
   /** `created` is false when the run changed nothing and the active version stands. */
-  commit(runId: string, actor: Actor): Promise<{ result: CommitResult; created: boolean }>;
+  /** `effectiveFrom` dates the new book (the supplier's list date); default now. */
+  commit(
+    runId: string,
+    actor: Actor,
+    effectiveFrom?: Date,
+  ): Promise<{ result: CommitResult; created: boolean }>;
   discard(runId: string): Promise<void>;
   /** Runs an unsaved profile (JSON text) against a sample file; stores nothing. */
   check(profileJson: string, file: Upload): Promise<ImportCheck>;
@@ -196,7 +201,7 @@ export function createImportService(
       return rows.map(summaryDto);
     },
 
-    commit(runId, actor) {
+    commit(runId, actor, effectiveFrom) {
       // A concurrent commit for the same supplier trips the one-active index: a 409, not a 500.
       return dbConflicts(
         prisma.$transaction(async (tx) => {
@@ -236,7 +241,7 @@ export function createImportService(
               supplierId,
               version,
               status: 'active',
-              effectiveFrom: clock(),
+              effectiveFrom: effectiveFrom ?? clock(),
               sourceImportRunId: run.id,
               ...(run.minBillable === null ? {} : { minBillable: run.minBillable }),
               lines: {
