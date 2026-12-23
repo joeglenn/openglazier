@@ -1,4 +1,4 @@
-import { DEFAULT_RULES, type Diagnostic, type SolveContext } from '@openglazier/core/design-engine';
+import { DEFAULT_RULES, type SolveContext } from '@openglazier/core/design-engine';
 import { drawPanelSvg } from '@openglazier/render';
 import {
   Alert,
@@ -13,6 +13,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useMemo, useState } from 'react';
+import { Diagnostics } from './Diagnostics.js';
 import { TEST_PANEL_START, toInput, type TestPanelForm } from './test-panel-form.js';
 import { useLiveSolve } from './useLiveSolve.js';
 import { Viewer3D } from './Viewer3D.js';
@@ -27,16 +28,6 @@ const THICKNESSES = [
   { value: '3048', label: '3/8"' },
   { value: '4064', label: '1/2"' },
 ];
-const COLOUR = { error: 'red', warning: 'yellow', info: 'blue' } as const;
-
-function Diagnostics({ list }: { list: readonly Diagnostic[] }) {
-  if (list.length === 0) return <Text c="dimmed">No problems found.</Text>;
-  return list.map((d, i) => (
-    <Alert key={`${d.code}-${String(i)}`} color={COLOUR[d.severity]} title={d.code}>
-      {d.message}
-    </Alert>
-  ));
-}
 
 /** Developer page: drives the test-panel module end to end (form → worker solve → 3D + SVG). */
 export function TestPanelPage() {

@@ -24,6 +24,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+    // Cross-engine resultHash parity only: the solve runs in each engine's worker, no screenshots.
+    ...(['firefox', 'webkit'] as const).map((name) => ({
+      name,
+      testMatch: 'shower-parity.spec.ts',
+      use: {
+        ...devices[name === 'firefox' ? 'Desktop Firefox' : 'Desktop Safari'],
+        launchOptions: {}, // the SwiftShader flags are Chromium's
+      },
+    })),
   ],
   webServer: {
     command: `./node_modules/.bin/vite --port ${PORT} --strictPort --host 127.0.0.1`,

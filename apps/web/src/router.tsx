@@ -148,6 +148,16 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       'ImportPage',
     ),
   });
+  const showerRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: 'designs/shower',
+    validateSearch: (search: Record<string, unknown>): { template?: string } =>
+      typeof search['template'] === 'string' ? { template: search['template'] } : {},
+    component: lazyRouteComponent(
+      () => import('./features/design/ShowerDesignerPage.js'),
+      'ShowerDesignerPage',
+    ),
+  });
   const sectionRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '$section',
@@ -165,6 +175,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       testPanelRoute,
       catalogRoute,
       importRoute,
+      showerRoute,
       sectionRoute,
     ]),
   ]);

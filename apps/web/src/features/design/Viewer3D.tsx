@@ -1,6 +1,6 @@
 import type { DesignResult } from '@openglazier/core/design-engine';
 import type { UnitSystem } from '@openglazier/core/units';
-import { DIMENSION_LAYER, buildScene } from '@openglazier/render/scene3d';
+import { DIMENSION_LAYER, buildScene, setDoorSwing } from '@openglazier/render/scene3d';
 import { Alert, Button, Group, SegmentedControl, Stack, Switch } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -14,6 +14,9 @@ const PRESETS: Record<Preset, THREE.Vector3> = {
   plan: new THREE.Vector3(0, 1, 0.001), // a hair off vertical keeps OrbitControls' up axis defined
   iso: new THREE.Vector3(1, 1, 1).normalize(),
 };
+
+const SWING_MS = 800;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface View {
   readonly scene: THREE.Scene;
@@ -46,7 +49,8 @@ function frame(v: View, group: THREE.Group, direction: THREE.Vector3) {
 
 /**
  * The design in 3D with orbit controls. Renders on demand (only when the camera or the design
- * changes), so there is no per-frame loop and nothing is allocated while orbiting.
+ * changes, or while a door swings), so there is no idle frame loop and nothing is allocated while
+ * orbiting or swinging.
  */
 export function Viewer3D({
   result,
@@ -61,6 +65,9 @@ export function Viewer3D({
   const [noWebGl, setNoWebGl] = useState(false);
   const [mode, setMode] = useState<'colour' | 'outline'>('colour');
   const [dims, setDims] = useState(true);
+  const [open, setOpen] = useState(false);
+  const swing = useRef(0); // 0 closed … 1 open, kept across design changes
+  const hinged = result.scene.panels.some((p) => p.hinge);
   // Rebuilt only when the design changes; the camera moving never touches geometry.
   const group = useMemo(() => buildScene(result, mode, { units }), [result, mode, units]);
 
@@ -138,6 +145,7 @@ export function Viewer3D({
       o.add(label);
       return [label];
     });
+    setDoorSwing(group, result.scene, swing.current);
     v.scene.add(group);
     // Refit to the new size but keep the angle the user orbited to.
     const looking = v.camera.position.clone().sub(v.controls.target).normalize();
@@ -151,7 +159,36 @@ export function Viewer3D({
       }
       dispose(group);
     };
-  }, [group]);
+  }, [group, result.scene]);
+
+  useEffect(() => {
+    const v = view.current;
+    const target = open ? 1 : 0;
+    if (v === null || swing.current === target) return;
+    if (reducedMotion()) {
+      swing.current = target;
+      setDoorSwing(group, result.scene, target);
+      v.render();
+      return;
+    }
+    let frame = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const delta = (now - last) / SWING_MS;
+      last = now;
+      swing.current =
+        target > swing.current
+          ? Math.min(target, swing.current + delta)
+          : Math.max(target, swing.current - delta);
+      setDoorSwing(group, result.scene, swing.current);
+      v.render();
+      if (swing.current !== target) frame = requestAnimationFrame(step); // stops once there
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [open, group, result.scene]);
 
   useEffect(() => {
     const v = view.current;
@@ -195,6 +232,18 @@ export function Viewer3D({
             { value: 'outline', label: 'Outline' },
           ]}
         />
+        {hinged && (
+          <Button
+            size="xs"
+            variant="default"
+            aria-pressed={open}
+            onClick={() => {
+              setOpen((o) => !o);
+            }}
+          >
+            {open ? 'Close door' : 'Open door'}
+          </Button>
+        )}
         <Switch
           label="Dimensions"
           checked={dims}

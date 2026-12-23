@@ -23,7 +23,7 @@ function svg(points: readonly Vec2[], els: readonly string[]): string {
     ? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
     : [0, 0, 0, 0];
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X(minX - MARGIN)} ${Y(maxY + MARGIN)} ${num(maxX - minX + 2 * MARGIN)} ${num(maxY - minY + 2 * MARGIN)}" font-size="12">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X(minX - MARGIN)} ${Y(maxY + MARGIN)} ${num(maxX - minX + 2 * MARGIN)} ${num(maxY - minY + 2 * MARGIN)}" font-size="40">`,
     `  <style>${STYLE}</style>`,
     ...els.map((e) => `  ${e}`),
     '</svg>',
