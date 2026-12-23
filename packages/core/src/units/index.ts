@@ -1,5 +1,11 @@
 export { CurrencyMismatchError, Money, type Currency, type MoneyJSON } from './money.js';
-export { Length, NM_PER_INCH, NM_PER_MM, type InchDenominator } from './length.js';
+export {
+  Length,
+  TICKS_PER_INCH,
+  TICKS_PER_MM,
+  type FractionRounding,
+  type InchDenominator,
+} from './length.js';
 export {
   parseLength,
   type LengthUnit,

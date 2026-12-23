@@ -1,4 +1,4 @@
-import { Length, NM_PER_INCH, NM_PER_MM } from './length.js';
+import { Length, TICKS_PER_INCH, TICKS_PER_MM } from './length.js';
 
 /** Expected-failure return type (plan §2.7): callers branch on `ok`. */
 export type Result<T, E> =
@@ -15,12 +15,12 @@ export interface ParseLengthError {
   readonly message: string;
 }
 
-const NM_PER_UNIT: Readonly<Record<LengthUnit, bigint>> = {
-  in: BigInt(NM_PER_INCH),
-  ft: BigInt(NM_PER_INCH * 12),
-  mm: BigInt(NM_PER_MM),
-  cm: BigInt(NM_PER_MM * 10),
-  m: BigInt(NM_PER_MM * 1000),
+const TICKS_PER_UNIT: Readonly<Record<LengthUnit, bigint>> = {
+  in: BigInt(TICKS_PER_INCH),
+  ft: BigInt(TICKS_PER_INCH * 12),
+  mm: BigInt(TICKS_PER_MM),
+  cm: BigInt(TICKS_PER_MM * 10),
+  m: BigInt(TICKS_PER_MM * 1000),
 };
 
 /** Exact non-negative rational p/q. */
@@ -73,8 +73,9 @@ function quantity(text: string): Quantity {
   return { ok: true, value: decimal(text), fractional: false };
 }
 
-function toNm(value: Rational, unit: LengthUnit): bigint {
-  const n = value.p * NM_PER_UNIT[unit];
+/** Exact value rounded half-up to whole ticks (the value is non-negative; the sign comes later). */
+function toTicks(value: Rational, unit: LengthUnit): bigint {
+  const n = value.p * TICKS_PER_UNIT[unit];
   return (2n * n + value.q) / (2n * value.q);
 }
 
@@ -100,7 +101,7 @@ function normalise(input: string): string {
 
 /**
  * Parses user-entered lengths. Fractions and `"`/`'` marks always mean inches/feet; bare decimals
- * use `defaultUnit`. Arithmetic is exact (rationals in bigint), rounded half-up to whole nm.
+ * use `defaultUnit`. Arithmetic is exact (rationals in bigint), rounded half-up to whole ticks.
  */
 export function parseLength(
   input: string,
@@ -135,15 +136,15 @@ export function parseLength(
     return failure('INVALID_FORMAT', input);
   }
 
-  let nm = 0n;
+  let ticks = 0n;
   for (const part of parts) {
     const q = quantity(part.text);
     if (!q.ok) return failure(q.kind, input);
     const unit = part.unit === 'default' ? (q.fractional ? 'in' : defaultUnit) : part.unit;
-    nm += toNm(q.value, unit);
+    ticks += toTicks(q.value, unit);
   }
 
-  const result = Number(sign * nm);
+  const result = Number(sign * ticks);
   if (!Number.isSafeInteger(result)) return failure('OUT_OF_RANGE', input);
-  return { ok: true, value: Length.nm(result) };
+  return { ok: true, value: Length.ticks(result) };
 }
