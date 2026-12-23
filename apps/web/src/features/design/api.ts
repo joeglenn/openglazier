@@ -27,6 +27,9 @@ export const designTemplatesQuery = queryOptions({
 export const designQuery = (id: string) =>
   queryOptions({ queryKey: ['designs', id], queryFn: () => designApi.get(id) });
 
+/** The stored design's install sheet; the api prints it with the job the design is on. */
+export const installSheetUrl = (id: string) => `/api/designs/${id}/install-sheet.pdf`;
+
 /** Saves the stored design's DXF (every panel, finished size) through the browser's download. */
 export async function downloadDxf(id: string): Promise<void> {
   let res: Response;

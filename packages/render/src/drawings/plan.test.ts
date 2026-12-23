@@ -98,6 +98,16 @@ describe('drawElevationSvg', () => {
     expect(count(svg, /class="dim"/g)).toBe(2); // the return is seen edge-on
   });
 
+  it('a marker per fitting, where the installer fixes it', () => {
+    const r = solve('door-panel');
+    const svg = drawElevationSvg(r, { units: 'imperial' });
+    const fittings = r.scene.panels.flatMap((p) => p.fittings ?? []);
+    expect(fittings).toHaveLength(9); // 2 hinges, a pull, 6 clamps
+    expect(count(svg, /<rect class="hw"/g)).toBe(9);
+    // The lower hinge: 1/4" in (the door's x), 7 1/2" up; centred, 1" square = 16 units.
+    expect(svg).toContain('<rect class="hw" x="-4" y="-128" width="16" height="16"/>');
+  });
+
   it('a transom sits above the door and panel', () => {
     const svg = drawElevationSvg(solve('steam-transom'), { units: 'metric' });
     expect(svg).toMatch(/>1511 mm<\/tspan><tspan[^>]*>× 304.5 mm</);

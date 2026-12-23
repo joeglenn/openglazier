@@ -9,6 +9,7 @@ import { Badge, Button, Card, Group, MultiSelect, Select, Stack, Text, Title } f
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { z } from 'zod';
+import { installSheetUrl } from '../design/api.js';
 import { companyQuery } from '../../api/endpoints.js';
 import { workOrderVisitsQuery } from '../schedule/api.js';
 import { dayLabel, timeRange } from '../schedule/layout.js';
@@ -152,6 +153,25 @@ export function WorkOrdersPanel({
               >
                 Installation report (PDF)
               </Button>
+              {items
+                .filter(
+                  (i) =>
+                    i.designId !== null &&
+                    (w.jobItemIds.length === 0 || w.jobItemIds.includes(i.id)),
+                )
+                .map((i) => (
+                  <Button
+                    key={i.id}
+                    size="xs"
+                    variant="default"
+                    component="a"
+                    href={installSheetUrl(i.designId ?? '')}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {`Install sheet: ${i.description}`}
+                  </Button>
+                ))}
             </Group>
           </Group>
         ))}

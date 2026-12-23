@@ -118,7 +118,10 @@ export function createDesignService(deps: DesignDeps): DesignService {
       const solved = await solve(moduleId, input, rules);
       const notes = installNotes === undefined ? {} : { installNotes };
       return withParity(
-        await repo.create({ ...solved, ...notes, moduleId, name, rules, catalog, isTemplate }, actorId),
+        await repo.create(
+          { ...solved, ...notes, moduleId, name, rules, catalog, isTemplate },
+          actorId,
+        ),
         clientHash,
       );
     },

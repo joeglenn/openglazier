@@ -135,6 +135,11 @@ export function salesRoutes(
     const { bytes, filename } = await workOrders.pdf(req.params.id);
     return sendPdf(reply, bytes, filename);
   });
+  // Served here, not by design: the sheet prints the job the design is on.
+  r.get('/api/designs/:id/install-sheet.pdf', { schema: { params } }, async (req, reply) => {
+    const { bytes, filename } = await workOrders.installSheet(req.params.id);
+    return sendPdf(reply, bytes, filename);
+  });
 
   r.post(
     '/api/jobs/:id/items',

@@ -30,6 +30,7 @@ import { ApiError, errorMessage } from '../../api/client.js';
 import { designApi, designQuery, designsQuery, downloadDxf } from './api.js';
 import { Diagnostics } from './Diagnostics.js';
 import { PricePanel } from './PricePanel.js';
+import { InstallSheet } from './install-sheet.js';
 import { SaveAsTemplate } from './templates.js';
 import { parseField, shapeOf } from './shower-form.js';
 import { useLiveSolve } from './useLiveSolve.js';
@@ -82,6 +83,7 @@ export function useDesignDraft<I>(
   const { units, defaultRules, parse, setField, onCreated } = opts;
   const [input, setInput] = useState<I>(start.opened ? start.opened.input : start.template.input);
   const [name, setName] = useState(start.opened ? start.opened.design.name : start.template.name);
+  const [installNotes, setInstallNotes] = useState(start.opened?.design.installNotes ?? '');
   // What the owner typed; untouched fields show the design's value in the install's units.
   const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
@@ -99,7 +101,10 @@ export function useDesignDraft<I>(
   );
   const live = useLiveSolve(moduleId, input, ctx);
   const queryClient = useQueryClient();
-  const dirty = saved?.input !== input || saved.design.name !== name.trim();
+  const dirty =
+    saved?.input !== input ||
+    saved.design.name !== name.trim() ||
+    saved.design.installNotes !== installNotes;
   // The server result wins when it disagrees with the browser's, until the next edit.
   const mismatch = !dirty && saved.design.clientHashMatches === false;
   const result = mismatch ? (saved.design.result as unknown as DesignResult) : live.result;
@@ -112,7 +117,7 @@ export function useDesignDraft<I>(
     mutationFn: (body: { input: I; clientHash?: string }) => {
       const json = body.input as unknown as DesignCreate['input']; // module inputs are plain JSON
       const hash = body.clientHash === undefined ? {} : { clientHash: body.clientHash };
-      const named = { name: name.trim(), input: json, ...hash };
+      const named = { name: name.trim(), input: json, installNotes, ...hash };
       return saved
         ? designApi.update(saved.design.id, { version: saved.design.version, ...named })
         : designApi.create({ moduleId, ...named });
@@ -134,6 +139,7 @@ export function useDesignDraft<I>(
       const next = parse(design.input) ?? input;
       setInput(next);
       setName(design.name);
+      setInstallNotes(design.installNotes);
       resetTexts();
       setSaved({ design, input: next });
       setConflict(false);
@@ -160,6 +166,8 @@ export function useDesignDraft<I>(
     setInput,
     name,
     setName,
+    installNotes,
+    setInstallNotes,
     texts,
     errors,
     edit,
@@ -273,6 +281,7 @@ export function SaveBar<I>({ d }: { d: Draft<I> }) {
         </Button>
         <SaveAsTemplate d={d} />
       </Group>
+      <InstallSheet d={d} />
       {saved && dirty && (
         <Text size="xs" c="dimmed">
           The DXF is of the last save.

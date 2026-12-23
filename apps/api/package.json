@@ -19,7 +19,7 @@
     "dev": "prisma migrate deploy && tsx watch --conditions=@openglazier/source src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "postinstall": "prisma generate",
-    "test:pdf": "docker run --rm --ipc=host --security-opt seccomp=unconfined --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$(cd ../.. && pwd)\":/work -w /work mcr.microsoft.com/playwright:v1.66.1-noble sh -c 'CHROMIUM_PATH=$(ls /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1) ./node_modules/.bin/vitest run apps/api/src/shared/pdf'"
+    "test:pdf": "docker run --rm --ipc=host --security-opt seccomp=unconfined --user \"$(id -u):$(id -g)\" -e HOME=/tmp -e OG_SHOTS -v \"${OG_SHOTS:-/tmp}\":\"${OG_SHOTS:-/tmp}\" -v \"$(cd ../.. && pwd)\":/work -w /work mcr.microsoft.com/playwright:v1.66.1-noble sh -c 'CHROMIUM_PATH=$(ls /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1) ./node_modules/.bin/vitest run apps/api/src/shared/pdf'"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",

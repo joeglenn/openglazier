@@ -532,9 +532,9 @@ describe('auth-setup contract v1.3', () => {
     );
     expect([tpl.isTemplate, tpl.installNotes]).toEqual([true, 'Silicone after 24 h']);
     const list = async (q: string) =>
-      (await ok({ url: `/api/designs${q}`, route: '/api/designs', auth }, 200, DesignListSchema)).map(
-        (d) => d.id,
-      );
+      (
+        await ok({ url: `/api/designs${q}`, route: '/api/designs', auth }, 200, DesignListSchema)
+      ).map((d) => d.id);
     expect(await list('?templates=true')).toEqual([tpl.id]);
     expect(await list('')).not.toContain(tpl.id);
     await problem(
@@ -547,7 +547,11 @@ describe('auth-setup contract v1.3', () => {
       method: 'PUT' as const,
       url: at,
       route: '/api/designs/:id',
-      payload: { version: tpl.version, input, ...(installNotes === undefined ? {} : { installNotes }) },
+      payload: {
+        version: tpl.version,
+        input,
+        ...(installNotes === undefined ? {} : { installNotes }),
+      },
       auth,
     });
     await problem(notes('x'.repeat(4001)), 400, 'VALIDATION_FAILED');
@@ -555,6 +559,21 @@ describe('auth-setup contract v1.3', () => {
       installNotes: 'Silicone after 24 h',
       isTemplate: true,
     });
+    const sheet = await call({
+      url: `${at}/install-sheet.pdf`,
+      route: '/api/designs/:id/install-sheet.pdf',
+      auth,
+    });
+    expect([sheet.statusCode, sheet.headers['content-type']]).toEqual([200, 'application/pdf']);
+    await problem(
+      {
+        url: '/api/designs/00000000-0000-7000-8000-000000000000/install-sheet.pdf',
+        route: '/api/designs/:id/install-sheet.pdf',
+        auth,
+      },
+      404,
+      'NOT_FOUND',
+    );
   });
 
   it('catalog CRUD and price books', async () => {

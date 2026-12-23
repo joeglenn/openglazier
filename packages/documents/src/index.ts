@@ -1,4 +1,5 @@
 export { esc } from './escape.js';
+export { installSheetHtml } from './install-sheet.js';
 export { layout, type Branding } from './layout.js';
 export { purchaseOrderHtml } from './purchase-order.js';
 export { quoteHtml } from './quote.js';

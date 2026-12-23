@@ -180,4 +180,35 @@ describe('work orders', () => {
     ]);
     expect(html.match(/<svg/g)?.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('install sheet (fake renderer): the job the design is on, its notes, sizes and hardware, no prices', async () => {
+    const job = await newJob();
+    const template = DESIGN_MODULES.shower.templates().find((x) => x.id === 'door-panel');
+    const design = await api.post<Design>('/api/designs', {
+      moduleId: 'shower',
+      name: 'Ensuite <steam>',
+      input: template?.input,
+      installNotes: 'Level the curb first',
+    });
+    const lone = await api.raw('GET', `/api/designs/${design.id}/install-sheet.pdf`);
+    expect([lone.statusCode, lone.headers['content-type']]).toEqual([200, 'application/pdf']);
+    expect(lone.body).toContain('Not on a job yet');
+    await api.post<JobItem>(`/api/jobs/${job.id}/items`, {
+      description: 'Shower',
+      designId: design.id,
+    });
+    const html = (await api.raw('GET', `/api/designs/${design.id}/install-sheet.pdf`)).body;
+    expect(html).toMatch(/^%PDF-FAKE/);
+    expect(html).toContain('Ensuite &lt;steam&gt;');
+    expect(html).toContain('Level the curb first');
+    expect(html).toContain('24&quot; × 71 1/2&quot;');
+    expect(html).toContain('<td>GENERIC-HINGE</td><td class="num">2</td>');
+    expect(html).not.toContain('$');
+    expect(html.match(/<svg/g)?.length).toBeGreaterThanOrEqual(2);
+    const missing = await api.raw(
+      'GET',
+      '/api/designs/00000000-0000-7000-8000-000000000000/install-sheet.pdf',
+    );
+    expect(missing.statusCode).toBe(404);
+  });
 });

@@ -8,7 +8,7 @@ import {
 import type { DesignResult } from '@openglazier/core/design-engine';
 import type { UnitSystem } from '@openglazier/core/units';
 import { formatCut } from '@openglazier/core/units';
-import { workOrderHtml } from '@openglazier/documents';
+import { installSheetHtml, workOrderHtml } from '@openglazier/documents';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit, type Actor } from '../../../shared/audit.js';
 import type { CpuPool } from '../../../shared/cpu/cpu-pool.js';
@@ -88,6 +88,8 @@ export interface WorkOrderService {
   update(id: string, version: number, input: WorkOrderInput): Promise<WorkOrder>;
   move(id: string, version: number, ev: WorkOrderEvent, actor: Actor): Promise<WorkOrder>;
   pdf(id: string): Promise<{ bytes: Uint8Array; filename: string }>;
+  /** One design's install sheet, with the job it was last added to. */
+  installSheet(designId: string): Promise<{ bytes: Uint8Array; filename: string }>;
 }
 
 const stale = () =>
@@ -226,6 +228,41 @@ export function createWorkOrderService(deps: {
         views,
       });
       return { bytes: await deps.pdf.render(html), filename: `${w.number}.pdf` };
+    },
+
+    async installSheet(designId) {
+      const d = await deps.designs.get(designId);
+      const item = await prisma.jobItem.findFirst({
+        where: { designId },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          job: {
+            include: {
+              customer: { select: { name: true } },
+              site: { select: { address: true, accessNotes: true } },
+            },
+          },
+        },
+      });
+      const units = await deps.units();
+      const job = item?.job;
+      const html = installSheetHtml(await companyBranding(prisma, deps.storage), {
+        name: d.name,
+        installNotes: d.installNotes,
+        job: job
+          ? {
+              number: job.number,
+              title: job.title,
+              customer: job.customer.name,
+              site: job.site?.address ?? null,
+              access: job.site?.accessNotes ?? '',
+            }
+          : null,
+        units,
+        result: d.result,
+        views: await deps.cpu.run('svg.views', { result: d.result, units }),
+      });
+      return { bytes: await deps.pdf.render(html), filename: `install-sheet-${d.id}.pdf` };
     },
   };
 }

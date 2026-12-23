@@ -248,6 +248,13 @@ export const designHandlers: HttpHandler[] = [
   ),
 
   http.get(
+    '/api/designs/:id/install-sheet.pdf',
+    withDesign(() =>
+      problem(503, 'EXTERNAL_SERVICE_ERROR', 'The mock api renders no PDF; run the real api.'),
+    ),
+  ),
+
+  http.get(
     '/api/designs/:id/drawing.dxf',
     withDesign((d) => {
       const panels = d.result.panels as unknown as Parameters<typeof writeDxf>[0];

@@ -14,7 +14,8 @@ const X = num;
 const Y = (ticks: number) => num(-ticks);
 const STYLE =
   '.glass{stroke:#0b3d4f;stroke-width:6}.swing{fill:none;stroke:#555;stroke-dasharray:6 4}' +
-  '.cut{fill:#dff3ea;stroke:black}';
+  '.cut{fill:#dff3ea;stroke:black}.hw{fill:#222}';
+const HW = 8 * TICKS_PER_UNIT; // half a 1" fitting marker
 
 function extent(points: readonly Vec2[]) {
   const xs = points.map((p) => p.x);
@@ -85,22 +86,28 @@ export function drawPlanSvg(r: DesignResult): string {
 
 /** Front view: each panel's cut outline seen from the room, with its cut size if it faces front. */
 export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
-  const transforms = new Map(r.scene.panels.map((s) => [s.panelId, s.transform]));
+  const placed = new Map(r.scene.panels.map((s) => [s.panelId, s]));
   const points: Vec2[] = [];
   const els: string[] = [];
+  const marks: string[] = [];
   const labels: { x: number; y: number; w: number; h: number; lines: [string, string] }[] = [];
   for (const p of r.panels) {
-    const m = transforms.get(p.id);
-    if (!m) continue;
+    const s = placed.get(p.id);
+    if (!s) continue;
+    const m = s.transform;
     const [m0 = 1, m1 = 0, , , m4 = 0, m5 = 1] = m;
     const [tx = 0, ty = 0] = [m[12], m[13]].map((v) => (v ?? 0) * TICKS_PER_INCH);
     // Column-major 4×4 in inches; drop z to look from the front.
-    const pts = tessellate(cutOutline(p)).map((v) => ({
-      x: m0 * v.x + m4 * v.y + tx,
-      y: m1 * v.x + m5 * v.y + ty,
-    }));
+    const front = (v: Vec2) => ({ x: m0 * v.x + m4 * v.y + tx, y: m1 * v.x + m5 * v.y + ty });
+    const pts = tessellate(cutOutline(p)).map(front);
     points.push(...pts);
     els.push(`<path class="cut" d="M ${pts.map((v) => `${X(v.x)} ${Y(v.y)}`).join(' L ')} Z"/>`);
+    for (const f of s.fittings ?? []) {
+      const c = front(f.at);
+      marks.push(
+        `<rect class="hw" x="${X(c.x - HW)}" y="${Y(c.y + HW)}" width="${num(2 * HW)}" height="${num(2 * HW)}"/>`,
+      );
+    }
     if (Math.abs(m0) < 0.5) continue; // seen edge-on: no room for a label
     const xs = pts.map((v) => v.x);
     const ys = pts.map((v) => v.y);
@@ -116,6 +123,7 @@ export function drawElevationSvg(r: DesignResult, opts: ViewOptions): string {
       ],
     });
   }
+  els.push(...marks); // over every outline, so a neighbour never hides a fitting
   // Text scales with the drawing (1/16 of its larger side), shrunk only to fit its panel: two
   // lines at ~0.6 em per character.
   const e = extent(points);
