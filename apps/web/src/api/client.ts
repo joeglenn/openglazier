@@ -42,7 +42,7 @@ export class NetworkError extends Error {
 /** Pre-session routes check Origin instead of CSRF (contract). */
 const PRE_SESSION = new Set(['/setup', '/auth/login']);
 
-export function csrfToken(): string | undefined {
+function csrfToken(): string | undefined {
   const cookie = document.cookie.split('; ').find((c) => c.startsWith('og_csrf='));
   return cookie === undefined ? undefined : decodeURIComponent(cookie.slice('og_csrf='.length));
 }
