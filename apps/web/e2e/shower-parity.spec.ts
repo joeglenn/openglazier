@@ -5,11 +5,16 @@ import type * as Core from '@openglazier/core/design-modules';
 import type * as Client from '../src/features/design/useLiveSolve.js';
 
 const MODULES = new URL('../../../packages/core/src/design-modules/', import.meta.url);
-// The Node-computed goldens that packages/core/src/design-modules/shower/module.test.ts pins.
-const GOLDEN = JSON.parse(
-  readFileSync(new URL('shower/__golden__/shower.json', MODULES), 'utf8'),
-) as {
-  readonly hashes: Readonly<Record<string, string>>;
+// The Node-computed goldens that each module's module.test.ts pins.
+const golden = (path: string) =>
+  (
+    JSON.parse(readFileSync(new URL(path, MODULES), 'utf8')) as {
+      readonly hashes: Readonly<Record<string, string>>;
+    }
+  ).hashes;
+const GOLDEN = {
+  shower: golden('shower/__golden__/shower.json'),
+  'flat-glass': golden('flat-glass/__golden__/flat-glass.json'),
 };
 
 /**
@@ -17,7 +22,7 @@ const GOLDEN = JSON.parse(
  * Comlink). It runs on a page outside the app: under the MSW mock service worker, Firefox never
  * delivers the dedicated worker's module scripts, so the app page cannot start a worker there.
  */
-test('every shower template solves in the browser worker to the Node resultHash', async ({
+test('every shower and flat-glass template solves in the browser worker to the Node resultHash', async ({
   page,
 }) => {
   await page.goto('/icon.svg');
@@ -27,20 +32,28 @@ test('every shower template solves in the browser worker to the Node resultHash'
       const { wrapWorker } = (await import(client)) as typeof Client;
       const m = (await import(core)) as typeof Core;
       const worker = wrapWorker(new Worker('/src/workers/design.worker.ts', { type: 'module' }));
+      // The api's one active rule set; it gives each module the hash of its own defaults.
       const ctx = {
-        rules: m.SHOWER_DEFAULT_RULES,
+        rules: m.DESIGN_DEFAULT_RULES,
         catalog: m.GENERIC_SHOWER_CATALOG,
         units: 'imperial' as const,
       };
-      const out: Record<string, string> = {};
-      for (const t of m.DESIGN_MODULES.shower.templates()) {
-        out[t.id] = (await worker.solve(1, 'shower', t.input, ctx)).hash;
+      const out = {
+        shower: {} as Record<string, string>,
+        'flat-glass': {} as Record<string, string>,
+      };
+      for (const id of ['shower', 'flat-glass'] as const) {
+        for (const t of m.DESIGN_MODULES[id].templates()) {
+          out[id][t.id] = (await worker.solve(1, id, t.input, ctx)).hash;
+        }
       }
       worker.terminate();
       return out;
     },
     `/@fs${fileURLToPath(new URL('index.ts', MODULES))}`,
   );
-  expect(Object.keys(hashes)).toHaveLength(8);
-  expect(hashes).toEqual(GOLDEN.hashes);
+  expect([Object.keys(hashes.shower).length, Object.keys(hashes['flat-glass']).length]).toEqual([
+    8, 9,
+  ]);
+  expect(hashes).toEqual(GOLDEN);
 });

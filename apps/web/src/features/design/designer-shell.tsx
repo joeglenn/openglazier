@@ -273,10 +273,13 @@ export function Views({
   result,
   units,
   drawings,
+  columns = 2,
 }: {
   result: DesignResult | null;
   units: UnitSystem;
   drawings: readonly Drawing[];
+  /** Drawings side by side on a desktop. */
+  columns?: number;
 }) {
   const [view, setView] = useState('3d');
   const show = (v: string) => ({ base: view === v ? 'block' : 'none', md: 'block' });
@@ -299,7 +302,7 @@ export function Views({
         </Title>
         {result && <Viewer3D result={result} units={units} height="clamp(320px, 60vh, 720px)" />}
       </Box>
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
+      <SimpleGrid cols={{ base: 1, md: columns }}>
         {drawings.map((dr) => (
           <Box key={dr.value} display={show(dr.value)}>
             {dr.node}

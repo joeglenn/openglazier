@@ -498,6 +498,7 @@ function Designer({
         <Views
           result={d.result}
           units={units}
+          columns={1}
           drawings={[
             {
               value: 'elevation',
