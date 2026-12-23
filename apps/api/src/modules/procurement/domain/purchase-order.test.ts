@@ -6,7 +6,6 @@ import {
   isOverdue,
   PO_FLOW,
   selfCheckComplete,
-  todayIn,
 } from './purchase-order.js';
 
 describe('PO_FLOW', () => {
@@ -36,12 +35,6 @@ describe('rules', () => {
     expect(isOverdue({ status: 'RECEIVED', expectedAt: '2026-12-01' }, '2026-12-11')).toBe(false);
     expect(isOverdue({ status: 'DRAFT', expectedAt: '2026-12-01' }, '2026-12-11')).toBe(false);
     expect(isOverdue({ status: 'PARTIAL', expectedAt: null }, '2026-12-11')).toBe(false);
-  });
-
-  // 04:00Z is the evening before in Edmonton whether tzdata gives it UTC−7 or (from 2026) UTC−6.
-  it('today is the company-timezone date: 04:00Z is still yesterday in Edmonton', () => {
-    expect(todayIn('America/Edmonton', new Date('2026-12-11T04:00:00Z'))).toBe('2026-12-10');
-    expect(todayIn('America/Edmonton', new Date('2026-12-11T08:00:00Z'))).toBe('2026-12-11');
   });
 
   it('an approximate measure is a 422 with errors at lines.<i>', () => {

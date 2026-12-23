@@ -11,7 +11,8 @@ import {
 } from '@openglazier/contracts';
 import type { PrismaClient } from '@prisma/client';
 import { overduePurchaseOrders } from '../procurement/index.js';
-import { companyToday, dueTasks, jobProgress, type QuoteService } from '../sales/index.js';
+import { companyToday } from '../../shared/today.js';
+import { dueTasks, jobProgress, type QuoteService } from '../sales/index.js';
 
 const TITLES: Record<DashboardCardId, string> = {
   'quotes-follow-up': 'Quotes to follow up',

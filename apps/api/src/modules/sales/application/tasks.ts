@@ -3,17 +3,10 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { dateColumn, ymdOf, type Tx } from '../../../shared/db/prisma.js';
 import { transition } from '../../../shared/domain/state-machine.js';
 import { ConflictError, NotFoundError, fieldError } from '../../../shared/errors.js';
+import { companyToday } from '../../../shared/today.js';
 import { assertNoCycle, TASK_FLOW, taskBlocked, taskHasDependents } from '../domain/task.js';
 
 type Row = Prisma.TaskGetPayload<object>;
-
-/** Today's date (YYYY-MM-DD) in the company's timezone, for due and overdue checks. */
-export async function companyToday(db: Tx | PrismaClient, now: Date): Promise<string> {
-  const p = await db.companyProfile.findFirst({ select: { timezone: true } });
-  return new Intl.DateTimeFormat('en-CA', { timeZone: p?.timezone ?? 'America/Edmonton' }).format(
-    now,
-  );
-}
 
 /** `open` holds the ids of every OPEN task the rows may depend on. */
 const taskDto = (t: Row, open: ReadonlySet<string>): Task => ({

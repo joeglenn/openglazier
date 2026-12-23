@@ -22,6 +22,7 @@ import { transition } from '../../../shared/domain/state-machine.js';
 import { NotFoundError, fieldError } from '../../../shared/errors.js';
 import type { PdfRenderer } from '../../../shared/pdf/pdf-renderer.js';
 import type { ObjectStorage } from '../../../shared/storage/object-storage.js';
+import { companyToday } from '../../../shared/today.js';
 import { next } from '../../account/numbering.js';
 import type { DesignService } from '../../design/index.js';
 import { addEntry } from '../../diary/index.js';
@@ -39,7 +40,6 @@ import {
   selfCheckComplete,
   selfCheckIncomplete,
   stalePo,
-  todayIn,
 } from '../domain/purchase-order.js';
 import {
   guard,
@@ -104,12 +104,6 @@ const mailtoOf = (po: PurchaseOrder): string | null =>
         `Please supply purchase order ${po.number}. The PDF and the DXF are attached.`,
       )}`;
 const noBook = (supplierId: string): PriceBook => ({ id: '', supplierId, version: 0, lines: [] });
-
-/** Today in the company timezone, for `overdue`. */
-export async function companyToday(db: Tx, now: Date): Promise<string> {
-  const p = await db.companyProfile.findFirst({ select: { timezone: true } });
-  return todayIn(p?.timezone ?? 'America/Edmonton', now);
-}
 
 /** shortcut: one query per call and every line loaded for totals; page when lists get long. */
 export async function listPurchaseOrders(
@@ -193,6 +187,7 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
           unitCostCents: d.unitCost.cents,
           jobItemId: item.id,
           sku: d.sku,
+          lengthTicks: d.lengthTicks,
           panel: d.panel === null ? Prisma.DbNull : json(d.panel),
           designId: design.id,
           designResultHash: design.resultHash,
@@ -368,7 +363,9 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
         units: await deps.units(),
       });
       const pinned = pinnedPanel(l);
-      const d = drafts.find((x) => (pinned ? x.panel?.id === pinned.id : x.sku === l.sku));
+      const d = drafts.find((x) =>
+        pinned ? x.panel?.id === pinned.id : x.sku === l.sku && x.lengthTicks === l.lengthTicks,
+      );
       if (d === undefined) {
         throw lineStale('The design no longer has this panel or part. Remove the line instead.');
       }

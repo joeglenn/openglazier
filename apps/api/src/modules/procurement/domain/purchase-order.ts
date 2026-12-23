@@ -86,7 +86,3 @@ export const isOverdue = (
   po: { readonly status: PoStatus; readonly expectedAt: string | null },
   today: string,
 ): boolean => OPEN_STATUSES.includes(po.status) && po.expectedAt !== null && po.expectedAt < today;
-
-/** Today's calendar date in the company's timezone. */
-export const todayIn = (timeZone: string, now: Date): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
