@@ -2,7 +2,7 @@ import type { QuoteSnapshot } from '@openglazier/contracts';
 import { formatCut, Money } from '@openglazier/core/units';
 import { renderSVG } from 'uqr';
 import { esc } from './escape.js';
-import { layout, type Branding } from './layout.js';
+import { layout, longDate, type Branding } from './layout.js';
 
 type Option = QuoteSnapshot['options'][number];
 
@@ -46,12 +46,7 @@ export function quoteHtml(
   b: Branding,
   opts: { readonly portalUrl: string | null; readonly draft: boolean },
 ): string {
-  const date = (iso: string) =>
-    esc(
-      new Intl.DateTimeFormat('en-CA', { dateStyle: 'long', timeZone: b.timezone }).format(
-        new Date(iso),
-      ),
-    );
+  const date = (iso: string) => longDate(iso, b.timezone);
   const number = `${q.number}-R${String(q.revNo)}`;
   const c = q.customer;
   const body = `${opts.draft ? '<div class="watermark">DRAFT — not sent</div>' : ''}

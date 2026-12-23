@@ -30,8 +30,16 @@ tfoot td { border: 0 } tfoot tr.total td { font-weight: bold; border-top: 2px so
 .cols { display: flex; gap: 2rem }
 .portal { display: flex; align-items: center; gap: 1rem; margin-top: 1.5rem; page-break-inside: avoid }
 .portal svg { width: 1.1in; height: 1.1in }
+figure { margin: 0.5rem 0; page-break-inside: avoid } figure svg { display: block; width: 100%; height: auto; max-height: 4.5in }
 .watermark { position: fixed; top: 40%; left: 0; right: 0; text-align: center; transform: rotate(-30deg); font-size: 48pt; color: rgba(200, 0, 0, 0.18); pointer-events: none }
 `;
+
+/** An instant (ISO timestamp) as a long date in the instance time zone, escaped. */
+export const longDate = (iso: string, timeZone: string): string =>
+  esc(new Intl.DateTimeFormat('en-CA', { dateStyle: 'long', timeZone }).format(new Date(iso)));
+
+/** A calendar date (`YYYY-MM-DD`), which has no zone: printed as written. */
+export const calendarDate = (ymd: string): string => longDate(ymd, 'UTC');
 
 const line = (s: string | null, prefix = '') => (s ? `<div>${esc(prefix + s)}</div>` : '');
 

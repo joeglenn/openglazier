@@ -1,3 +1,4 @@
+import type { PurchaseOrder, WorkOrder } from '@openglazier/contracts';
 import type { Branding } from './layout.js';
 
 export { SYNTHETIC_SNAPSHOT } from '../../contracts/src/fixtures.test-support.js';
@@ -6,9 +7,83 @@ export { SYNTHETIC_SNAPSHOT } from '../../contracts/src/fixtures.test-support.js
 export const BRANDING: Branding = {
   name: 'Example Glass Co.',
   address: '100 Sample Rd, Calgary AB',
-  phone: '+14035550100',
+  phone: '+140****0100',
   email: 'office@example.com',
   gstNumber: '123456789 RT0001',
   logoDataUrl: null,
   timezone: 'America/Edmonton',
+};
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const IN = 8128;
+
+/**
+ * SYNTHETIC: a sent PO. 1 × $1,000.00 glass + 2 × $117.28 hinges = $1,234.56. Sent 03:00 UTC on
+ * Dec 2, which is still Dec 1 in Calgary.
+ */
+export const SYNTHETIC_PO: PurchaseOrder = {
+  id: ID(1),
+  version: 3,
+  number: 'PO-000042',
+  jobId: ID(2),
+  jobNumber: 'J-000007',
+  supplierId: ID(3),
+  supplierName: 'Prairie Glass & <Supply>',
+  supplierEmail: 'orders@example.com',
+  status: 'SENT',
+  selfCheck: { drawingsConfirmed: true, noApproximateMeasures: true, quantitiesChecked: true },
+  expectedAt: '2026-12-10',
+  sentAt: '2026-12-02T03:00:00.000Z',
+  acknowledgedAt: null,
+  receivedAt: null,
+  notes: 'Deliver to the side door.',
+  overdue: false,
+  lines: [
+    {
+      id: ID(10),
+      version: 0,
+      kind: 'glass',
+      description: 'd1 clear 3/8" 24" × 71 1/2"',
+      qty: 1,
+      unitCost: { cents: '100000' },
+      jobItemId: ID(20),
+      receivedQty: 0,
+      actualUnitCost: null,
+      sku: null,
+      panel: { panelId: 'd1', widthTicks: 24 * IN, heightTicks: 71.5 * IN, glassKey: 'clear|3048' },
+      design: { designId: ID(30), resultHash: '0123456789abcdef' },
+      stale: false,
+    },
+    {
+      id: ID(11),
+      version: 0,
+      kind: 'hardware',
+      description: 'GENERIC-HINGE',
+      qty: 2,
+      unitCost: { cents: '11728' },
+      jobItemId: ID(20),
+      receivedQty: 0,
+      actualUnitCost: null,
+      sku: 'GENERIC-HINGE',
+      panel: null,
+      design: null,
+      stale: false,
+    },
+  ],
+  total: { cents: '123456' },
+};
+
+/** SYNTHETIC: an issued install work order for the same job. */
+export const SYNTHETIC_WO: WorkOrder = {
+  id: ID(40),
+  version: 1,
+  jobId: ID(2),
+  number: 'WO-000003',
+  kind: 'install',
+  jobItemIds: [],
+  scheduledFor: '2026-12-15',
+  notes: 'Bring the <long> suction cups & a drop cloth.',
+  status: 'ISSUED',
+  issuedAt: '2026-12-02T03:00:00.000Z',
+  completedAt: null,
 };

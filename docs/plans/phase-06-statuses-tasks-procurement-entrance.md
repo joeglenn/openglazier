@@ -461,6 +461,16 @@ it('WO: the picking list has one ☐ row per SKU and the glass list prints cut s
 - [ ] **Step 4: Run the tests to verify they pass** (same command).
 - [ ] **Step 5: Commit** — `git add packages/documents && git commit -m "feat(documents): purchase order and work order (installation report + picking list) HTML"`
 
+### Deviations (Tasks 3–4, as built)
+
+- Task 3: the door-panel test copies the shower template's solved panels and hardware into the test (pinned in core's `shower/module.test.ts`): dependency-cruiser forbids `pricing` → `core/design-modules`.
+- Task 3: a glass line whose book lacks some key keeps the cost of the keys it has (`missingPrice: true`), so Σ `unitCost × qty` always equals `priceDesign(...).cost` minus labour. Fabrication prints as `, 2 holes, 1 notch, 1 clip` (cutouts as `cutout`); the default shower door-panel has none.
+- Task 3: hardware lines keep the design's first-seen SKU order; `qty` is the count of pieces (× `itemQty`), and a lin-ft piece's `unitCost` is its whole feet × the book price.
+- Task 4: `workOrderHtml` takes `units: UnitSystem`, glass rows as `{ item, panelId, widthTicks, heightTicks, glass }` and picking rows as `{ sku, qty, lengthTicks: number | null }`, so the template prints every size with `formatCut` (down) in one place instead of the caller passing strings.
+- Task 4: `layout.ts` gains `longDate(iso, timeZone)` (the quote's date, now shared) and `calendarDate(ymd)` for `expectedAt`/`scheduledFor`, which are zone-less dates printed as written. Figures' SVGs fill the page width, at most 4.5" tall.
+- Task 4: the PO prints "Not sent" until `sentAt`, and "Checked before sending, <sentAt>" under the three self-check boxes (the self-check has no date of its own).
+- Task 4: a DRAFT PO prints the quote's "DRAFT — not sent" watermark and a CANCELLED one "CANCELLED", so a downloaded draft is never taken for an order.
+
 ---
 
 ## Lane B: api sales and reporting
