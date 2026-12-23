@@ -22,9 +22,10 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError, errorMessage } from '../../api/client.js';
-import { designApi, designsQuery, downloadDxf } from './api.js';
+import { designApi, designQuery, designsQuery, downloadDxf } from './api.js';
 import { Diagnostics } from './Diagnostics.js';
 import { PricePanel } from './PricePanel.js';
 import { parseField, shapeOf } from './shower-form.js';
@@ -42,6 +43,16 @@ export const DESKTOP = '(min-width: 62em)';
 export type Start<I> =
   | { readonly template: Template<I>; readonly opened?: undefined }
   | { readonly template?: undefined; readonly opened: { design: Design; input: I } };
+
+/** After the first save: the design opens at its own url, already in the query cache. */
+export function useOpenSaved(to: '/designs/shower/$designId' | '/designs/flat-glass/$designId') {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  return (design: Design) => {
+    queryClient.setQueryData(designQuery(design.id).queryKey, design);
+    void navigate({ to, params: { designId: design.id }, replace: true });
+  };
+}
 
 interface Field {
   readonly key: string;

@@ -37,6 +37,7 @@ import {
   Views,
   svgSrc,
   useDesignDraft,
+  useOpenSaved,
   type Draft,
   type Start,
 } from './designer-shell.js';
@@ -540,24 +541,11 @@ function Designer({
   );
 }
 
-function useOnCreated() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  return (design: Design) => {
-    queryClient.setQueryData(designQuery(design.id).queryKey, design);
-    void navigate({
-      to: '/designs/flat-glass/$designId',
-      params: { designId: design.id },
-      replace: true,
-    });
-  };
-}
-
 /** Lites, mirrors, tabletops, shelves, and glass/mirror walls and backsplashes split into panels. */
 export function FlatGlassDesignerPage() {
   const { template: wanted } = useSearch({ strict: false });
   const navigate = useNavigate();
-  const onCreated = useOnCreated();
+  const onCreated = useOpenSaved('/designs/flat-glass/$designId');
   const units = useQuery(companyQuery).data?.units ?? 'imperial';
   const template = FLAT_TEMPLATES.find((t) => t.id === wanted) ?? FLAT_TEMPLATES[0];
   if (!template) return null;
@@ -582,7 +570,7 @@ export function SavedFlatGlassPage() {
   const { designId } = useParams({ strict: false });
   const { data: design } = useSuspenseQuery(designQuery(designId ?? ''));
   const units = useQuery(companyQuery).data?.units ?? 'imperial';
-  const onCreated = useOnCreated();
+  const onCreated = useOpenSaved('/designs/flat-glass/$designId');
   const navigate = useNavigate();
   const input = parse(design.input);
   return (

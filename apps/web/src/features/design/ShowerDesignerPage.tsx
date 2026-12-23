@@ -9,7 +9,7 @@ import { formatMeasured, type UnitSystem } from '@openglazier/core/units';
 import { drawElevationSvg, drawPlanSvg } from '@openglazier/render';
 import { Accordion, Alert, Grid, Image, Select, Stack, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { companyQuery } from '../../api/endpoints.js';
@@ -22,6 +22,7 @@ import {
   Views,
   svgSrc,
   useDesignDraft,
+  useOpenSaved,
   type Start,
 } from './designer-shell.js';
 import { fieldsOf, setField, type ShowerSection } from './shower-form.js';
@@ -189,24 +190,11 @@ function Designer({
   );
 }
 
-function useOnCreated() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  return (design: Design) => {
-    queryClient.setQueryData(designQuery(design.id).queryKey, design);
-    void navigate({
-      to: '/designs/shower/$designId',
-      params: { designId: design.id },
-      replace: true,
-    });
-  };
-}
-
 /** The shower designer: template → site measures → live solve → 3D, drawings, price, cut list. */
 export function ShowerDesignerPage() {
   const { template: wanted } = useSearch({ strict: false });
   const navigate = useNavigate();
-  const onCreated = useOnCreated();
+  const onCreated = useOpenSaved('/designs/shower/$designId');
   const units = useQuery(companyQuery).data?.units ?? 'imperial';
   const [first] = TEMPLATES;
   const template = TEMPLATES.find((t) => t.id === wanted) ?? first;
@@ -232,7 +220,7 @@ export function SavedShowerPage() {
   const { designId } = useParams({ strict: false });
   const { data: design } = useSuspenseQuery(designQuery(designId ?? ''));
   const units = useQuery(companyQuery).data?.units ?? 'imperial';
-  const onCreated = useOnCreated();
+  const onCreated = useOpenSaved('/designs/shower/$designId');
   const navigate = useNavigate();
   const parsed = ShowerInput.safeParse(design.input);
   return (

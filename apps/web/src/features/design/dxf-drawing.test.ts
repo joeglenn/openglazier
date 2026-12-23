@@ -65,4 +65,15 @@ describe('DXF preview drawing', () => {
     expect(svg).toContain('<path class="ignore" d="M 0 0 L 0 -81280"');
     expect(svg).toMatch(/<circle class="error" cx="81280" cy="-81280" r="\d+"/);
   });
+
+  it('draws a 200 000-point outline (the reader cap) without overflowing', () => {
+    const points = Array.from({ length: 200_000 }, (_, i) => ({ x: i, y: i % 2, bulge: 0 }));
+    const svg = drawDxfSvg(
+      [{ layer: '0', source: 'LWPOLYLINE line 1', closed: false, points }],
+      {},
+      1,
+      [],
+    );
+    expect(svg).toContain('viewBox="-12000 -12001 223999 ');
+  });
 });

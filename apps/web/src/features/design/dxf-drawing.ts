@@ -63,7 +63,10 @@ export function drawDxfSvg(
     return `<path class="${roles[p.layer] ?? 'ignore'}" d="${d}${p.closed ? ' Z' : ''}"/>`;
   });
   if (xs.length === 0) return '';
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // Not Math.min(...xs): a 200 000-vertex file overflows the call's argument limit.
+  const lo = (a: number[]) => a.reduce((m, v) => (v < m ? v : m));
+  const hi = (a: number[]) => a.reduce((m, v) => (v > m ? v : m));
+  const [x0, x1, y0, y1] = [lo(xs), hi(xs), lo(ys), hi(ys)];
   const size = Math.max(x1 - x0, y1 - y0, 1);
   const pad = size * 0.06;
   const r = String(Math.round(size * 0.03));
