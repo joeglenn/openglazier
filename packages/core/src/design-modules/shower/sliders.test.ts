@@ -70,6 +70,14 @@ describe('sizeSliders', () => {
     expect([r.bom, r.diagnostics.map((d) => d.code)]).toEqual([[], ['STYLE_MISSING_ROLE']]);
   });
 
+  it('a finished height under the gaps → PANEL_TOO_SMALL, no panels', () => {
+    const r = slide({
+      ...BYPASS_60,
+      opening: { ...BYPASS_60.opening, finishedHeightTicks: IN / 2 },
+    });
+    expect([r.panels, r.diagnostics.map((d) => d.code)]).toEqual([[], ['PANEL_TOO_SMALL']]);
+  });
+
   it('sliders stay rectangular over a sloping curb, like doors', () => {
     const i: ShowerInput = {
       ...BYPASS_60,

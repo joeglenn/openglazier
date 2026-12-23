@@ -52,6 +52,14 @@ export function sizeSliders(
   const wall = gapTicks(rules, 'wall-glass', diagnostics, styleId);
   const panelWidth =
     want === 2 ? toTicks((width - 2 * wall + overlap) / 2, 'down') : width + 2 * overlap;
+  if (panelWidth <= 0 || height <= 0) {
+    diagnostics.push({
+      severity: 'error',
+      code: 'PANEL_TOO_SMALL',
+      message: 'The sliding panels have no glass left after the gaps',
+    });
+    return { panels: [], bom: [], diagnostics };
+  }
   const panels = sliders.map((e, i) => ({
     id: e.id,
     role: 'slider' as const,

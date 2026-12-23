@@ -81,32 +81,35 @@ export function sizePanels(input: ShowerInput, topo: Topology, rules: RuleSet): 
     );
     const tooWide = flex.length ? share <= 0 : remainder < 0;
     if (tooWide) {
+      // No glass is sized for a run that does not fit: a door wider than its opening is oversize glass.
       diagnostics.push({
         severity: 'error',
         code: 'DOOR_WIDER_THAN_OPENING',
         message: 'The door and the set panel widths do not fit the opening minus its gaps',
       });
-    } else if (flex.length === 0 && remainder > 0) {
-      diagnostics.push({
-        severity: 'error',
-        code: 'WIDTHS_DONT_FILL_OPENING',
-        message: `The set widths leave ${String(remainder)} ticks of the opening unfilled`,
-      });
-    }
-    const underDoor = front.some((e) => e.kind === 'door') ? gap('under-door') : 0;
-    let x = gap(joints[0]?.kind);
-    for (const e of front) {
-      const w = widths.get(e.id) ?? 0;
-      if (w > 0) {
-        keep({
-          id: e.id,
-          role: roleOf(e),
-          xTicks: x,
-          widthTicks: w,
-          heightTicks: e.kind === 'door' ? height - underDoor : height,
+    } else {
+      if (flex.length === 0 && remainder > 0) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'WIDTHS_DONT_FILL_OPENING',
+          message: `The set widths leave ${String(remainder)} ticks of the opening unfilled`,
         });
       }
-      x += Math.max(w, 0) + gap(joints.find((j) => j.leftId === e.id)?.kind);
+      const underDoor = front.some((e) => e.kind === 'door') ? gap('under-door') : 0;
+      let x = gap(joints[0]?.kind);
+      for (const e of front) {
+        const w = widths.get(e.id) ?? 0;
+        if (w > 0) {
+          keep({
+            id: e.id,
+            role: roleOf(e),
+            xTicks: x,
+            widthTicks: w,
+            heightTicks: e.kind === 'door' ? height - underDoor : height,
+          });
+        }
+        x += w + gap(joints.find((j) => j.leftId === e.id)?.kind);
+      }
     }
   }
 

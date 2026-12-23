@@ -136,6 +136,14 @@ describe('fitToOpening', () => {
     expect((a?.y ?? 0) > (b?.y ?? 0)).toBe(true);
   });
 
+  it('a curb that rises past the door top → PANEL_TOO_SMALL, the door is dropped', () => {
+    const r = fit(withOpening(DOOR_PANEL_60, { heightLeft: m(IN), heightRight: m(101 * IN) }));
+    expect(r.diagnostics.map((d) => [d.code, d.target?.panelId])).toEqual([
+      ['PANEL_TOO_SMALL', 'd1'],
+    ]);
+    expect(r.panels.map((p) => p.id)).toEqual(['p1']);
+  });
+
   it('an approximate width → MEASURE_APPROXIMATE warning on that measure', () => {
     const r = fit(withOpening(DOOR_PANEL_60, { widthTop: m(60 * IN, 'approximate') }));
     expect(r.diagnostics).toEqual([

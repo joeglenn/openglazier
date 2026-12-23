@@ -93,7 +93,7 @@ export function fitToOpening(
     input.elements.filter((e) => e.kind === 'door' || e.kind === 'slider').map((e) => e.id),
   );
 
-  const shaped = panels.map((p): ShapedPanel => {
+  const shaped = panels.map((p): ShapedPanel | undefined => {
     if (!front.has(p.id)) return { ...p, shape: rect(p.widthTicks, p.heightTicks) };
     const l = lean?.id === p.id ? lean : undefined;
     const wTop = p.widthTicks + (l?.extraTop ?? 0);
@@ -109,6 +109,15 @@ export function fitToOpening(
     const highest = Math.max(rise(x0 + bl), rise(x0 + br));
     const yl = base + (door ? highest : rise(x0 + bl));
     const yr = base + (door ? highest : rise(x0 + br));
+    if (Math.max(yl, yr) >= top) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'PANEL_TOO_SMALL',
+        message: `The curb under panel ${p.id} rises to its top line`,
+        target: { panelId: p.id },
+      });
+      return undefined;
+    }
     return {
       ...p,
       widthTicks: wMax,
@@ -137,5 +146,5 @@ export function fitToOpening(
       });
     }
   }
-  return { panels: shaped, diagnostics };
+  return { panels: shaped.filter((p) => p !== undefined), diagnostics };
 }

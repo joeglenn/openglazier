@@ -51,10 +51,10 @@ describe('sizePanels', () => {
     expect(size(i).panels[1]?.widthTicks).toBe(286_512 - IN);
   });
 
-  it('a 60" door in a 60" opening → DOOR_WIDER_THAN_OPENING, no zero or negative panel', () => {
+  it('a 60" door in a 60" opening → DOOR_WIDER_THAN_OPENING, no zero, negative or oversize panel', () => {
     const r = size(withDoorWidth(DOOR_PANEL_60, 60 * IN));
     expect(r.diagnostics.map((d) => d.code)).toEqual(['DOOR_WIDER_THAN_OPENING']);
-    expect(r.panels.map((p) => p.id)).toEqual(['d1']);
+    expect(r.panels).toEqual([]); // the door itself would be oversize glass
   });
 
   it('a door alone takes the whole run; set widths that leave a gap → WIDTHS_DONT_FILL_OPENING', () => {
