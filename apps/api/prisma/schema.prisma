@@ -89,6 +89,8 @@ model InstanceSettings {
   surcharge           Json      @default("{}")
   /// QuotingSettings (sales); `{}` means the SYNTHETIC defaults.
   quoting             Json      @default("{}")
+  /// SchedulingSettings; `{}` means the SYNTHETIC defaults.
+  scheduling          Json      @default("{}")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   version             Int       @default(0)
@@ -860,6 +862,7 @@ model WorkOrder {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   version      Int       @default(0)
   createdBy    String?   @map("created_by") @db.Uuid
+  visits       Visit[]
 
   @@index([jobId])
   @@map("work_orders")
@@ -951,4 +954,64 @@ model Rework {
   @@index([poLineId])
   @@index([fault])
   @@map("reworks")
+}
+
+// ── scheduling (0008_scheduling) ── keep this block contiguous for easy merges.
+
+/// A resource (a person or a truck), not a user: no login. Deactivated, never deleted.
+model CrewMember {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  name        String        @unique
+  color       String
+  active      Boolean       @default(true)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  version     Int           @default(0)
+  createdBy   String?       @map("created_by") @db.Uuid
+  blockedTime BlockedTime[]
+
+  @@map("crew_members")
+}
+
+/// A null crew member blocks everyone.
+model BlockedTime {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  crewMemberId String?     @map("crew_member_id") @db.Uuid
+  crewMember   CrewMember? @relation(fields: [crewMemberId], references: [id], onDelete: Restrict)
+  startsAt     DateTime    @map("starts_at") @db.Timestamptz
+  endsAt       DateTime    @map("ends_at") @db.Timestamptz
+  reason       String      @default("")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  version      Int         @default(0)
+  createdBy    String?     @map("created_by") @db.Uuid
+
+  @@index([startsAt])
+  @@map("blocked_time")
+}
+
+/// A booking of a work order; its kind is the work order's. Half-open [starts_at, ends_at).
+model Visit {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  workOrderId          String    @map("work_order_id") @db.Uuid
+  workOrder            WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  startsAt             DateTime  @map("starts_at") @db.Timestamptz
+  endsAt               DateTime  @map("ends_at") @db.Timestamptz
+  arrivalWindowMinutes Int       @default(120) @map("arrival_window_minutes")
+  crewMemberIds        String[]  @default([]) @map("crew_member_ids") @db.Uuid
+  status               String    @default("SCHEDULED")
+  highlight            String    @default("")
+  notes                String    @default("")
+  confirmedAt          DateTime? @map("confirmed_at") @db.Timestamptz
+  changeRequest        String?   @map("change_request")
+  changeRequestedAt    DateTime? @map("change_requested_at") @db.Timestamptz
+  cancelledAt          DateTime? @map("cancelled_at") @db.Timestamptz
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  version              Int       @default(0)
+  createdBy            String?   @map("created_by") @db.Uuid
+
+  @@index([startsAt])
+  @@index([workOrderId])
+  @@map("visits")
 }

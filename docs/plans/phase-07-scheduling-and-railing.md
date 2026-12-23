@@ -364,6 +364,12 @@ it('instance_settings.scheduling defaults to {}', async () => {
 - [ ] **Step 4: Run** the same command, then the gate → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(api): 0008_scheduling: crew members, blocked time, visits, scheduling settings"`
 
+**Deviations (as built):**
+
+- Extra CHECKs beyond `visits_time_check`: `blocked_time_time_check`, `visits_arrival_window_minutes_check` and `visits_status_check`. Every new FK is `RESTRICT` (a crew member with blocked time cannot be deleted, matching "deactivated, never deleted").
+- `crew_member_ids` has no FK (Postgres arrays cannot reference); the api checks the ids (`400 crewMemberIds.<i>`).
+- `schema.test.ts` has two extra cases: status / arrival-window CHECKs, and blocked-time CHECK + crew `RESTRICT` + unique crew name.
+
 ---
 
 ## Lane A: pure scheduling helpers

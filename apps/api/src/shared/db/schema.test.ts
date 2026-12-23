@@ -179,3 +179,93 @@ describe('schema 0007_jobs_procurement', () => {
     expect(await db.prisma.$transaction((tx) => next(tx, 'WO'))).toBe('WO-000001');
   });
 });
+
+describe('schema 0008_scheduling', () => {
+  async function seedWorkOrder(): Promise<string> {
+    const jobId = await seedJob(db.prisma);
+    const wo = await db.prisma.workOrder.create({
+      data: { jobId, number: `WO-S${String(seq)}`, kind: 'install' },
+    });
+    return wo.id;
+  }
+  const insertVisit = (woId: string, startsAt: string, endsAt: string) =>
+    db.prisma.$executeRaw`INSERT INTO visits (id, work_order_id, starts_at, ends_at, updated_at)
+      VALUES (gen_random_uuid(), ${woId}::uuid, ${startsAt}::timestamptz, ${endsAt}::timestamptz, now())`;
+
+  it('a visit ending before it starts violates visits_time_check', async () => {
+    const wo = await seedWorkOrder();
+    await expect(insertVisit(wo, '2026-12-24T15:00:00Z', '2026-12-24T14:00:00Z')).rejects.toThrow(
+      /visits_time_check/,
+    );
+    await expect(insertVisit(wo, '2026-12-24T15:00:00Z', '2026-12-24T15:00:00Z')).rejects.toThrow(
+      /visits_time_check/,
+    );
+  });
+
+  it('a 16 h 1 min visit violates the check; 16 h is allowed', async () => {
+    const wo = await seedWorkOrder();
+    await expect(insertVisit(wo, '2026-12-24T15:00:00Z', '2026-12-25T07:01:00Z')).rejects.toThrow(
+      /visits_time_check/,
+    );
+    expect(await insertVisit(wo, '2026-12-24T15:00:00Z', '2026-12-25T07:00:00Z')).toBe(1);
+    const v = await db.prisma.visit.findFirstOrThrow({ where: { workOrderId: wo } });
+    expect(v).toMatchObject({
+      status: 'SCHEDULED',
+      arrivalWindowMinutes: 120,
+      crewMemberIds: [],
+      highlight: '',
+      version: 0,
+    });
+  });
+
+  it('a visit status outside the four or an arrival window over 480 is refused', async () => {
+    const workOrderId = await seedWorkOrder();
+    const t = {
+      startsAt: new Date('2026-12-24T15:00:00Z'),
+      endsAt: new Date('2026-12-24T16:00:00Z'),
+    };
+    await expect(
+      db.prisma.visit.create({ data: { workOrderId, ...t, status: 'DONE' } }),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      db.prisma.visit.create({ data: { workOrderId, ...t, arrivalWindowMinutes: 481 } }),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it('deleting a work order with a visit is refused (RESTRICT)', async () => {
+    const workOrderId = await seedWorkOrder();
+    await db.prisma.visit.create({
+      data: {
+        workOrderId,
+        startsAt: new Date('2026-12-24T15:00:00Z'),
+        endsAt: new Date('2026-12-24T16:00:00Z'),
+      },
+    });
+    await expect(db.prisma.workOrder.delete({ where: { id: workOrderId } })).rejects.toThrow(
+      /foreign key/i,
+    );
+  });
+
+  it('blocked time must end after it starts; a crew member in use cannot be deleted', async () => {
+    const crew = await db.prisma.crewMember.create({ data: { name: 'Truck 2', color: '#1c7ed6' } });
+    expect(crew.active).toBe(true);
+    const at = new Date('2026-12-24T15:00:00Z');
+    await expect(
+      db.prisma.blockedTime.create({ data: { crewMemberId: crew.id, startsAt: at, endsAt: at } }),
+    ).rejects.toThrow(/check constraint/);
+    await db.prisma.blockedTime.create({
+      data: { crewMemberId: crew.id, startsAt: at, endsAt: new Date('2026-12-24T16:00:00Z') },
+    });
+    await expect(db.prisma.crewMember.delete({ where: { id: crew.id } })).rejects.toThrow(
+      /foreign key/i,
+    );
+    await expect(
+      db.prisma.crewMember.create({ data: { name: 'Truck 2', color: '#000000' } }),
+    ).rejects.toThrow(/Unique constraint/);
+  });
+
+  it('instance_settings.scheduling defaults to {}', async () => {
+    const settings = await db.prisma.instanceSettings.create({ data: { setupTokenHash: '' } });
+    expect(settings.scheduling).toEqual({});
+  });
+});
