@@ -3,6 +3,8 @@ import {
   PoReceiveSchema,
   PoStatusSchema,
   PurchaseOrderCreateSchema,
+  ReworkFaultSchema,
+  ReworkInputSchema,
   PurchaseOrderUpdateSchema,
   SelfCheckWriteSchema,
   VersionSchema,
@@ -13,6 +15,7 @@ import { z } from 'zod';
 import type { Config } from '../../../config.js';
 import { actorOf, requireSession } from '../../../shared/http/auth-hook.js';
 import type { PurchaseOrderService } from '../application/purchase-orders.js';
+import type { ReworkService } from '../application/reworks.js';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
@@ -20,7 +23,7 @@ const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() }
 /** docs/contracts/procurement.md v1. */
 export function procurementRoutes(
   app: FastifyInstance,
-  { pos, config }: { pos: PurchaseOrderService; config: Config },
+  { pos, reworks, config }: { pos: PurchaseOrderService; reworks: ReworkService; config: Config },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -109,4 +112,17 @@ export function procurementRoutes(
       .header('cache-control', 'private, no-store')
       .send(text);
   });
+
+  r.post(
+    '/api/po-lines/:id/rework',
+    { schema: { params, body: ReworkInputSchema } },
+    async (req, reply) =>
+      reply.code(201).send(await reworks.rework(req.params.id, req.body, actorOf(req, config))),
+  );
+  r.get(
+    '/api/reworks',
+    { schema: { querystring: z.object({ fault: ReworkFaultSchema.optional() }) } },
+    (req) => reworks.list(req.query.fault),
+  );
+  r.get('/api/jobs/:id/costing', { schema: { params } }, (req) => reworks.costing(req.params.id));
 }

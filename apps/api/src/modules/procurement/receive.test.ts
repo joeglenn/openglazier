@@ -1,5 +1,5 @@
 import type { PurchaseOrder } from '@openglazier/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   acceptQuote,
   autoStatus,
@@ -7,10 +7,12 @@ import {
   DESIGN_BODY,
   first,
   sentPo,
-  useProcurementApp,
+  procurementApp,
 } from './procurement.test-support.js';
 
-const ctx = useProcurementApp();
+const ctx = procurementApp();
+beforeAll(ctx.start);
+afterAll(ctx.stop);
 const sent = async (bodies?: readonly (object | null)[]) =>
   sentPo(ctx.api, ctx.db.prisma, await ctx.supplier('Prairie'), bodies);
 const receive = (po: PurchaseOrder, lines: object[], version = po.version) =>

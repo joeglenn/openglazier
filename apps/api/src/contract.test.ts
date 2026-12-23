@@ -85,8 +85,12 @@ import {
   PortalDeclineSchema,
   PortalQuestionSchema,
   PortalQuoteSchema,
+  JobCostingSchema,
   PoSendResultSchema,
   PurchaseOrderSchema,
+  ReworkInputSchema,
+  ReworkListSchema,
+  ReworkSchema,
   PurchaseOrderSummarySchema,
   type PurchaseOrder,
 } from '@openglazier/contracts';
@@ -1563,6 +1567,28 @@ describe('auth-setup contract v1.3', () => {
         404,
         'NOT_FOUND',
       );
+    });
+
+    it('reworks and job costing', async () => {
+      const line = await db.prisma.poLine.findFirstOrThrow({
+        where: { po: { status: 'RECEIVED' } },
+      });
+      const rework = (lineId: string) => ({
+        method: 'POST' as const,
+        url: `/api/po-lines/${lineId}/rework`,
+        route: '/api/po-lines/:id/rework',
+        payload: ReworkInputSchema.parse({ fault: 'supplier', reason: 'Chipped', qty: 1 }),
+        auth,
+      });
+      const r = await ok(rework(line.id), 201, ReworkSchema);
+      const draft = await db.prisma.poLine.findFirstOrThrow({ where: { po: { status: 'DRAFT' } } });
+      await problem(rework(draft.id), 409, 'ILLEGAL_TRANSITION');
+      const list = await ok({ url: '/api/reworks?fault=supplier', auth }, 200, ReworkListSchema);
+      expect(list.reworks.map((x) => x.id)).toContain(r.id);
+      const job = await db.prisma.job.findFirstOrThrow({ where: { number: 'J-PO1' } });
+      const costing = { route: '/api/jobs/:id/costing', auth };
+      await ok({ ...costing, url: `/api/jobs/${job.id}/costing` }, 200, JobCostingSchema);
+      await problem({ ...costing, url: `/api/jobs/${line.id}/costing` }, 404, 'NOT_FOUND');
     });
   });
 

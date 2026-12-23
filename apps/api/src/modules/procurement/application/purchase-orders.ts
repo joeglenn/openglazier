@@ -119,10 +119,14 @@ export async function listPurchaseOrders(
 ): Promise<PurchaseOrderSummary[]> {
   const rows = await db.purchaseOrder.findMany({
     where: {
-      ...(overdue ? overdueWhere(today) : {}),
-      ...(status ? { status } : {}),
-      ...(supplierId ? { supplierId } : {}),
-      ...(jobId ? { jobId } : {}),
+      AND: [
+        overdue ? overdueWhere(today) : {},
+        {
+          ...(status ? { status } : {}),
+          ...(supplierId ? { supplierId } : {}),
+          ...(jobId ? { jobId } : {}),
+        },
+      ],
     },
     include: PO_INCLUDE,
     orderBy: { createdAt: 'desc' },

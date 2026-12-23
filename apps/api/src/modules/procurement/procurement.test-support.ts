@@ -7,7 +7,6 @@ import {
 } from '@openglazier/contracts';
 import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import type { PrismaClient } from '@prisma/client';
-import { afterAll, beforeAll } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import { buildDbTestApp, completeSetup, type Auth, type DbTestApp } from '../../test-app.js';
 import { seedSampleCatalog } from '../catalog/sample-catalog.js';
@@ -28,28 +27,33 @@ export const SHOWER_BODY = {
   input: first(DESIGN_MODULES.shower.templates().filter((x) => x.id === 'door-panel')).input,
 } as const;
 
-/** One app on one database per test file, the owner signed in and the SAMPLE catalogue seeded. */
-export function useProcurementApp() {
+/**
+ * One app on one database per test file, the owner signed in and the SAMPLE catalogue seeded.
+ * The test file wires `start`/`stop` into its own hooks (support files may not import vitest).
+ */
+export function procurementApp() {
   const ctx = {} as {
     db: TestDb;
     t: DbTestApp;
     auth: Auth;
     api: ReturnType<typeof ownerClient>;
     supplier: (name: 'Prairie' | 'Northline') => Promise<string>;
+    start: () => Promise<void>;
+    stop: () => Promise<void>;
   };
-  beforeAll(async () => {
+  ctx.start = async () => {
     ctx.db = await startTestDb();
     ctx.t = await buildDbTestApp(ctx.db);
     ctx.auth = await completeSetup(ctx.t);
     ctx.api = ownerClient(ctx.t, ctx.auth);
     await seedSampleCatalog(ctx.db.prisma);
-    ctx.supplier = async (name) =>
-      (await ctx.db.prisma.supplier.findFirstOrThrow({ where: { name: { contains: name } } })).id;
-  });
-  afterAll(async () => {
+  };
+  ctx.supplier = async (name) =>
+    (await ctx.db.prisma.supplier.findFirstOrThrow({ where: { name: { contains: name } } })).id;
+  ctx.stop = async () => {
     await ctx.t.close();
     await ctx.db.stop();
-  });
+  };
   return ctx;
 }
 

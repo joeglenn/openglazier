@@ -7,6 +7,7 @@ export {
   createPurchaseOrderService,
   type PurchaseOrderService,
 } from './application/purchase-orders.js';
+export { createReworkService, type ReworkService } from './application/reworks.js';
 export { todayIn } from './domain/purchase-order.js';
 export { procurementRoutes } from './interface/routes.js';
 

@@ -1,6 +1,6 @@
 import type { PoSendResult, PurchaseOrder } from '@openglazier/contracts';
 import { TEMPLATE_20x30 } from '@openglazier/core/design-modules';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { overduePurchaseOrders } from './index.js';
 import {
   codeOf,
@@ -8,10 +8,12 @@ import {
   first,
   seedJob,
   TICKED,
-  useProcurementApp,
+  procurementApp,
 } from './procurement.test-support.js';
 
-const ctx = useProcurementApp();
+const ctx = procurementApp();
+beforeAll(ctx.start);
+afterAll(ctx.stop);
 const IN = 8128;
 
 async function draft(bodies: readonly (object | null)[] = [DESIGN_BODY]) {
@@ -198,10 +200,19 @@ describe('send', () => {
     expect(late.overdue).toBe(true);
     const list = await ctx.api.get<{ id: string }[]>('/api/purchase-orders?overdue=true');
     expect(list.map((x) => x.id)).toContain(po.id);
+
     const today = new Date().toISOString().slice(0, 10);
     expect((await overduePurchaseOrders(ctx.db.prisma, today)).map((x) => x.id)).toContain(po.id);
     expect((await overduePurchaseOrders(ctx.db.prisma, yesterday)).map((x) => x.id)).not.toContain(
       po.id,
     );
+    await ctx.api.post(`/api/purchase-orders/${po.id}/receive`, {
+      version: late.version,
+      lines: late.lines.map((l) => ({ lineId: l.id, receivedQty: l.qty })),
+    });
+    const received = await ctx.api.get<{ id: string }[]>(
+      '/api/purchase-orders?overdue=true&status=RECEIVED',
+    );
+    expect(received.map((x) => x.id)).not.toContain(po.id);
   });
 });

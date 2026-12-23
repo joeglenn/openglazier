@@ -3,7 +3,7 @@ import { BpSchema, MoneySchema, Name, withRow } from './catalog.js';
 import { ResultHashSchema } from './design.js';
 
 /**
- * Zod mirror of docs/contracts/procurement.md v1: purchase orders, lines, receipts, reworks and
+ * Zod mirror of docs/contracts/procurement.md v1.1: purchase orders, lines, receipts, reworks and
  * job costing. Routes are relative to `/api`.
  */
 

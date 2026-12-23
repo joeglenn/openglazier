@@ -788,6 +788,17 @@ it('GET /reworks counts by fault', async () => {
 - [ ] **Step 4: Run** the same command + contract + route-table tests → PASS.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(procurement): reworks with fault and a replacement PO, job costing (quoted, ordered, actual)"`
 
+### Deviations (Tasks 9–11, branch `p6-laneC-procurement`)
+
+- The accepted option comes from `sales/application/accepted.ts` (`acceptedOption(db, jobId)`: its item lines plus the frozen `sell` subtotal and `cost`, used by both the PO draft and costing), imported directly rather than through `sales/index.ts`, so a later sales → procurement import (the job's PO list) cannot make a cycle. Likewise `companyBranding` from `sales/application/links.ts`.
+- `shared/errors.ts`: `ValidationError` takes an optional `code` and a `number` status, so `PO_APPROXIMATE_MEASURE` is a 422 with `errors[]` at `lines.<i>`; `ConflictError` gains the `PO_LOCKED` code.
+- An item without a design is one `other` line at $0 whatever `kinds`; a supplier without an active book gets lines at $0.
+- Send checks a changed `resultHash` first, then error diagnostics, then approximate measures. Acknowledge takes `{ version }` only (`expectedAt` moves through `PUT /purchase-orders/:id`, which stays open after sending).
+- Receive locks the row (`FOR UPDATE`); a receive that changes nothing is a `200` no-op whatever its version (so the plan's concurrent-receive test passes without retry), and a `RECEIVED` PO still takes actual-cost corrections. Refresh answers `422 PO_LINE_STALE` when the line has no design or the design lost that panel/SKU; a rework above the line's `qty` is `400`. `POST /po-lines/:id/rework` returns `201 Rework` (the contract), not `{ rework, po }`.
+- PO DXF panels are relabelled `L<line no.> <panelId>`, so two designs' `p1` stay apart. Drawings and the DXF use the SYNTHETIC generic cutouts, as the design context does (`shortcut:` in the service).
+- `todayIn(tz, now)` is exported from `procurement/index.ts` for the dashboard. Its test avoids 06:30Z: the bundled tzdata gives `America/Edmonton` UTC−6 in December 2026, so Task 8's "23:30 local at 06:30Z" example is 00:30 the next day there.
+- procurement.md is v1.1 with these choices.
+
 ---
 
 ## Lane D: web workflow

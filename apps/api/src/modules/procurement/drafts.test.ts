@@ -1,6 +1,6 @@
 import type { PurchaseOrder } from '@openglazier/contracts';
 import { Money } from '@openglazier/core/units';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   acceptQuote,
   codeOf,
@@ -10,10 +10,12 @@ import {
   seedJob,
   SHOWER_BODY,
   TICKED,
-  useProcurementApp,
+  procurementApp,
 } from './procurement.test-support.js';
 
-const ctx = useProcurementApp();
+const ctx = procurementApp();
+beforeAll(ctx.start);
+afterAll(ctx.stop);
 const createPo = async (jobId: string, body: object) =>
   ctx.api.post<PurchaseOrder>(`/api/jobs/${jobId}/purchase-orders`, body);
 

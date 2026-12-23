@@ -28,7 +28,11 @@ import {
   leadsRoutes,
 } from './modules/crm/index.js';
 import { createDiaryService, diaryRoutes } from './modules/diary/index.js';
-import { createPurchaseOrderService, procurementRoutes } from './modules/procurement/index.js';
+import {
+  createPurchaseOrderService,
+  createReworkService,
+  procurementRoutes,
+} from './modules/procurement/index.js';
 import {
   createJobService,
   createPortalService,
@@ -163,6 +167,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       storage,
       pdf: deps.pdf,
     }),
+    reworks: createReworkService(prisma),
     config,
   });
   return app;
