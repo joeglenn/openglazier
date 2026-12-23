@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Zod mirror of docs/contracts/auth-setup.md v1.2. Routes are relative to `/api` unless noted. */
+/** Zod mirror of docs/contracts/auth-setup.md v1.3. Routes are relative to `/api` unless noted. */
 
 export const PASSWORD_MIN_LENGTH = 12;
 export const DEFAULT_TIMEZONE = 'America/Edmonton';
@@ -144,6 +144,12 @@ export const AuthErrorCode = {
   TOTP_REQUIRED: 'TOTP_REQUIRED',
   TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',
   HTTPS_REQUIRED: 'HTTPS_REQUIRED',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  CSRF_FAILED: 'CSRF_FAILED',
+  ORIGIN_MISMATCH: 'ORIGIN_MISMATCH',
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  CONFLICT: 'CONFLICT',
+  REQUEST_REJECTED: 'REQUEST_REJECTED',
 } as const;
 
 export type Units = z.infer<typeof UnitsSchema>;

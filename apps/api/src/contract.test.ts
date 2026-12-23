@@ -1,0 +1,321 @@
+import {
+  CompanySettingsSchema,
+  CompanySettingsUpdateSchema,
+  DomainCheckRequestSchema,
+  DomainCheckResponseSchema,
+  DomainUpdateSchema,
+  HealthSchema,
+  InstanceSettingsSchema,
+  LoginRequestSchema,
+  LogoResponseSchema,
+  MeSchema,
+  PasswordChangeSchema,
+  ProblemSchema,
+  ReadySchema,
+  SessionResponseSchema,
+  SetupRequestSchema,
+  SetupStatusSchema,
+  TotpConfirmSchema,
+  TotpDisableSchema,
+  TotpEnrollSchema,
+} from '@openglazier/contracts';
+import { Secret, TOTP } from 'otpauth';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import { createSessionStore } from './modules/account/sessions.js';
+import { createSetupService } from './modules/account/setup.service.js';
+import { startTestDb, type TestDb } from './shared/db/test-db.js';
+import { OWNER, authOf, buildDbTestApp, type Auth, type DbTestApp } from './test-app.js';
+
+/**
+ * docs/contracts/auth-setup.md v1.3 against the real api: every request is built with the
+ * contract's request schema and every answer is parsed with its response schema.
+ */
+let db: TestDb;
+let t: DbTestApp;
+let auth: Auth;
+const hit = new Set<string>();
+
+beforeAll(async () => {
+  db = await startTestDb();
+  t = await buildDbTestApp(db);
+});
+afterAll(async () => {
+  await t.close();
+  await db.stop();
+});
+
+interface Call {
+  method?: 'GET' | 'POST' | 'PUT';
+  url: string;
+  route?: string;
+  payload?: unknown;
+  headers?: Record<string, string>;
+  auth?: Auth | undefined;
+}
+
+async function call({ method = 'GET', url, route, payload, headers = {}, auth: a }: Call) {
+  hit.add(`${method} ${route ?? url.split('?')[0] ?? ''}`);
+  const res = await t.app.inject({
+    method,
+    url,
+    ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }),
+    headers: { ...a?.headers, ...headers },
+    ...(a ? { cookies: a.cookies } : {}),
+  });
+  return res;
+}
+
+async function ok<S extends z.ZodType>(c: Call, status: number, schema: S): Promise<z.output<S>> {
+  const res = await call(c);
+  expect([c.url, res.statusCode]).toEqual([c.url, status]);
+  return schema.parse(res.json());
+}
+
+async function noContent(c: Call) {
+  const res = await call(c);
+  expect([c.url, res.statusCode, res.body]).toEqual([c.url, 204, '']);
+  return res;
+}
+
+async function problem(c: Call, status: number, code: string) {
+  const res = await call(c);
+  expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+  const p = ProblemSchema.parse(res.json());
+  expect([c.url, p.status, p.code]).toEqual([c.url, status, code]);
+  return res;
+}
+
+const code = (secret: string) => new TOTP({ secret: Secret.fromBase32(secret) }).generate();
+
+describe('auth-setup contract v1.3', () => {
+  it('setup', async () => {
+    await ok({ url: '/healthz' }, 200, HealthSchema);
+    await ok({ url: '/readyz' }, 200, ReadySchema);
+    expect(await ok({ url: '/api/setup/status' }, 200, SetupStatusSchema)).toEqual({
+      configured: false,
+    });
+    await problem({ url: '/api/auth/me' }, 409, 'SETUP_REQUIRED');
+
+    const setupToken =
+      (await createSetupService(
+        db.prisma,
+        createSessionStore(db.prisma),
+        () => new Date(),
+      ).ensureSetupToken()) ?? '';
+    const body = SetupRequestSchema.parse({
+      setupToken,
+      owner: OWNER,
+      company: { name: 'Example Glass Co' },
+    });
+    await problem(
+      { method: 'POST', url: '/api/setup', payload: { ...body, setupToken: 'x' } },
+      403,
+      'INVALID_SETUP_TOKEN',
+    );
+    await problem(
+      {
+        method: 'POST',
+        url: '/api/setup',
+        payload: { ...body, owner: { ...OWNER, password: 'short' } },
+      },
+      400,
+      'VALIDATION_FAILED',
+    );
+    await problem(
+      {
+        method: 'POST',
+        url: '/api/setup',
+        payload: body,
+        headers: { origin: 'https://evil.example' },
+      },
+      403,
+      'ORIGIN_MISMATCH',
+    );
+    await problem(
+      {
+        method: 'POST',
+        url: '/api/setup',
+        payload: body,
+        headers: { 'x-forwarded-for': '8.8.8.8' },
+      },
+      403,
+      'HTTPS_REQUIRED',
+    );
+    const res = await call({ method: 'POST', url: '/api/setup', payload: body });
+    expect(SessionResponseSchema.parse(res.json())).toEqual({ email: OWNER.email });
+    expect(res.statusCode).toBe(201);
+    auth = authOf(res);
+    await problem({ method: 'POST', url: '/api/setup', payload: body }, 409, 'ALREADY_CONFIGURED');
+  });
+
+  it('auth', async () => {
+    const login = (password: string, totp?: string) =>
+      call({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: LoginRequestSchema.parse({
+          email: OWNER.email,
+          password,
+          ...(totp ? { totp } : {}),
+        }),
+      });
+    await problem({ url: '/api/auth/me' }, 401, 'UNAUTHENTICATED');
+    expect(await ok({ url: '/api/auth/me', auth }, 200, MeSchema)).toEqual({
+      email: OWNER.email,
+      totpEnabled: false,
+    });
+    await problem(
+      {
+        method: 'POST',
+        url: '/api/auth/logout',
+        auth: { ...auth, headers: { 'x-csrf-token': '' } },
+      },
+      403,
+      'CSRF_FAILED',
+    );
+
+    const wrong = PasswordChangeSchema.parse({
+      currentPassword: 'wrong-password!',
+      newPassword: OWNER.password,
+    });
+    const p = ProblemSchema.parse(
+      (
+        await problem(
+          { method: 'POST', url: '/api/auth/password', payload: wrong, auth },
+          400,
+          'VALIDATION_FAILED',
+        )
+      ).json(),
+    );
+    expect(p.errors.map((e) => e.path)).toEqual(['currentPassword']);
+    const changed = await noContent({
+      method: 'POST',
+      url: '/api/auth/password',
+      payload: PasswordChangeSchema.parse({
+        currentPassword: OWNER.password,
+        newPassword: OWNER.password,
+      }),
+      auth,
+    });
+    auth = authOf(changed);
+
+    const { secret } = await ok(
+      { method: 'POST', url: '/api/auth/totp/enroll', auth },
+      200,
+      TotpEnrollSchema,
+    );
+    await problem(
+      {
+        method: 'POST',
+        url: '/api/auth/totp/confirm',
+        payload: TotpConfirmSchema.parse({ code: '000000' }),
+        auth,
+      },
+      400,
+      'VALIDATION_FAILED',
+    );
+    await noContent({
+      method: 'POST',
+      url: '/api/auth/totp/confirm',
+      payload: TotpConfirmSchema.parse({ code: code(secret) }),
+      auth,
+    });
+    await problem({ method: 'POST', url: '/api/auth/totp/enroll', auth }, 409, 'CONFLICT');
+
+    const bare = await login(OWNER.password);
+    expect(ProblemSchema.parse(bare.json()).code).toBe('TOTP_REQUIRED');
+    await noContent({
+      method: 'POST',
+      url: '/api/auth/totp/disable',
+      payload: TotpDisableSchema.parse({ password: OWNER.password }),
+      auth,
+    });
+
+    await db.prisma.loginAttempt.deleteMany(); // the TOTP_REQUIRED try above counted too
+    for (let i = 0; i < 5; i++)
+      expect(ProblemSchema.parse((await login('wrong-password!')).json()).code).toBe(
+        'INVALID_CREDENTIALS',
+      );
+    const locked = await login(OWNER.password);
+    expect(ProblemSchema.parse(locked.json()).code).toBe('TOO_MANY_ATTEMPTS');
+    expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
+    await db.prisma.loginAttempt.deleteMany();
+    const fresh = await login(OWNER.password);
+    expect(SessionResponseSchema.parse(fresh.json())).toEqual({ email: OWNER.email });
+    const out = await noContent({ method: 'POST', url: '/api/auth/logout', auth: authOf(fresh) });
+    expect(out.cookies.map((c) => c.name).sort()).toEqual(['og_csrf', 'og_session']);
+  });
+
+  it('settings', async () => {
+    await ok({ url: '/api/settings/company', auth }, 200, CompanySettingsSchema);
+    const update = CompanySettingsUpdateSchema.parse({
+      name: 'Example Glass Co',
+      units: 'metric',
+      currency: 'CAD',
+      timezone: 'America/Edmonton',
+    });
+    expect(
+      await ok(
+        { method: 'PUT', url: '/api/settings/company', payload: update, auth },
+        200,
+        CompanySettingsSchema,
+      ),
+    ).toEqual(update);
+
+    const boundary = 'b';
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    const form = (bytes: Buffer) =>
+      Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="logo.png"\r\nContent-Type: image/png\r\n\r\n`,
+        ),
+        bytes,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]);
+    const logo = (bytes: Buffer) => ({
+      method: 'PUT' as const,
+      url: '/api/settings/company/logo',
+      payload: form(bytes),
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      auth,
+    });
+    const { logoUrl } = await ok(logo(png), 200, LogoResponseSchema);
+    await problem(logo(Buffer.from('<svg/>')), 400, 'VALIDATION_FAILED');
+    await problem(logo(Buffer.alloc(2 * 1024 * 1024 + 1)), 413, 'REQUEST_REJECTED');
+    expect((await call({ url: logoUrl, route: '/api/files/:key' })).statusCode).toBe(200);
+
+    await ok({ url: '/api/settings/instance', auth }, 200, InstanceSettingsSchema);
+    await ok(
+      {
+        method: 'POST',
+        url: '/api/settings/domain/check',
+        payload: DomainCheckRequestSchema.parse({ domain: 'shop.example.com' }),
+        auth,
+      },
+      200,
+      DomainCheckResponseSchema,
+    );
+    expect(
+      await ok(
+        {
+          method: 'PUT',
+          url: '/api/settings/domain',
+          payload: DomainUpdateSchema.parse({ domain: 'shop.example.com' }),
+          auth,
+        },
+        200,
+        InstanceSettingsSchema,
+      ),
+    ).toEqual({ domain: 'shop.example.com', publicBaseUrl: 'https://shop.example.com' });
+    expect((await call({ url: '/internal/tls-allowed?domain=shop.example.com' })).statusCode).toBe(
+      200,
+    );
+  });
+
+  it('covers every route the api registers', () => {
+    const routes = t.routes.filter((r) => r.method !== 'HEAD').map((r) => `${r.method} ${r.url}`);
+    expect([...hit].filter((h) => !routes.includes(h))).toEqual([]);
+    expect(routes.filter((r) => !hit.has(r))).toEqual([]);
+  });
+});

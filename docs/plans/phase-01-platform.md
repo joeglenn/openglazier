@@ -886,6 +886,8 @@ Expected: FAIL, modules not found.
 
 Run: the same command as Step 2. Expected: PASS.
 
+> Note (p1b): Codes follow the web client and contract v1.3: `401 UNAUTHENTICATED` (not `UNAUTHORIZED`) and `403 CSRF_FAILED` (not `CSRF_MISMATCH`). The CSRF token is `sha256("og_csrf:" + token)`, so it is tied to the session and nothing extra is stored. `create` also takes `now`, from the injected clock. `DEFAULT_PLAIN_HTTP_CLIENTS` moved from `config.ts` to `client-ip.ts`. `buildApp` is now sync and its routes load on `ready()`, so the route-table test can add an `onRoute` hook first. `createServer(log)` is the core without auth, used by the error-path tests. `PUBLIC_ROUTES` gains its entries as Tasks 11–15 add the routes. The hourly sweep also deletes stale `login_attempts`.
+
 - [ ] **Step 5: Commit**
 
 ```bash
@@ -967,6 +969,8 @@ Expected: FAIL, modules not found.
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: the same command as Step 2. Expected: PASS.
+
+> Note (p1b): `packages/contracts/src/auth-setup.ts` already existed (the web-shell merge) and is used as is. Migration `0002_setup_token_expiry` adds `setup_token_expires_at`: a token is valid for 24 h, each boot or CLI call issues a new one, and setup clears it. The HTTPS rule covers `POST /api/setup` too, and a bad `Origin` is `403 ORIGIN_MISMATCH`. The `SETUP_REQUIRED` check moved into Task 12's commit, once `/api/auth/me` exists. argon2id uses the OWASP minimum (19 MiB, t=2, p=1).
 
 - [ ] **Step 5: Commit**
 
@@ -1058,6 +1062,8 @@ Expected: FAIL, routes not found (404).
 
 Run: the same command as Step 2. Expected: PASS.
 
+> Note (p1b): `LoginThrottle` is `hit(keys, now)` plus `reset(keys)`, not `check` and `fail`. `hit` counts the attempt with one atomic upsert per key and then decides, so parallel guesses cannot all pass a read-then-write check. Because of that, every attempt counts, `TOTP_REQUIRED` included. A login also rotates the session: the cookie sent with it is destroyed.
+
 - [ ] **Step 5: Commit**
 
 ```bash
@@ -1109,6 +1115,8 @@ Expected: FAIL.
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: the same command as Step 2. Expected: PASS.
+
+> Note (p1b): `seal` returns bytes (`Uint8Array`) for the BYTEA column, not a string. In Settings, a wrong current password, wrong TOTP code or wrong disable password is `400 VALIDATION_FAILED` with a field path, not `401` (web client, contract v1.3). A password change answers with new cookies. `reset-password` also clears `login_attempts`. Enroll while TOTP is on, or confirm without an enroll, is `409 CONFLICT`. The confirm code claims its step too, so it cannot be replayed to log in.
 
 - [ ] **Step 5: Commit**
 
@@ -1183,6 +1191,8 @@ Expected: FAIL.
 
 Run: the same command as Step 2. Expected: PASS.
 
+> Note (p1b): A logo that is not PNG/JPEG by its magic bytes is `400` at path `file` (not `415`). Over 2 MB is `413 REQUEST_REJECTED`, from `@fastify/multipart` limits. `logoUrl` is a signed `/api/files/:key` link (7 days), served by a new public `GET /api/files/:key`. The storage HMAC key is `HKDF(APP_ENCRYPTION_KEY, "openglazier:storage-url")`. The domain routes normalise what is typed instead of using the contract's strict `DomainSchema`. `DnsLookup` and its `node:dns` adapter live in `domain-name.ts`. `SERVER_PUBLIC_IPS` is in `Config.serverPublicIps`. The audit test is in Task 15's commit.
+
 - [ ] **Step 5: Commit**
 
 ```bash
@@ -1250,6 +1260,8 @@ Expected: FAIL.
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: the same command as Step 2. Expected: PASS.
+
+> Note (p1b): `audit()` also takes `actorId`, and `diff` is a JSON object. It is called for company, logo, domain, password (CLI included, with `actorId: null`) and TOTP changes. `/readyz` returns `{ db, storage, pdf }` per contract v1.2+, with `pdf: 'ok'` (a `shortcut:` until Phase 5). `apps/api/src/contract.test.ts` runs the contract's zod schemas against every route.
 
 - [ ] **Step 5: Commit**
 
