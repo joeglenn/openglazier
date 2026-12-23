@@ -56,6 +56,6 @@ test('every shower, flat-glass, entrance and railing template solves in the brow
     },
     `/@fs${fileURLToPath(new URL('index.ts', MODULES))}`,
   );
-  expect(Object.values(hashes).map((h) => Object.keys(h).length)).toEqual([8, 9, 6, 5]);
+  expect(Object.values(hashes).map((h) => Object.keys(h).length)).toEqual([9, 9, 6, 5]);
   expect(hashes).toEqual(GOLDEN);
 });

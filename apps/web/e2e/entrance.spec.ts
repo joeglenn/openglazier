@@ -29,7 +29,7 @@ test('door, 2 sidelites and a transom: the hand-calc cut list, 3D, and the door 
   await shot(page, 'entrance-exit');
 
   await page.getByLabel('Design name').fill('Lobby entrance');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/designs\/entrance\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
   const [download] = await Promise.all([

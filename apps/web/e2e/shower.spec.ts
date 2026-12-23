@@ -30,7 +30,7 @@ const frames = (page: Page) =>
   );
 /** The first save opens the design at its own url, where there is no template picker. */
 const saveNew = async (page: Page) => {
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/designs\/shower\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('combobox', { name: 'Template' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
@@ -213,7 +213,7 @@ test('save creates then updates the design; the server agrees with the browser; 
   await (await field(page, 'Door', 'Door width')).fill('26');
   await expect(row(page, 'd1 (door)')).toContainText('26"');
   await expect(page.getByText('As of the last save; save to update it.')).toBeVisible();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
   await expect(page.getByText(/Developer warning/)).toHaveCount(0); // clientHashMatches: true
 
