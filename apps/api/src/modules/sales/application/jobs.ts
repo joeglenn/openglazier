@@ -1,10 +1,13 @@
 import {
   ItemFieldSchema,
+  jobStatus,
   type Job,
+  type JobAutoStatus,
   type JobDetail,
   type JobInput,
   type JobItem,
   type JobItemInput,
+  type JobProgress,
 } from '@openglazier/contracts';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { likeText, type Tx } from '../../../shared/db/prisma.js';
@@ -12,29 +15,49 @@ import { ConflictError, NotFoundError, fieldError } from '../../../shared/errors
 import { next } from '../../account/numbering.js';
 import { dbConflicts } from '../../catalog/service.js';
 import { addEntry } from '../../diary/index.js';
+import { jobProgress } from '../infrastructure/progress.repo.js';
 
 const JOB_INCLUDE = {
   customer: { select: { name: true } },
   site: { select: { address: true } },
+  customStatus: { select: { id: true, name: true, color: true } },
 } as const;
 type JobRow = Prisma.JobGetPayload<{ include: typeof JOB_INCLUDE }>;
 
 const ITEM_INCLUDE = { design: { select: { resultHash: true } } } as const;
 type ItemRow = Prisma.JobItemGetPayload<{ include: typeof ITEM_INCLUDE }>;
 
-export const jobDto = (j: JobRow): Job => ({
-  id: j.id,
-  version: j.version,
-  number: j.number,
-  customerId: j.customerId,
-  customerName: j.customer.name,
-  siteId: j.siteId,
-  siteAddress: j.site?.address ?? null,
-  title: j.title,
-  location: j.location,
-  createdAt: j.createdAt.toISOString(),
-  closedAt: j.closedAt?.toISOString() ?? null,
-});
+export const jobDto = (j: JobRow, progress: JobProgress): Job => {
+  const { status: auto, since } = jobStatus(progress);
+  return {
+    id: j.id,
+    version: j.version,
+    number: j.number,
+    customerId: j.customerId,
+    customerName: j.customer.name,
+    siteId: j.siteId,
+    siteAddress: j.site?.address ?? null,
+    title: j.title,
+    location: j.location,
+    createdAt: j.createdAt.toISOString(),
+    closedAt: j.closedAt?.toISOString() ?? null,
+    status: { auto, since, custom: j.customStatus },
+    customStatusId: j.customStatusId,
+  };
+};
+
+/** Every job of `rows` has a `v_job_progress` row (the view selects from jobs). */
+async function withStatus(db: Tx | PrismaClient, rows: readonly JobRow[]) {
+  const progress = await jobProgress(
+    db,
+    rows.map((j) => j.id),
+  );
+  return rows.map((j) => {
+    const p = progress.get(j.id);
+    if (p === undefined) throw new NotFoundError('Job', j.id);
+    return { job: jobDto(j, p), progress: p };
+  });
+}
 
 const itemDto = (i: ItemRow): JobItem => ({
   id: i.id,
@@ -52,7 +75,9 @@ const itemDto = (i: ItemRow): JobItem => ({
 const staleJob = (entity: string) =>
   new ConflictError(`This ${entity} was changed on another device. Reload it to see the latest.`);
 
-async function checkParties(tx: Tx, j: JobInput): Promise<void> {
+type PartiesInput = Omit<JobInput, 'customStatusId'> & Partial<Pick<JobInput, 'customStatusId'>>;
+
+async function checkParties(tx: Tx, j: PartiesInput): Promise<void> {
   if ((await tx.customer.count({ where: { id: j.customerId } })) === 0) {
     throw new NotFoundError('Customer', j.customerId);
   }
@@ -60,12 +85,16 @@ async function checkParties(tx: Tx, j: JobInput): Promise<void> {
     const site = await tx.site.count({ where: { id: j.siteId, customerId: j.customerId } });
     if (site === 0) throw fieldError('siteId', 'Choose a site of this customer');
   }
+  const custom = j.customStatusId ?? null;
+  if (custom !== null && (await tx.customStatus.count({ where: { id: custom } })) === 0) {
+    throw fieldError('customStatusId', 'Choose one of your custom statuses');
+  }
 }
 
 /** For lead conversion (crm) and `POST /jobs`: runs in the caller's transaction. */
 export async function createJob(
   tx: Tx,
-  { actorId, ...j }: JobInput & { actorId: string | null },
+  { actorId, ...j }: PartiesInput & { actorId: string | null },
 ): Promise<{ id: string; number: string }> {
   await checkParties(tx, j);
   const number = await next(tx, 'JOB');
@@ -117,7 +146,11 @@ async function checkItem(prisma: PrismaClient, i: JobItemInput): Promise<void> {
 }
 
 export interface JobService {
-  list(f: { q?: string | undefined; customerId?: string | undefined }): Promise<Job[]>;
+  list(f: {
+    q?: string | undefined;
+    customerId?: string | undefined;
+    status?: JobAutoStatus | undefined;
+  }): Promise<Job[]>;
   get(id: string): Promise<JobDetail>;
   create(input: JobInput, actorId: string): Promise<Job>;
   update(id: string, version: number, input: JobInput): Promise<Job>;
@@ -136,13 +169,18 @@ export function createJobService(
     if (j === null) throw new NotFoundError('Job', id);
     return j;
   };
+  const jobWithStatus = async (id: string) => {
+    const [found] = await withStatus(prisma, [await findJob(id)]);
+    if (found === undefined) throw new NotFoundError('Job', id);
+    return found;
+  };
   const findItem = async (id: string) => {
     const i = await prisma.jobItem.findUnique({ where: { id }, include: ITEM_INCLUDE });
     if (i === null) throw new NotFoundError('Job item', id);
     return i;
   };
   return {
-    async list({ q, customerId }) {
+    async list({ q, customerId, status }) {
       const text = { contains: likeText(q ?? ''), mode: 'insensitive' } as const;
       const rows = await prisma.job.findMany({
         where: {
@@ -153,22 +191,25 @@ export function createJobService(
         // Numbers are gapless and zero-padded, so this is creation order.
         orderBy: { number: 'desc' },
       });
-      return rows.map(jobDto);
+      // shortcut: filters in memory, move to SQL when jobs pass a few thousand.
+      return (await withStatus(prisma, rows))
+        .map((r) => r.job)
+        .filter((j) => status === undefined || j.status.auto === status);
     },
 
     async get(id) {
-      const j = await findJob(id);
+      const { job, progress } = await jobWithStatus(id);
       const items = await prisma.jobItem.findMany({
         where: { jobId: id },
         include: ITEM_INCLUDE,
         orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
       });
-      return { ...jobDto(j), items: items.map(itemDto), quotes: await quoteSummaries(id) };
+      return { ...job, progress, items: items.map(itemDto), quotes: await quoteSummaries(id) };
     },
 
     async create(input, actorId) {
       const { id } = await prisma.$transaction((tx) => createJob(tx, { ...input, actorId }));
-      return jobDto(await findJob(id));
+      return (await jobWithStatus(id)).job;
     },
 
     async update(id, version, input) {
@@ -179,9 +220,9 @@ export function createJobService(
           data: { ...input, version: { increment: 1 } },
         });
       });
-      const j = await findJob(id);
+      const { job } = await jobWithStatus(id);
       if (count === 0) throw staleJob('job');
-      return jobDto(j);
+      return job;
     },
 
     async addItem(jobId, input) {

@@ -1,4 +1,6 @@
 import {
+  CustomStatusInputSchema,
+  JobAutoStatusSchema,
   JobInputSchema,
   JobItemInputSchema,
   LineCreateSchema,
@@ -17,8 +19,10 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Config } from '../../../config.js';
 import { actorOf, clientOf, requireSession } from '../../../shared/http/auth-hook.js';
+import { crudRoutes } from '../../catalog/routes.js';
 import type { JobService } from '../application/jobs.js';
 import type { QuoteService } from '../application/quotes.js';
+import type { StatusService } from '../application/statuses.js';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
@@ -31,7 +35,12 @@ export const originOf = (req: FastifyRequest, config: Config): string =>
 /** docs/contracts/sales.md v1: the owner's routes. */
 export function salesRoutes(
   app: FastifyInstance,
-  { jobs, quotes, config }: { jobs: JobService; quotes: QuoteService; config: Config },
+  {
+    jobs,
+    quotes,
+    statuses,
+    config,
+  }: { jobs: JobService; quotes: QuoteService; statuses: StatusService; config: Config },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -39,7 +48,11 @@ export function salesRoutes(
     '/api/jobs',
     {
       schema: {
-        querystring: z.object({ q: z.string().optional(), customerId: z.uuid().optional() }),
+        querystring: z.object({
+          q: z.string().optional(),
+          customerId: z.uuid().optional(),
+          status: JobAutoStatusSchema.optional(),
+        }),
       },
     },
     (req) => jobs.list(req.query),
@@ -52,6 +65,8 @@ export function salesRoutes(
     const { version, ...input } = req.body;
     return jobs.update(req.params.id, version, input);
   });
+
+  crudRoutes(app, '/api/custom-statuses', CustomStatusInputSchema, statuses);
 
   r.post(
     '/api/jobs/:id/items',

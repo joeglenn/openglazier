@@ -69,6 +69,8 @@ import {
   JobItemInputSchema,
   JobItemSchema,
   JobSchema,
+  CustomStatusInputSchema,
+  CustomStatusSchema,
   LineCreateSchema,
   LineUpdateSchema,
   OptionWriteSchema,
@@ -1345,6 +1347,99 @@ describe('auth-setup contract v1.3', () => {
         DiaryEntrySchema.array(),
       );
       expect(found.map((e) => e.id)).toEqual([note.id]);
+    });
+  });
+
+  describe('sales contract v1.1: custom statuses and the job status', () => {
+    it('custom-status CRUD; a job carries status and customStatusId; GET /jobs?status=', async () => {
+      const route = '/api/custom-statuses';
+      const s = await ok(
+        {
+          method: 'POST',
+          url: route,
+          payload: CustomStatusInputSchema.parse({ name: 'Waiting on builder', color: '#aa5500' }),
+          auth,
+        },
+        201,
+        CustomStatusSchema,
+      );
+      await problem(
+        {
+          method: 'POST',
+          url: route,
+          payload: { name: 'Waiting on builder', color: '#aa5500' },
+          auth,
+        },
+        400,
+        'VALIDATION_FAILED',
+      );
+      await ok({ url: route, auth }, 200, CustomStatusSchema.array());
+      const put = {
+        method: 'PUT' as const,
+        url: `${route}/${s.id}`,
+        route: `${route}/:id`,
+        payload: { name: 'On hold', color: '#112233', sort: 1, version: 0 },
+        auth,
+      };
+      await ok(put, 200, CustomStatusSchema);
+      await problem(put, 409, 'CONFLICT');
+
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Status Contract', type: 'residential' },
+      });
+      const job = await ok(
+        {
+          method: 'POST',
+          url: '/api/jobs',
+          payload: JobInputSchema.parse({
+            customerId: customer.id,
+            title: 'x',
+            customStatusId: s.id,
+          }),
+          auth,
+        },
+        201,
+        JobSchema,
+      );
+      expect(job.status).toEqual({
+        auto: 'NEW',
+        since: job.createdAt,
+        custom: { id: s.id, name: 'On hold', color: '#112233' },
+      });
+      await problem(
+        {
+          method: 'PUT',
+          url: `/api/jobs/${job.id}`,
+          route: '/api/jobs/:id',
+          payload: { customerId: customer.id, title: 'x', customStatusId: customer.id, version: 0 },
+          auth,
+        },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const byStatus = await ok(
+        { url: '/api/jobs?status=NEW', route: '/api/jobs', auth },
+        200,
+        JobSchema.array(),
+      );
+      expect(byStatus.map((j) => j.id)).toContain(job.id);
+      await problem(
+        { url: '/api/jobs?status=LOST', route: '/api/jobs', auth },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const detail = await ok(
+        { url: `/api/jobs/${job.id}`, route: '/api/jobs/:id', auth },
+        200,
+        JobDetailSchema,
+      );
+      expect(detail.progress.createdAt).toBe(job.createdAt);
+      await noContent({ method: 'DELETE', url: `${route}/${s.id}`, route: `${route}/:id`, auth });
+      await problem(
+        { method: 'DELETE', url: `${route}/${s.id}`, route: `${route}/:id`, auth },
+        404,
+        'NOT_FOUND',
+      );
     });
   });
 

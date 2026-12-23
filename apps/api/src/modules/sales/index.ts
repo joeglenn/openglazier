@@ -3,6 +3,7 @@ export { createJob, createJobService, type JobService } from './application/jobs
 export { createQuoteService, expireQuotes, type QuoteService } from './application/quotes.js';
 export { toPriceOptions } from './domain/quote.js';
 export { readSettings as readQuotingSettings } from './infrastructure/quote.repo.js';
+export { createStatusService } from './application/statuses.js';
 export { salesRoutes } from './interface/routes.js';
 export { createPortalService } from './application/portal.js';
 export { portalRoutes } from './interface/portal.routes.js';

@@ -91,7 +91,7 @@ export const JobInputSchema = z.object({
   siteId: Id.nullable().default(null),
   title: Name,
   location: z.string().nullable().default(null),
-  // TODO(Task 5): `customStatusId: Id.nullable().default(null)`, with the jobs service checking it exists.
+  customStatusId: Id.nullable().default(null),
 });
 export const JobSchema = z.object({
   id: Id,
@@ -105,9 +105,8 @@ export const JobSchema = z.object({
   location: z.string().nullable(),
   createdAt: Timestamp,
   closedAt: Timestamp.nullable(),
-  // TODO(Task 5): required once the jobs service returns them.
-  status: JobStatusViewSchema.optional(),
-  customStatusId: Id.nullable().optional(),
+  status: JobStatusViewSchema,
+  customStatusId: Id.nullable(),
 });
 
 export const JobItemInputSchema = z.object({
@@ -311,11 +310,11 @@ export const WorkOrderSchema = withRow(WorkOrderInputSchema).extend({
 export const JobDetailSchema = JobSchema.extend({
   items: z.array(JobItemSchema),
   quotes: z.array(QuoteSummarySchema),
-  // TODO(Task 5): required once the jobs service returns them.
+  progress: JobProgressSchema,
+  // TODO(Task 6/7/8): required once tasks, work orders and purchase orders are returned.
   tasks: z.array(TaskSchema).optional(),
   workOrders: z.array(WorkOrderSchema).optional(),
   purchaseOrders: z.array(PurchaseOrderSummarySchema).optional(),
-  progress: JobProgressSchema.optional(),
 });
 
 // Quote write bodies: every one carries the quote's `version`.
