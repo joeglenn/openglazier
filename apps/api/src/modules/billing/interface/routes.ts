@@ -1,0 +1,67 @@
+import {
+  BillingSettingsSchema,
+  CreditNoteCreateSchema,
+  InvoiceCreateSchema,
+  InvoiceListQuerySchema,
+  InvoiceUpdateSchema,
+  IssueSchema,
+} from '@openglazier/contracts';
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import type { Config } from '../../../config.js';
+import { actorOf } from '../../../shared/http/auth-hook.js';
+import { originOf, sendPdf } from '../../sales/index.js';
+import type { InvoiceService } from '../application/invoices.js';
+
+const params = z.object({ id: z.uuid() });
+const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
+
+/** docs/contracts/billing.md v1: the owner's routes. */
+export function billingRoutes(
+  app: FastifyInstance,
+  { invoices, config }: { invoices: InvoiceService; config: Config },
+): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get('/api/invoices', { schema: { querystring: InvoiceListQuerySchema } }, (req) =>
+    invoices.list(req.query),
+  );
+  r.get('/api/jobs/:id/invoices', { schema: { params } }, (req) => invoices.forJob(req.params.id));
+  r.post(
+    '/api/jobs/:id/invoices',
+    { schema: { params, body: InvoiceCreateSchema } },
+    async (req, reply) => reply.code(201).send(await invoices.create(req.params.id, req.body)),
+  );
+  r.get('/api/invoices/:id', { schema: { params } }, (req) => invoices.get(req.params.id));
+  r.put('/api/invoices/:id', { schema: { params, body: InvoiceUpdateSchema } }, (req) =>
+    invoices.update(req.params.id, req.body),
+  );
+  r.delete(
+    '/api/invoices/:id',
+    { schema: { params, querystring: versionQuery } },
+    async (req, reply) => {
+      await invoices.remove(req.params.id, req.query.version);
+      return reply.code(204).send();
+    },
+  );
+  r.post('/api/invoices/:id/issue', { schema: { params, body: IssueSchema } }, (req) =>
+    invoices.issue(req.params.id, req.body, originOf(req, config), actorOf(req, config)),
+  );
+  r.post(
+    '/api/invoices/:id/credit-notes',
+    { schema: { params, body: CreditNoteCreateSchema } },
+    async (req, reply) => reply.code(201).send(await invoices.creditNote(req.params.id, req.body)),
+  );
+  r.post('/api/invoices/:id/link', { schema: { params } }, async (req, reply) =>
+    reply.code(201).send(await invoices.link(req.params.id, originOf(req, config))),
+  );
+  r.get('/api/invoices/:id/pdf', { schema: { params } }, async (req, reply) => {
+    const { bytes, filename } = await invoices.pdf(req.params.id, originOf(req, config));
+    return sendPdf(reply, bytes, filename);
+  });
+  r.get('/api/settings/billing', () => invoices.settings.get());
+  r.put('/api/settings/billing', { schema: { body: BillingSettingsSchema } }, (req) =>
+    invoices.settings.put(req.body, actorOf(req, config)),
+  );
+}

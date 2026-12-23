@@ -142,6 +142,14 @@ import {
   MessageSchema,
   OnMyWayResultSchema,
   OnMyWaySchema,
+  BILLING_DEFAULTS,
+  BillingSettingsSchema,
+  CreditNoteCreateSchema,
+  InvoiceCreateSchema,
+  InvoiceSchema,
+  InvoiceUpdateSchema,
+  IssueResultSchema,
+  IssueSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -2605,6 +2613,162 @@ describe('auth-setup contract v1.3', () => {
         },
         403,
         'FORBIDDEN',
+      );
+    });
+  });
+
+  describe('billing contract v1: invoices', () => {
+    const noBillId = '01900000-0000-7000-8000-0000000000b1';
+    it('drafts, issue, credit notes, links, pdf and settings', async () => {
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Billing Contract', type: 'residential' },
+      });
+      const job = await ok(
+        {
+          method: 'POST',
+          url: '/api/jobs',
+          payload: { customerId: customer.id, title: 'Bill' },
+          auth,
+        },
+        201,
+        JobSchema,
+      );
+      const jobInvoices = (id: string, payload?: unknown) => ({
+        ...(payload === undefined ? {} : { method: 'POST' as const, payload }),
+        url: `/api/jobs/${id}/invoices`,
+        route: '/api/jobs/:id/invoices',
+        auth,
+      });
+      await problem(
+        jobInvoices(job.id, InvoiceCreateSchema.parse({ kind: 'deposit', percentBp: 5000 })),
+        422,
+        'NO_ACCEPTED_QUOTE',
+      );
+      await problem(
+        jobInvoices(noBillId, InvoiceCreateSchema.parse({ kind: 'final' })),
+        404,
+        'NOT_FOUND',
+      );
+      const draft = await ok(
+        jobInvoices(job.id, InvoiceCreateSchema.parse({ kind: 'final' })),
+        201,
+        InvoiceSchema,
+      );
+      expect(await ok(jobInvoices(job.id), 200, z.array(InvoiceSchema))).toHaveLength(1);
+      await problem(jobInvoices(noBillId), 404, 'NOT_FOUND');
+      const one = (id: string) => ({
+        url: `/api/invoices/${id}`,
+        route: '/api/invoices/:id',
+        auth,
+      });
+      await ok(one(draft.id), 200, InvoiceSchema);
+      await problem(one(noBillId), 404, 'NOT_FOUND');
+      const issueOf = (id: string, version: number) => ({
+        method: 'POST' as const,
+        url: `/api/invoices/${id}/issue`,
+        route: '/api/invoices/:id/issue',
+        payload: IssueSchema.parse({ version }),
+        auth,
+      });
+      await problem(issueOf(draft.id, draft.version), 422, 'EMPTY_INVOICE');
+      const [gst] = await ok({ url: '/api/settings/tax-codes', auth }, 200, z.array(TaxCodeSchema));
+      const update = (version: number, cents: string) =>
+        InvoiceUpdateSchema.parse({
+          version,
+          dueOn: null,
+          presentation: draft.presentation,
+          terms: '',
+          notes: '',
+          lines: [
+            { description: 'Glass', qty: 1, unitPrice: { cents }, taxCodeIds: gst ? [gst.id] : [] },
+          ],
+        });
+      const put = (id: string, payload: unknown) => ({
+        ...one(id),
+        method: 'PUT' as const,
+        payload,
+      });
+      const edited = await ok(put(draft.id, update(draft.version, '10000')), 200, InvoiceSchema);
+      await problem(put(draft.id, update(draft.version, '10000')), 409, 'CONFLICT');
+      await problem(put(noBillId, update(0, '10000')), 404, 'NOT_FOUND');
+      await problem(put(draft.id, { version: edited.version }), 400, 'VALIDATION_FAILED');
+      const issued = await ok(issueOf(draft.id, edited.version), 200, IssueResultSchema);
+      await problem(put(draft.id, update(issued.invoice.version, '1')), 409, 'INVOICE_ISSUED');
+      await problem(issueOf(noBillId, 0), 404, 'NOT_FOUND');
+      const list = await ok(
+        {
+          url: `/api/invoices?status=OPEN&customerId=${customer.id}`,
+          route: '/api/invoices',
+          auth,
+        },
+        200,
+        z.array(InvoiceSchema),
+      );
+      expect(list.map((i) => i.id)).toEqual([draft.id]);
+      await problem(
+        { url: '/api/invoices?overdue=maybe', route: '/api/invoices', auth },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const credit = (id: string, payload: unknown) => ({
+        method: 'POST' as const,
+        url: `/api/invoices/${id}/credit-notes`,
+        route: '/api/invoices/:id/credit-notes',
+        payload,
+        auth,
+      });
+      const cn = await ok(
+        credit(draft.id, CreditNoteCreateSchema.parse({ mode: 'full' })),
+        201,
+        InvoiceSchema,
+      );
+      await problem(credit(noBillId, { mode: 'full' }), 404, 'NOT_FOUND');
+      await problem(credit(draft.id, { mode: 'lines', lines: [] }), 400, 'VALIDATION_FAILED');
+      const del = (id: string, version: number) => ({
+        method: 'DELETE' as const,
+        url: `/api/invoices/${id}?version=${String(version)}`,
+        route: '/api/invoices/:id',
+        auth,
+      });
+      await problem(del(draft.id, issued.invoice.version), 409, 'INVOICE_ISSUED');
+      await problem(del(cn.id, cn.version + 1), 409, 'CONFLICT');
+      await problem(del(noBillId, 0), 404, 'NOT_FOUND');
+      const unissued = await ok(credit(draft.id, { mode: 'full' }), 201, InvoiceSchema);
+      const link = (id: string) => ({
+        method: 'POST' as const,
+        url: `/api/invoices/${id}/link`,
+        route: '/api/invoices/:id/link',
+        payload: {},
+        auth,
+      });
+      await problem(link(unissued.id), 422, 'NOT_ISSUED');
+      await problem(link(noBillId), 404, 'NOT_FOUND');
+      await ok(link(draft.id), 201, PortalLinkSchema);
+      await noContent(del(unissued.id, unissued.version));
+      await ok(issueOf(cn.id, cn.version), 200, IssueResultSchema);
+      await problem(credit(draft.id, { mode: 'full' }), 422, 'CREDIT_EXCEEDS_INVOICE');
+      const pdf = await call({
+        url: `/api/invoices/${draft.id}/pdf`,
+        route: '/api/invoices/:id/pdf',
+        auth,
+      });
+      expect([pdf.statusCode, pdf.headers['content-type']]).toEqual([200, 'application/pdf']);
+      await problem(
+        { url: `/api/invoices/${noBillId}/pdf`, route: '/api/invoices/:id/pdf', auth },
+        404,
+        'NOT_FOUND',
+      );
+      const settings = { url: '/api/settings/billing', auth };
+      expect(await ok(settings, 200, BillingSettingsSchema)).toEqual(BILLING_DEFAULTS);
+      await ok(
+        { ...settings, method: 'PUT', payload: BillingSettingsSchema.parse(BILLING_DEFAULTS) },
+        200,
+        BillingSettingsSchema,
+      );
+      await problem(
+        { ...settings, method: 'PUT', payload: { ...BILLING_DEFAULTS, depositBp: -1 } },
+        400,
+        'VALIDATION_FAILED',
       );
     });
   });

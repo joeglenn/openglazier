@@ -46,6 +46,7 @@ import {
   procurementRoutes,
 } from './modules/procurement/index.js';
 import { reportingRoutes } from './modules/reporting/routes.js';
+import { billingRoutes, createInvoiceService } from './modules/billing/index.js';
 import {
   createAppointmentService,
   createFeedService,
@@ -261,5 +262,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
     log: deps.log,
   });
+  // ── billing (Phase 9 lane C)
+  const invoices = createInvoiceService({ prisma, jobs: deps.jobs, pdf: deps.pdf, storage, clock });
+  void app.register(billingRoutes, { invoices, config });
   return app;
 }

@@ -21,7 +21,12 @@ export type AuditAction =
   | 'po.cancel'
   | 'po.receive'
   | 'wo.issue'
-  | 'wo.complete';
+  | 'wo.complete'
+  | 'invoice.issue'
+  | 'creditnote.issue'
+  | 'settings.billing.update'
+  | 'payment.record'
+  | 'payment.refund';
 
 /** Who did it: the owner's id (null from the CLI) and the client IP. */
 export interface Actor {

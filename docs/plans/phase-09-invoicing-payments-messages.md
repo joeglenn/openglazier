@@ -1354,6 +1354,17 @@ it('PUT /settings/billing refuses rateBp 300 and enabling without the notice dat
 - [ ] **Step 4: Run** the same command + contract + route-table → PASS, then the gate.
 - [ ] **Step 5: Commit and push at once** — `git commit -m "feat(billing): invoices from the accepted quote, issue with immutable snapshot, credit notes, pdf, billing settings (Task 9)"`
 
+**Deviations (Lane C, as built):**
+
+- `sales/index.ts` exports `acceptedQuote(db, jobId)` beside `acceptedOption`: the accepted option's frozen line rows (description, qty, unit price, tax code ids, job item, cut sizes from the design summary), its quote number and label. `TokenKind` (`sales/application/links.ts`) gains `'invoice'`; invoice links live 365 days and are `<base>/i/<token>` (`invoiceUrl`, `mintInvoiceLink` in `billing/index.ts`).
+- `409 INVOICE_ISSUED` is an `AppError` subclass in `billing/domain/invoice.ts` (the shared `ConflictError` has a closed code list). A stale version on an issued document answers `INVOICE_ISSUED`, not `CONFLICT`.
+- `PUT /invoices/:id`: credit-note lines must be ≤ 0 (`400 lines.<i>.unitPrice`), tax codes must be active and distinct (`400 lines.<i>.taxCodeIds`), a `sourceInvoiceId` must be an invoice of the same job. A line kept at the same index with the same description keeps its job item and cut sizes (the input has no line id).
+- The final invoice skips a deposit/progress invoice that was credited to zero (voided). `shortcut: a partly credited one is subtracted in full, the owner edits that Less line`.
+- Crediting a credit note is `404`. `mode: 'full'` mirrors the invoice's lines when nothing was credited yet (exact); after a partial credit it makes one line per tax-code set for what is left. `shortcut: each document's tax rounds on its own, so that can be 1¢ off; the owner then credits by lines`. Issuing a credit note locks the credited invoice row (`FOR UPDATE`) before the Σ check, so two credit notes issued at once cannot both pass.
+- The snapshot's `termsDays` is the days from `issuedOn` to `dueOn`, so a due date edited on the draft prints as its own "Net N". `totalInvoicedOnJob` sums the job's issued invoices, credit notes excluded. A draft PDF prints the number "DRAFT".
+- `AuditAction` gains Task 11's `payment.record` and `payment.refund` in the same edit, so `audit.ts` is touched once.
+- `GET /invoices` filters status and overdue in memory. `shortcut: every matching document is loaded; page it if the list gets slow`.
+
 ### Task 10: The customer's invoice page (I3)
 
 **Files:**

@@ -4,6 +4,7 @@ export { createQuoteService, expireQuotes, type QuoteService } from './applicati
 export { toPriceOptions } from './domain/quote.js';
 export { readSettings as readQuotingSettings } from './infrastructure/quote.repo.js';
 export { jobProgress } from './infrastructure/progress.repo.js';
+export { acceptedQuote, type AcceptedQuote } from './application/accepted.js';
 export { createStatusService } from './application/statuses.js';
 export { createTaskService, dueTasks } from './application/tasks.js';
 export {
