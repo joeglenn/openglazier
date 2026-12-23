@@ -1368,6 +1368,15 @@ it('parity: every entrance template solved in the CpuPool has the core golden ha
 - [ ] **Step 4: Run** the same commands, then `pnpm --filter @openglazier/web e2e:docker -- shower-parity.spec.ts` → PASS in Chromium, Firefox and WebKit.
 - [ ] **Step 5: Commit** — `git add apps && git commit -m "feat(web): /designs/entrance designer with live solve, 3D pivot swing, drawings, price and save; entrance parity in every engine"`
 
+### Deviations (Task 20, branch `p6-laneF-entrance-web`)
+
+- The page is built on `designer-shell.tsx` like shower and flat-glass, with ENTRANCE_DEFAULT_RULES for an unsaved design (the merged rules give the same hashes). Field keys are as specified; a slider's is `elements.<i>.clearWidthTicks`. Adding, removing or moving an element drops typed text (the keys renumber), and removing one drops the fins at its joint.
+- Door swing reuses `Viewer3D`/`setDoorSwing` unchanged; the button says "Open doors" when there are several. Sliders do not slide: the scene has no slide axis and render has no helper for one, so it is left out.
+- `e2e/entrance.spec.ts` is a one-test smoke (exit template cut list, 3D, door opens, screenshots); Task 21 extends it.
+- The api price test (`apps/api/src/modules/design/price.test.ts`) prices all six solved templates against the SAMPLE book: no MISSING_PRICE, sell = cost × 1.5.
+- Owed render fix: `drawPanelSvg` text is 1/20 of the panel's larger side, lines 1/16 of that, and the viewBox (with width/height) holds every label. Holes are numbered on the glass and listed with the edgework (beside a tall panel, under a wide one), because patch holes sit too close for callouts. Dimension text is filled, not outlined.
+- The exit template's DXF is a golden (`render/src/dxf/__golden__/entrance-door-2-sidelites-transom.dxf`), so `scripts/dxf-audit.sh` and CI audit it; every entrance template round-trips through readDxf.
+
 ---
 
 ### Task 21: End-to-end (mock and real) and the phase exit check
