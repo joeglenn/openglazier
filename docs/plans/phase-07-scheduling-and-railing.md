@@ -1601,7 +1601,7 @@ it('parity: every railing template solved in the CpuPool has the core golden has
 - Create: `apps/web/e2e/{schedule,railing}.spec.ts`, `apps/web/e2e-real/phase7.spec.ts`
 - Modify: `docs/roadmap.md` (Phase 7 exit ticks, only if they hold)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // e2e/schedule.spec.ts (MSW, desktop + phone)
@@ -1644,9 +1644,9 @@ test('the run sheet is a real PDF', async ({ request }) => {
 });
 ```
 
-- [ ] **Step 2: Run them to verify they fail** — `pnpm --filter @openglazier/web e2e:docker` and `pnpm e2e:real` → FAIL on the new specs.
-- [ ] **Step 3: Fix what the e2e finds** in the task that owns the code; record it under a Deviations heading in this plan.
-- [ ] **Step 4: Run everything**
+- [x] **Step 2: Run them to verify they fail** — `pnpm --filter @openglazier/web e2e:docker` and `pnpm e2e:real` → FAIL on the new specs.
+- [x] **Step 3: Fix what the e2e finds** in the task that owns the code; record it under a Deviations heading in this plan.
+- [x] **Step 4: Run everything**
 
 Run: `pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck && pnpm -w build && bash scripts/dxf-audit.sh && pnpm --filter @openglazier/api test:pdf && pnpm --filter @openglazier/web e2e:docker && pnpm e2e:real`
 Expected: all exit 0.
@@ -1658,7 +1658,17 @@ Then check the roadmap's Phase 7 exit criteria:
 - the ICS feed validates with `ical.js` (Task 8);
 - railing: the roadmap's "L-shaped run with 2 corners" is the `deck-2-corners` template (three runs, two 90° corners): 45° mitres, cut-list marks equal the plan labels, with 3D (Tasks 15, 17, 18 + e2e).
 
-- [ ] **Step 5: Commit** — `git add apps/web docs/roadmap.md && git commit -m "test(e2e): phase 7 schedule drag, appointment confirm, ICS feed, run sheet; railing designer (mock and real)"`
+- [x] **Step 5: Commit** — `git add apps/web docs/roadmap.md && git commit -m "test(e2e): phase 7 schedule drag, appointment confirm, ICS feed, run sheet; railing designer (mock and real)"`
+
+### Deviations (Task 19, branch `p7-T19-exit`)
+
+- The mock specs already covered the two schedule tests and the three railing layouts; this task added the deck test (6 cut-list rows, R2 caps 45° / 45°, plan marks R1–R3, Save, DXF with 6 CUT outlines) and, at 390 px, that the visit dialog's Save is fully on screen. Open gate stays in the layout loop.
+- `e2e-real/phase7.spec.ts` keeps one schedule test that carries on after the feed check: drag the card to the next day, reload, `scheduledFor` and the job's work-order panel follow; a second `POST /calendar-feed` makes the old URL 404; `GET /run-sheet` is a `%PDF-`. The railing test saves `deck-2-corners`, reads the server price, matches the stored `resultHash`, and counts 6 CUT outlines in the downloaded DXF.
+- **Real-stack finding:** `seed-sample` loads one active Prairie book (glass and edgework only), and an active book replaces `SAMPLE_BOOK`, so every railing hardware line is `MISSING_PRICE` on the real stack. The spec asserts the glass is priced and every missing key is `GENERIC-*` hardware; seeding a SAMPLE hardware book is left to the catalogue owner.
+- Owed fixes folded in: the visit dialog's action row is sticky at the bottom of the modal (Save no longer needs a scroll at 390 px); `Viewer3D` fits the bounding sphere to the narrower of the vertical and horizontal fov (`fitDistance`, unit-tested) and sets the camera aspect before the first fit, so a portrait viewer frames the whole railing (every designer; no hash moved).
+- The `email.send` handler moved from `main.ts` to `apps/api/src/email-worker.ts` so `email-worker.test.ts` runs it on real pg-boss (Testcontainers): a visit moved before its reminder fires logs one reminder, for the new start.
+- Phase 6 leftovers were already fixed on main (sticky first column on phone tables, `actualMarginBp` null before anything is received, WO drawings full width); nothing changed.
+- Exit: the ORS live case is skipped (no `ORS_API_KEY` on the dev box); run `ORS_API_KEY=… pnpm --filter @openglazier/api exec vitest run src/modules/scheduling/routing.test.ts` once and record "ORS: <n> min" in the roadmap.
 
 ---
 

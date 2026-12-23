@@ -18,7 +18,7 @@ send quotes the customer accepts online, order the glass, and run the job — on
 </div>
 
 > [!WARNING]
-> **Early development — not ready for real jobs yet.** Phases 0–6 of the [roadmap](docs/roadmap.md) are built and tested; scheduling, the railing designer, the field app, invoicing/payments, reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+> **Early development — not ready for real jobs yet.** Phases 0–7 of the [roadmap](docs/roadmap.md) are built and tested; the field app, invoicing/payments, reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
 
 ---
 
@@ -40,7 +40,7 @@ Legend: ✅ built and tested · 🚧 planned (see [roadmap](docs/roadmap.md))
 | ✅  | **Shower**                            | Inline door, door + panel, 90° returns, neo-angle, bypass and barn sliders, knee-wall with notches, steam with transom. Out-of-plumb walls, door-swing animation, door-weight vs hinge-rating checks.                    |
 | ✅  | **Flat glass**                        | Single lites, round tabletops, arch-top mirrors, shelves, sneeze guards, replacement-for-opening. **Wall mode** for glass walls, mirror walls and backsplashes with joints, end gaps and outlet cut-outs. Panel library. |
 | ✅  | **Entrance & partition**              | Patch-fitting and pivot doors (floor spring / free pivot), sidelites, transoms, fins, U-channel or clamps, office fronts, sliding partitions. Door-weight vs patch-rating checks.                                        |
-| 🚧  | **Railing / balustrade / pool fence** | Base shoe, standoff, spigot, post-and-clamp, stairs, gates, with building-code guard checks.                                                                                                                             |
+| ✅  | **Railing / balustrade / pool fence** | Base shoe, standoff, spigot, post-and-clamp, stairs, gates, with building-code guard checks.                                                                                                                             |
 
 Every designer gives a front elevation and plan drawing, per-panel shop drawings with cut sizes, a cut list, a hardware list, plain-language warnings, a price, and a **DXF** download for the fabricator.
 
@@ -73,9 +73,15 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 - ✅ **Purchase orders** from designs: a mandatory self-check, server re-check of every design before sending, partial and full receiving, reworks with a replacement PO, PO PDF + DXF.
 - ✅ Job costing (quoted vs ordered vs actual) and a customisable **dashboard**.
 
+### Scheduling
+
+- ✅ Day, week and month calendar of work-order visits with crew lanes; drag to book or move (keyboard and touch through a dialog), blocked time, double-booking and travel-time warnings (OpenRouteService, or a straight-line estimate without a key).
+- ✅ Customers confirm or ask for another time from a private **appointment link**; a reminder is queued for the day before and dropped if the visit moves (emails are logged until sending arrives with invoicing).
+- ✅ A private **iCal feed** for your phone's calendar, revocable by regenerating it, and a daily **run sheet** PDF.
+
 ### 🚧 Still to come
 
-Scheduling and crew calendar with customer confirmation and iCal feed · field PWA for phones · invoicing, Stripe payments, email and reminders · reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
+Field PWA for phones · invoicing, Stripe payments, email and reminders · reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
 
 ## Screenshots
 
@@ -117,7 +123,7 @@ packages/
 ## Quality
 
 - TypeScript strict everywhere, `typescript-eslint` strictTypeChecked, layering enforced by dependency-cruiser.
-- **~1,400 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
+- **~1,700 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
 - **Browser e2e** against a mock API and a **real-stack e2e** (Postgres + api + Caddy + Chromium) — both in CI on every push.
 - Pinned golden hashes for every design template, checked in Chromium, Firefox and WebKit.
 

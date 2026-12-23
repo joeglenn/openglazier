@@ -118,11 +118,11 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 - **Scope:** S1, S2, S3, S4, S5, S6, S8, S9 (ICS), F10, D9, D17 (railing 3D).
 - **Plan:** [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md) (8 h): a calendar of work-order visits with crew lanes, conflict and travel warnings, customer confirmation by link, reminders and a tokenised ICS feed, beside the railing, balustrade and pool-fence designer (base shoe, standoff, spigot, post and clamp; caps, stairs, corners, gates) with code-clause warnings.
 - **Exit criteria:**
-  - Dragging a visit to tomorrow persists it.
-  - Two seeded test addresses about 35 km apart by highway give a 20–35 min travel time through OpenRouteService; with the key unset, the straight-line fallback answers.
-  - The ICS feed validates with `ical.js`.
-  - Railing: an L-shaped run with 2 corners gives 45° mitres, the cut-list labels match the plan, with 3D.
-  - Gate green.
+  - ✅ Dragging a visit to tomorrow persists it (`e2e/schedule.spec.ts`; `e2e-real/phase7.spec.ts` drags it to the next day, reloads, and the work order's date follows).
+  - ⏳ Two seeded test addresses about 35 km apart by highway give a 20–35 min travel time through OpenRouteService; with the key unset, the straight-line fallback answers. The fallback is ✅ (`scheduling/routing.test.ts`); the live ORS case is skipped until `ORS_API_KEY` is set on the dev box (ORS: not run yet).
+  - ✅ The ICS feed validates with `ical.js` (`scheduling/ical.test.ts`, `scheduling/feed.test.ts`).
+  - ✅ Railing: an L-shaped run with 2 corners gives 45° mitres, the cut-list labels match the plan, with 3D (`deck-2-corners`: `railing/*.test.ts`, `e2e/railing.spec.ts` with 6 DXF outlines, `e2e-real/phase7.spec.ts` with api hash parity).
+  - ✅ Gate green (Task 19: gate, `test:pdf`, `e2e:docker`, `e2e:real`).
 
 ## Phase 8: Field PWA
 
