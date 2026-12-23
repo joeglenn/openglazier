@@ -11,7 +11,7 @@ import { workOrderHtml } from '@openglazier/documents';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit, type Actor } from '../../../shared/audit.js';
 import type { CpuPool } from '../../../shared/cpu/cpu-pool.js';
-import type { Tx } from '../../../shared/db/prisma.js';
+import { dateColumn, ymdOf, type Tx } from '../../../shared/db/prisma.js';
 import { transition } from '../../../shared/domain/state-machine.js';
 import { ConflictError, NotFoundError, fieldError } from '../../../shared/errors.js';
 import type { PdfRenderer } from '../../../shared/pdf/pdf-renderer.js';
@@ -24,9 +24,6 @@ import { companyBranding } from './links.js';
 
 type Row = Prisma.WorkOrderGetPayload<object>;
 
-const ymd = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
-const day = (s: string | null) => (s === null ? null : new Date(`${s}T00:00:00.000Z`));
-
 const woDto = (w: Row): WorkOrder => ({
   id: w.id,
   version: w.version,
@@ -35,7 +32,7 @@ const woDto = (w: Row): WorkOrder => ({
   kind: w.kind as WorkOrderKind,
   status: w.status as WorkOrderStatus,
   jobItemIds: w.jobItemIds,
-  scheduledFor: ymd(w.scheduledFor),
+  scheduledFor: ymdOf(w.scheduledFor),
   notes: w.notes,
   issuedAt: w.issuedAt?.toISOString() ?? null,
   completedAt: w.completedAt?.toISOString() ?? null,
@@ -48,7 +45,7 @@ export async function listWorkOrders(db: Tx | PrismaClient, jobId: string): Prom
 
 /** Hardware summed by SKU and cut length, × each item's qty, in first-seen order. */
 export function pickingList(
-  designs: readonly { result: DesignResult; qty: number }[],
+  designs: readonly { result: Pick<DesignResult, 'hardware'>; qty: number }[],
 ): { sku: string; qty: number; lengthTicks: number | null }[] {
   const rows = new Map<string, { sku: string; qty: number; lengthTicks: number | null }>();
   for (const { result, qty } of designs) {
@@ -96,7 +93,7 @@ export function createWorkOrderService(deps: {
     const bad = ids.findIndex((i) => !found.some((f) => f.id === i));
     if (bad >= 0) throw fieldError(`jobItemIds.${String(bad)}`, 'Choose an item of this job');
   }
-  const columns = (i: WorkOrderInput) => ({ ...i, scheduledFor: day(i.scheduledFor) });
+  const columns = (i: WorkOrderInput) => ({ ...i, scheduledFor: dateColumn(i.scheduledFor) });
 
   /** A version-guarded write of one work order, with its checks, in one transaction. */
   const write = (

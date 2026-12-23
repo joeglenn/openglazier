@@ -1,15 +1,11 @@
 import type { Task, TaskInput, TaskStatus } from '@openglazier/contracts';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { Tx } from '../../../shared/db/prisma.js';
+import { dateColumn, ymdOf, type Tx } from '../../../shared/db/prisma.js';
 import { transition } from '../../../shared/domain/state-machine.js';
 import { ConflictError, NotFoundError, fieldError } from '../../../shared/errors.js';
 import { assertNoCycle, TASK_FLOW, taskBlocked, taskHasDependents } from '../domain/task.js';
 
 type Row = Prisma.TaskGetPayload<object>;
-
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
-/** A `date` column as Prisma reads it: midnight UTC. */
-const day = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
 /** Today's date (YYYY-MM-DD) in the company's timezone, for due and overdue checks. */
 export async function companyToday(db: Tx | PrismaClient, now: Date): Promise<string> {
@@ -27,7 +23,7 @@ const taskDto = (t: Row, open: ReadonlySet<string>): Task => ({
   jobItemId: t.jobItemId,
   title: t.title,
   notes: t.notes,
-  dueOn: t.dueOn && ymd(t.dueOn),
+  dueOn: ymdOf(t.dueOn),
   dependsOn: t.dependsOn,
   status: t.status as TaskStatus,
   completedAt: t.completedAt?.toISOString() ?? null,
@@ -60,7 +56,7 @@ export async function listTasks(db: Tx | PrismaClient, jobId: string): Promise<T
 /** Open tasks due on or before `today`, oldest first (the dashboard's card). */
 export async function dueTasks(db: Tx | PrismaClient, today: string): Promise<Task[]> {
   const rows = await db.task.findMany({
-    where: { status: 'OPEN', dueOn: { lte: day(today) } },
+    where: { status: 'OPEN', dueOn: { lte: dateColumn(today) } },
     orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
   });
   return withBlocked(db, rows);
@@ -126,7 +122,7 @@ export function createTaskService(prisma: PrismaClient, clock: () => Date): Task
     });
   }
 
-  const columns = (i: TaskInput) => ({ ...i, dueOn: i.dueOn === null ? null : day(i.dueOn) });
+  const columns = (i: TaskInput) => ({ ...i, dueOn: dateColumn(i.dueOn) });
 
   return {
     async list(jobId) {

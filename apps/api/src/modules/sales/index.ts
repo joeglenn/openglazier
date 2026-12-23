@@ -7,7 +7,6 @@ export { jobProgress } from './infrastructure/progress.repo.js';
 export { createStatusService } from './application/statuses.js';
 export { companyToday, createTaskService, dueTasks } from './application/tasks.js';
 export { createWorkOrderService } from './application/work-orders.js';
-export { companyBranding } from './application/links.js';
 export { salesRoutes } from './interface/routes.js';
 export { createPortalService } from './application/portal.js';
 export { portalRoutes } from './interface/portal.routes.js';

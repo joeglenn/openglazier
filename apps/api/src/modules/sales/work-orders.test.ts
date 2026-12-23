@@ -3,6 +3,7 @@ import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import { buildDbTestApp, completeSetup, type DbTestApp } from '../../test-app.js';
+import { pickingList } from './application/work-orders.js';
 import { codeOf, ownerClient, seedCustomer } from './sales.test-support.js';
 
 let db: TestDb;
@@ -30,6 +31,34 @@ const statusOf = async (jobId: string) =>
   (await api.get<JobDetail>(`/api/jobs/${jobId}`)).status.auto;
 
 describe('work orders', () => {
+  it('pickingList: one row per SKU and cut length, × each item qty, in first-seen order', () => {
+    const result = (hardware: { sku: string; qty: number; lengthTicks?: number }[]) => ({
+      hardware,
+    });
+    expect(
+      pickingList([
+        {
+          result: result([
+            { sku: 'TRACK', qty: 1, lengthTicks: 100 },
+            { sku: 'HINGE', qty: 2 },
+          ]),
+          qty: 2,
+        },
+        {
+          result: result([
+            { sku: 'TRACK', qty: 1, lengthTicks: 200 },
+            { sku: 'HINGE', qty: 1 },
+          ]),
+          qty: 1,
+        },
+      ]),
+    ).toEqual([
+      { sku: 'TRACK', qty: 2, lengthTicks: 100 },
+      { sku: 'HINGE', qty: 5, lengthTicks: null },
+      { sku: 'TRACK', qty: 1, lengthTicks: 200 },
+    ]);
+  });
+
   it('create → WO-000001 DRAFT for every item; issue → ISSUED, diary + audit; complete → COMPLETED', async () => {
     const job = await newJob();
     const wo = await newWo(job.id, { kind: 'install', notes: 'Side door' });
