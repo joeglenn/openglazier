@@ -26,6 +26,9 @@ export interface Config {
   readonly chromiumNoSandbox: boolean;
   /** Null: the public enquiry form has no Cloudflare Turnstile check. */
   readonly turnstile: { readonly siteKey: string; readonly secretKey: string } | null;
+  /** Null: drive times are straight-line estimates (no OpenRouteService calls). */
+  readonly orsApiKey: string | null;
+  readonly orsBaseUrl: string;
 }
 
 export class ConfigError extends Error {
@@ -84,6 +87,9 @@ const Env = z.object({
   CHROMIUM_NO_SANDBOX: z.enum(['0', '1']).default('0'),
   TURNSTILE_SITE_KEY: z.string().min(1).optional(),
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+  ORS_API_KEY: z.string().min(1).optional(),
+  // api.openrouteservice.org was retired for api.heigit.org/<service>/<version> in 2026.
+  ORS_BASE_URL: z.url().default('https://api.heigit.org/openrouteservice'),
 });
 
 const REQUIRED = ['DATABASE_URL', 'STORAGE_FS_ROOT'] as const;
@@ -131,5 +137,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       e.TURNSTILE_SITE_KEY === undefined || e.TURNSTILE_SECRET_KEY === undefined
         ? null
         : { siteKey: e.TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY },
+    orsApiKey: e.ORS_API_KEY ?? null,
+    orsBaseUrl: e.ORS_BASE_URL.replace(/\/+$/, ''),
   };
 }

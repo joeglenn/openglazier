@@ -81,4 +81,16 @@ describe('loadConfig', () => {
     ).toEqual({ siteKey: 's', secretKey: 'k' });
     expect(() => loadConfig({ ...validEnv, TURNSTILE_SITE_KEY: 's' })).toThrow(/both/);
   });
+
+  it('OpenRouteService is off without a key and defaults to the api.heigit.org host', () => {
+    const c = loadConfig(validEnv);
+    expect([c.orsApiKey, c.orsBaseUrl]).toEqual([null, 'https://api.heigit.org/openrouteservice']);
+    const set = loadConfig({
+      ...validEnv,
+      ORS_API_KEY: 'k',
+      ORS_BASE_URL: 'http://ors.example.com/',
+    });
+    expect([set.orsApiKey, set.orsBaseUrl]).toEqual(['k', 'http://ors.example.com']);
+    expect(() => loadConfig({ ...validEnv, ORS_BASE_URL: 'not a url' })).toThrow(ConfigError);
+  });
 });

@@ -109,6 +109,10 @@ import {
   CrewMemberUpdateSchema,
   SCHEDULING_DEFAULTS,
   SchedulingSettingsSchema,
+  UnscheduledWorkOrderSchema,
+  VisitCreateSchema,
+  VisitSchema,
+  VisitUpdateSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { readFileSync } from 'node:fs';
@@ -1989,6 +1993,77 @@ describe('auth-setup contract v1.3', () => {
         400,
         'VALIDATION_FAILED',
       );
+    });
+
+    it('visits', async () => {
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Visit Contract', type: 'residential' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-VC1', customerId: customer.id, title: 'Visits' },
+      });
+      const wo = await db.prisma.workOrder.create({
+        data: { jobId: job.id, number: 'WO-VC1', kind: 'measure', status: 'ISSUED' },
+      });
+      const done = await db.prisma.workOrder.create({
+        data: { jobId: job.id, number: 'WO-VC2', kind: 'measure', status: 'COMPLETED' },
+      });
+      const unscheduled = { url: '/api/unscheduled-work-orders', auth };
+      expect(
+        (await ok(unscheduled, 200, z.array(UnscheduledWorkOrderSchema))).map((w) => w.id),
+      ).toContain(wo.id);
+      const body = VisitCreateSchema.parse({
+        startsAt: '2027-02-02T16:00:00.000Z',
+        endsAt: '2027-02-02T17:00:00.000Z',
+      });
+      const create = (id: string, payload: unknown = body) => ({
+        method: 'POST' as const,
+        url: `/api/work-orders/${id}/visits`,
+        route: '/api/work-orders/:id/visits',
+        payload,
+        auth,
+      });
+      const v = await ok(create(wo.id), 201, VisitSchema);
+      await problem(create(noId), 404, 'NOT_FOUND');
+      await problem(create(done.id), 422, 'WO_NOT_SCHEDULABLE');
+      await problem(create(wo.id, { ...body, crewMemberIds: [noId] }), 400, 'VALIDATION_FAILED');
+      const one = (id: string) => ({ url: `/api/visits/${id}`, route: '/api/visits/:id', auth });
+      await ok(one(v.id), 200, VisitSchema);
+      await problem(one(noId), 404, 'NOT_FOUND');
+      const ofWo = (id: string) => ({
+        url: `/api/work-orders/${id}/visits`,
+        route: '/api/work-orders/:id/visits',
+        auth,
+      });
+      await ok(ofWo(wo.id), 200, z.array(VisitSchema));
+      await problem(ofWo(noId), 404, 'NOT_FOUND');
+      await ok(
+        { url: '/api/visits?from=2027-02-01&to=2027-02-08', auth },
+        200,
+        z.array(VisitSchema),
+      );
+      await problem(
+        { url: '/api/visits?from=2027-02-01&to=2027-03-16', auth },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const put = (version: number) => ({
+        ...one(v.id),
+        method: 'PUT' as const,
+        payload: VisitUpdateSchema.parse({ ...body, notes: 'Side gate', version }),
+      });
+      await ok(put(0), 200, VisitSchema);
+      await problem(put(0), 409, 'CONFLICT');
+      const cancel = (version: number) => ({
+        method: 'POST' as const,
+        url: `/api/visits/${v.id}/cancel`,
+        route: '/api/visits/:id/cancel',
+        payload: VersionSchema.parse({ version }),
+        auth,
+      });
+      await ok(cancel(1), 200, VisitSchema);
+      await problem(cancel(2), 409, 'ILLEGAL_TRANSITION');
+      await problem(put(2), 409, 'ILLEGAL_TRANSITION');
     });
   });
 

@@ -4,19 +4,23 @@ import {
   CrewMemberInputSchema,
   CrewMemberUpdateSchema,
   SchedulingSettingsSchema,
+  VersionSchema,
+  VisitCreateSchema,
   VisitListQuerySchema,
+  VisitUpdateSchema,
 } from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { SchedulingService } from './service.js';
+import type { VisitService } from './visits.js';
 
 const params = z.object({ id: z.uuid() });
 
 /** docs/contracts/scheduling.md: the owner's routes. */
 export function schedulingRoutes(
   app: FastifyInstance,
-  { scheduling }: { scheduling: SchedulingService },
+  { scheduling, visits }: { scheduling: SchedulingService; visits: VisitService },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const { crew, blocks } = scheduling;
@@ -45,6 +49,26 @@ export function schedulingRoutes(
     await blocks.remove(req.params.id);
     return reply.code(204).send();
   });
+
+  r.get('/api/visits', { schema: { querystring: VisitListQuerySchema } }, (req) =>
+    visits.list(req.query),
+  );
+  r.get('/api/unscheduled-work-orders', () => visits.unscheduled());
+  r.get('/api/work-orders/:id/visits', { schema: { params } }, (req) =>
+    visits.forWorkOrder(req.params.id),
+  );
+  r.post(
+    '/api/work-orders/:id/visits',
+    { schema: { params, body: VisitCreateSchema } },
+    async (req, reply) => reply.code(201).send(await visits.create(req.params.id, req.body)),
+  );
+  r.get('/api/visits/:id', { schema: { params } }, (req) => visits.get(req.params.id));
+  r.put('/api/visits/:id', { schema: { params, body: VisitUpdateSchema } }, (req) =>
+    visits.update(req.params.id, req.body),
+  );
+  r.post('/api/visits/:id/cancel', { schema: { params, body: VersionSchema } }, (req) =>
+    visits.cancel(req.params.id, req.body.version),
+  );
 
   r.get('/api/settings/scheduling', () => scheduling.settings());
   r.put('/api/settings/scheduling', { schema: { body: SchedulingSettingsSchema } }, (req) =>

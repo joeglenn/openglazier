@@ -34,7 +34,13 @@ import {
   procurementRoutes,
 } from './modules/procurement/index.js';
 import { reportingRoutes } from './modules/reporting/routes.js';
-import { createSchedulingService, schedulingRoutes } from './modules/scheduling/index.js';
+import {
+  createRoutingService,
+  createSchedulingService,
+  createVisitService,
+  schedulingRoutes,
+  type RoutingService,
+} from './modules/scheduling/index.js';
 import { createDashboardService } from './modules/reporting/service.js';
 import {
   createJobService,
@@ -68,6 +74,8 @@ export interface AppDeps {
   readonly cpu: CpuPool;
   readonly jobs: JobQueue;
   readonly pdf: PdfRenderer;
+  /** Tests pass a fake; otherwise built from config (OpenRouteService or straight line). */
+  readonly routing?: RoutingService;
 }
 
 /** Fastify with zod schemas and problem+json errors, but no routes and no auth. */
@@ -193,6 +201,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     dashboard: createDashboardService({ prisma, quotes, clock }),
   });
   // ── scheduling (Phase 7 lane B)
-  void app.register(schedulingRoutes, { scheduling: createSchedulingService({ prisma }) });
+  const routing =
+    deps.routing ??
+    createRoutingService({ apiKey: config.orsApiKey, baseUrl: config.orsBaseUrl, log: deps.log });
+  void app.register(schedulingRoutes, {
+    scheduling: createSchedulingService({ prisma }),
+    visits: createVisitService({ prisma, routing, jobs: deps.jobs, clock }),
+  });
   return app;
 }

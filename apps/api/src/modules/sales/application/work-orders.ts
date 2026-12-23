@@ -1,8 +1,9 @@
-import type {
-  WorkOrder,
-  WorkOrderInput,
-  WorkOrderKind,
-  WorkOrderStatus,
+import {
+  zonedParts,
+  type WorkOrder,
+  type WorkOrderInput,
+  type WorkOrderKind,
+  type WorkOrderStatus,
 } from '@openglazier/contracts';
 import type { DesignResult } from '@openglazier/core/design-engine';
 import type { UnitSystem } from '@openglazier/core/units';
@@ -37,6 +38,26 @@ const woDto = (w: Row): WorkOrder => ({
   issuedAt: w.issuedAt?.toISOString() ?? null,
   completedAt: w.completedAt?.toISOString() ?? null,
 });
+
+/** scheduling.md: `scheduledFor` follows the earliest live visit's local date; a change bumps `version`. */
+export async function syncScheduledFor(
+  tx: Tx,
+  workOrderId: string,
+  timeZone: string,
+): Promise<void> {
+  const first = await tx.visit.findFirst({
+    where: { workOrderId, status: { not: 'CANCELLED' } },
+    orderBy: { startsAt: 'asc' },
+    select: { startsAt: true },
+  });
+  const date = first === null ? null : zonedParts(first.startsAt, timeZone).date;
+  const wo = await tx.workOrder.findUniqueOrThrow({ where: { id: workOrderId } });
+  if (ymdOf(wo.scheduledFor) === date) return;
+  await tx.workOrder.update({
+    where: { id: workOrderId },
+    data: { scheduledFor: dateColumn(date), version: { increment: 1 } },
+  });
+}
 
 export async function listWorkOrders(db: Tx | PrismaClient, jobId: string): Promise<WorkOrder[]> {
   const rows = await db.workOrder.findMany({ where: { jobId }, orderBy: { number: 'asc' } });
