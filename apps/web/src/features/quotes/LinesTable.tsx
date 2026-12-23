@@ -260,6 +260,12 @@ export function LinesTable({
           </Table.Tr>
         </Table.Tbody>
       </Table>
+      {option.lines.some((l) => l.warnings.includes('SAMPLE_PRICE')) && (
+        <Alert color="yellow" title="SAMPLE prices in this option">
+          A line is priced from a SAMPLE price book, so its price is made up. Import the
+          supplier&apos;s real price book, then add the line again before you send the quote.
+        </Alert>
+      )}
       {live.warnings.includes('MARGIN_BELOW_MIN') && (
         <Alert color="red" title="Margin below your minimum">
           {`This option's margin is ${formatPct(live.marginBp.toString())}; your minimum is ${formatPct(minMarginBp)}.`}

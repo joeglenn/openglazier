@@ -4,6 +4,7 @@ import { Alert, Card, List, Stack, Text, Title } from '@mantine/core';
 
 const money = (m: PriceSummary['sell']) => Money.fromJSON(m).format();
 const percent = (bp: string) => `${(Number(bp) / 100).toFixed(1)}%`;
+const SEVERITY_COLOR = { error: 'red', warning: 'yellow', info: 'blue' } as const;
 
 /** The server's price of the last save: sell up front, cost and margin folded away. */
 export function PricePanel({ price, stale }: { price: PriceSummary | null; stale: boolean }) {
@@ -58,7 +59,7 @@ export function PricePanel({ price, stale }: { price: PriceSummary | null; stale
           </Alert>
         )}
         {price.diagnostics.map((d) => (
-          <Alert key={d.code} color={d.severity === 'error' ? 'red' : 'blue'} title={d.code} p="xs">
+          <Alert key={d.code} color={SEVERITY_COLOR[d.severity]} title={d.code} p="xs">
             {d.message}
           </Alert>
         ))}

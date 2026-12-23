@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { OPTS } from './fixtures.test-support.js';
 import { SAMPLE_BOOK } from './sample-book.js';
 import { priceSummary, snapshotOf } from './summary.js';
+import type { PriceBook } from './types.js';
 
 const IN = 8128;
 // SYNTHETIC: one 20"×30" 3/8" clear lite with flat polish all round and one corner notch.
@@ -65,6 +66,19 @@ describe('priceSummary', () => {
         { code: 'MISSING_PRICE', key: 'GENERIC-CLAMP' },
       ],
     ]);
+  });
+
+  it('a price from a SAMPLE book (one the real books lack) warns SAMPLE_PRICE', () => {
+    const real = {
+      ...SAMPLE_BOOK,
+      id: 'real',
+      lines: SAMPLE_BOOK.lines.filter((l) => l.targetKind !== 'hardware'),
+    };
+    const sample = { ...SAMPLE_BOOK, id: 'sample', sample: true } as const;
+    const codes = (books: PriceBook[]) =>
+      priceSummary(LITE, snapshotOf(books), OPTS).diagnostics.map((d) => [d.severity, d.code]);
+    expect(codes([sample, real])).toEqual([['warning', 'SAMPLE_PRICE']]);
+    expect(codes([sample, SAMPLE_BOOK])).toEqual([]);
   });
 
   it('a line priced in a unit the design cannot give (a notch per lin ft) → PRICE_FAILED at 0', () => {

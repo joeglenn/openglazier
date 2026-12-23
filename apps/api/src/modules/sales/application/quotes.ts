@@ -17,7 +17,7 @@ import {
   type SendResult,
 } from '@openglazier/contracts';
 import { Money } from '@openglazier/core/units';
-import { compareVendors, type PriceBook } from '@openglazier/pricing';
+import { compareVendors, usesSample, type PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { audit, type Actor } from '../../../shared/audit.js';
 import type { Tx } from '../../../shared/db/prisma.js';
@@ -330,6 +330,7 @@ export function createQuoteService(deps: QuoteDeps): QuoteService {
             ...costing.warnings.map((w) => w.code),
             ...(errors ? ['DESIGN_HAS_ERRORS'] : []),
             ...(stale ? ['PRICE_BOOK_STALE'] : []),
+            ...(usesSample(costing, costing.books) ? ['SAMPLE_PRICE'] : []),
           ]),
         ],
       },

@@ -1,5 +1,6 @@
 import type { PriceSummary } from '@openglazier/contracts';
 import type { DesignResult } from '@openglazier/core/design-engine';
+import { usesSample } from './compare.js';
 import { mergeBooks, toPricingInput } from './from-design.js';
 import { priceDesign, type PriceOptions } from './price-design.js';
 import { SAMPLE_BOOK } from './sample-book.js';
@@ -41,6 +42,16 @@ export function priceSummary(
   const book = mergeBooks(books);
   try {
     const c = priceDesign(toPricingInput(result, book), book, opts);
+    const sample = usesSample(c, books)
+      ? [
+          {
+            severity: 'warning' as const,
+            code: 'SAMPLE_PRICE',
+            message:
+              'Some prices come from a SAMPLE price book: import the real supplier price book before quoting',
+          },
+        ]
+      : [];
     return {
       cost: c.cost.toJSON(),
       sell: c.sell.toJSON(),
@@ -50,7 +61,7 @@ export function priceSummary(
           ? w
           : { code: w.code, marginBp: String(w.marginBp), minBp: String(w.minBp) },
       ),
-      diagnostics,
+      diagnostics: [...diagnostics, ...sample],
     };
   } catch (err) {
     // A book line the design cannot use (a notch priced per lin ft); the design itself stays usable.

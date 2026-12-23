@@ -139,6 +139,8 @@ test('railing: the deck template saves, the server prices its glass, the DXF has
   await expect(page.getByTestId('sell-price')).toHaveText(/^\$[\d,]+\.\d\d$/);
   // e2e-real.sh seeds the SAMPLE Prairie and extras books: glass and railing hardware are priced.
   await expect(page.getByRole('alert', { name: 'MISSING_PRICE' })).toHaveCount(0);
+  // ...and both are SAMPLE suppliers, so the made-up prices are flagged.
+  await expect(page.getByRole('alert', { name: 'SAMPLE_PRICE' })).toBeVisible();
   await shot(page, 'railing-saved');
 
   // The browser's solve and the api's (CpuPool) give one hash.

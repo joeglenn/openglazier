@@ -93,6 +93,8 @@ test('a quote from a saved shower design: send, open the link, accept, PDF', asy
       .getByRole('table', { name: 'Totals' })
       .getByRole('row', { name: /^Total/ });
     await expect(totalRow).toContainText(/\$[\d,]+\.\d\d/);
+    // e2e-real.sh seeds SAMPLE suppliers only, so the quote warns its prices are made up.
+    await expect(page.getByRole('alert', { name: 'SAMPLE prices in this option' })).toBeVisible();
     total = /\$[\d,]+\.\d\d/.exec(await totalRow.innerText())?.[0] ?? '';
     id = page.url().split('/quotes/')[1] ?? '';
     await page.evaluate(() => {

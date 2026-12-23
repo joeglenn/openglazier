@@ -2,7 +2,7 @@ import type { DesignResult } from '@openglazier/core/design-engine';
 import { rect } from '@openglazier/core/geometry';
 import { Money } from '@openglazier/core/units';
 import { describe, expect, it } from 'vitest';
-import { compareVendors } from './compare.js';
+import { compareVendors, usesSample } from './compare.js';
 import { OPTS, SYNTHETIC_BOOK } from './fixtures.test-support.js';
 import type { PriceBook } from './types.js';
 
@@ -115,12 +115,17 @@ describe('compareVendors', () => {
     const sample = glassOnly('sample', 100n, { sample: true });
     const cs = compareVendors(DOOR, [sample, HARDWARE, glassOnly('real', 2_500n)], OPTS);
     expect(ids(cs)).toEqual(['real']);
+    expect(cs.map((c) => usesSample(c, c.books))).toEqual([false]);
   });
 
-  it('a SAMPLE book fills only what no real book prices', () => {
+  it('a SAMPLE book fills only what no real book prices, and usesSample says so', () => {
     const sampleHw: PriceBook = { ...HARDWARE, id: 'sample-hw', sample: true };
     const cs = compareVendors(DOOR, [sampleHw, glassOnly('real', 1_860n)], OPTS);
-    expect([ids(cs), cs.map(missing)]).toEqual([['real'], [[]]]);
+    expect([ids(cs), cs.map(missing), cs.map((c) => usesSample(c, c.books))]).toEqual([
+      ['real'],
+      [[]],
+      [true],
+    ]);
   });
 
   it('a key nobody prices stays MISSING_PRICE, never $0', () => {

@@ -87,7 +87,10 @@ export const PriceSummarySchema = z.object({
       z.object({ code: z.literal('MARGIN_BELOW_MIN'), marginBp: Bp, minBp: Bp }),
     ]),
   ),
-  /** `CATALOG_SAMPLE` (info): priced from the SAMPLE book, because there was no active price book. */
+  /**
+   * `CATALOG_SAMPLE` (info): priced from the SAMPLE book, because there was no active price book;
+   * `SAMPLE_PRICE` (warning): a price came from a SAMPLE supplier's book.
+   */
   diagnostics: z.array(DiagnosticSchema),
 });
 

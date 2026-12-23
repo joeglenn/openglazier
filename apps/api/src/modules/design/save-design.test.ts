@@ -307,16 +307,19 @@ describe('design context', () => {
   });
 
   // Seeds the SAMPLE catalogue (an active Prairie book) into the shared database; no later test prices.
-  it('a design created once a price book is active is priced from it: no CATALOG_SAMPLE', async () => {
+  it('a design created once a price book is active is priced from it: no CATALOG_SAMPLE, but SAMPLE_PRICE', async () => {
     await seedSampleCatalog(db.prisma);
     const res = await send('POST', '/api/designs', {
       moduleId: 'test-panel',
       input: TEMPLATE_20x30,
     });
     const { price } = res.json<{
-      price: { diagnostics: unknown[]; warnings: { key?: string }[] };
+      price: { diagnostics: { code: string; severity: string }[]; warnings: { key?: string }[] };
     }>();
-    expect(price.diagnostics).toEqual([]);
+    // The seeded books belong to SAMPLE suppliers.
+    expect(price.diagnostics.map((d) => [d.severity, d.code])).toEqual([
+      ['warning', 'SAMPLE_PRICE'],
+    ]);
     // Prairie prices every line the 20" × 30" test panel needs.
     expect(price.warnings).toEqual([]);
   });

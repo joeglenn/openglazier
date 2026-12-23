@@ -50,7 +50,7 @@ The migration seeds five SYNTHETIC categories (Framed shower, Window / door glas
 
 A price book is one supplier's prices at one `version`. Versions are made only by committing an import; they are never edited. At most one version per supplier is `active`; committing retires the previous one (`retired` versions stay for quotes that used them).
 
-A supplier whose name starts `SAMPLE – ` (the SAMPLE seed) is a SAMPLE supplier: its prices are made up, and a real book's price always wins over them.
+A supplier whose name starts `SAMPLE – ` (the SAMPLE seed) is a SAMPLE supplier: its prices are made up, and a real book's price always wins over them, and a price they give is flagged `SAMPLE_PRICE` (design.md v1.7, sales.md v1.3).
 
 | Route                          | Response                                                          |
 | ------------------------------ | ----------------------------------------------------------------- |

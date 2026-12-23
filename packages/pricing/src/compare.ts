@@ -34,3 +34,13 @@ export function compareVendors(
     })
     .sort((a, b) => missing(a) - missing(b) || a.sell.compare(b.sell));
 }
+
+/** Whether a price in `c` came from a SAMPLE book: no real book of `books` prices that key. */
+export function usesSample(c: Costing, books: readonly PriceBook[]): boolean {
+  const real = new Set(
+    books
+      .filter((b) => b.sample !== true)
+      .flatMap((b) => b.lines.map((l) => `${l.targetKind}:${l.targetKey}`)),
+  );
+  return c.lines.some((l) => l.kind !== 'labour' && !real.has(`${l.kind}:${l.key}`));
+}

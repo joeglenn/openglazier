@@ -27,15 +27,15 @@ Every stored version also lands in the append-only `design_revisions` table (ver
 
 ## Price (v1.1)
 
-A new design snapshots every supplier's **active** price book (like `rules`), and every later price of it uses that snapshot, so importing a new book never moves a saved design's price. With no active book the snapshot is the SYNTHETIC SAMPLE book (it prices the generic shower hardware and common glass), and `price.diagnostics` carries a `CATALOG_SAMPLE` info. Designs saved before v1.1 have no snapshot and are priced as SAMPLE. The books are merged into one (the oldest supplier's line wins a key both price, but a SAMPLE supplier's line never wins a key a real book prices; v1.7). The markup strategy, minimum margin and labour rate are the active (SYNTHETIC) defaults until Settings edits them.
+A new design snapshots every supplier's **active** price book (like `rules`), and every later price of it uses that snapshot, so importing a new book never moves a saved design's price. With no active book the snapshot is the SYNTHETIC SAMPLE book (it prices the generic shower hardware and common glass), and `price.diagnostics` carries a `CATALOG_SAMPLE` info. Designs saved before v1.1 have no snapshot and are priced as SAMPLE. The books are merged into one (the oldest supplier's line wins a key both price, but a SAMPLE supplier's line never wins a key a real book prices; v1.7), and a price that only a SAMPLE book gives adds a `SAMPLE_PRICE` warning. The markup strategy, minimum margin and labour rate are the active (SYNTHETIC) defaults until Settings edits them.
 
-| Field         | Type              | Notes                                                                                                                           |
-| ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `cost`        | Money `{ cents }` | Glass (billable area), processes, hardware and labour, each line rounded half-up once.                                          |
-| `sell`        | Money `{ cents }` | After the strategy.                                                                                                             |
-| `marginBp`    | integer string    | (sell − cost) / sell in basis points.                                                                                           |
-| `warnings`    | array             | `{ code: "MISSING_PRICE", key }` per glass, process or SKU key the books lack; `{ code: "MARGIN_BELOW_MIN", marginBp, minBp }`. |
-| `diagnostics` | Diagnostic[]      | `CATALOG_SAMPLE` (info); `PRICE_FAILED` (error) when a book line cannot price the design (cost and sell are then 0).            |
+| Field         | Type              | Notes                                                                                                                                                                                                 |
+| ------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cost`        | Money `{ cents }` | Glass (billable area), processes, hardware and labour, each line rounded half-up once.                                                                                                                |
+| `sell`        | Money `{ cents }` | After the strategy.                                                                                                                                                                                   |
+| `marginBp`    | integer string    | (sell − cost) / sell in basis points.                                                                                                                                                                 |
+| `warnings`    | array             | `{ code: "MISSING_PRICE", key }` per glass, process or SKU key the books lack; `{ code: "MARGIN_BELOW_MIN", marginBp, minBp }`.                                                                       |
+| `diagnostics` | Diagnostic[]      | `CATALOG_SAMPLE` (info); `SAMPLE_PRICE` (warning, v1.7) when a price comes from a SAMPLE supplier's book; `PRICE_FAILED` (error) when a book line cannot price the design (cost and sell are then 0). |
 
 Keys follow `toPricingInput` in `packages/pricing`: glass `<type>|<thicknessTicks>`, `edge:<kind>` with the cut outline's length, `hole:upto-1in` / `hole:1in-2in` / `hole:over-2in`, `notch:<id stem>` (`notch:knee-wall`), `cutout:<defId>`, `clip:corner`, hardware by SKU (a lin-ft SKU buys whole feet of each cut piece); a hardware line with a `finish` buys `<sku>|<finish>` when the books price that key, else the plain SKU.
 
@@ -60,7 +60,7 @@ The browser solves live in a Web Worker; the server solves again in its CpuPool,
 
 ## Changelog
 
-- v1.7: a SAMPLE supplier's book (its name starts `SAMPLE – `) loses every key a real book prices.
+- v1.7: a SAMPLE supplier's book (its name starts `SAMPLE – `) loses every key a real book prices; `SAMPLE_PRICE` warning.
 - v1.5: saved templates (`isTemplate` on create, `GET /api/designs?templates=true`) and `installNotes`; migration `0008b_design_templates`.
 - v1.4: `moduleId` `"railing"`. Until the railing module is registered, creating one is `400` on `moduleId`.
 - v1.3: `moduleId` `"entrance"`. Until the entrance module is registered, creating one is `400` on `moduleId`.

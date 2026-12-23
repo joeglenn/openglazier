@@ -72,6 +72,8 @@ async function showerQuote() {
 }
 const lineOf = async (id: string) =>
   first(first((await api.get<Quote>(`/api/quotes/${id}`)).revision.options).lines);
+const codes = (d: { price: { diagnostics: { code: string }[] } }) =>
+  d.price.diagnostics.map((x) => x.code);
 
 describe('quotes price glass and hardware from different suppliers', () => {
   let before: Awaited<ReturnType<typeof showerQuote>>;
@@ -81,9 +83,11 @@ describe('quotes price glass and hardware from different suppliers', () => {
     hw: Awaited<ReturnType<typeof realBook>>;
   };
 
-  it('SAMPLE glass + SAMPLE extras: the shower line is fully priced', async () => {
+  it('SAMPLE glass + SAMPLE extras: the shower line is fully priced and warns SAMPLE_PRICE, as does its design', async () => {
     before = await showerQuote();
+    expect(before.line.warnings).toContain('SAMPLE_PRICE');
     expect(before.line.warnings).not.toContain('MISSING_PRICE');
+    expect(codes(before.design)).toEqual(['SAMPLE_PRICE']);
     const other = await showerQuote();
     ({ quote: sent } = await api.post<{ quote: Quote }>(`/api/quotes/${other.quote.id}/send`, {
       version: other.quote.version,
@@ -97,7 +101,9 @@ describe('quotes price glass and hardware from different suppliers', () => {
     };
     const after = await showerQuote();
     expect(after.line.warnings).not.toContain('MISSING_PRICE');
+    expect(after.line.warnings).not.toContain('SAMPLE_PRICE');
     expect(after.line.design?.priceBookId).toBe(real.glass.book.id);
+    expect(codes(after.design)).toEqual([]);
   });
 
   it('existing draft and sent quotes and their designs stay identical', async () => {
