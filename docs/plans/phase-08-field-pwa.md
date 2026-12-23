@@ -1402,6 +1402,14 @@ it('the designer opened from a job item shows its measurement photos and not its
 - [ ] **Step 4: Run** the same commands → PASS.
 - [ ] **Step 5: Commit.** `git add apps/web && git commit -m "feat(web): crew phone pairing and revocation, field settings, on-site outcomes and time in the visit dialog, labour in costing, measurement photos in the designer, phone pass"`
 
+**Deviations (as built):**
+
+- The phone pass (`e2e/phone-office.spec.ts`, phone project) found no page that scrolls sideways at 390 px (customers, customer, job, shower designer, quote, job with a work order), so no page was touched for overflow. The spec's second test (both projects) books a visit, writes its clock-in/out, outcomes and a signed Done through the field routes, and saves the MOCK screenshots of the pairing dialog and the visit field report.
+- `VisitCard` lives in `TimeGrid.tsx`: a `DONE` card is greyed with a ✓ and can be neither dragged nor nudged. The visit dialog shows "On site" (from `visitFieldQuery`) for any visit once something was recorded, and disables its fields, Save and Cancel on `DONE`.
+- The Field tab's panel is `FieldSettingsPanel` in `SchedulingSettings.tsx` (same lazy chunk). Pair a phone shows only for an active crew member; the device list shows unrevoked devices.
+- D19: the four saved-designer routes take `?jobId=` (`validateSearch` in `router.tsx`); the strip sits at the top of `ResultColumn` and reuses the job's `diaryQuery`, filtered client-side to `photo` entries with a `measurement`-tagged attachment, so it shares the diary's cache instead of a `?kind=photo` query. Full size is a modal, not a new tab.
+- In `field-office.test.tsx` the pairing call restores the owner's `og_csrf` afterwards: the mock pairs in the same jsdom document, which a real phone never shares with the office browser.
+
 ---
 
 ### Task 14: End-to-end (mock and real) and the phase exit check
