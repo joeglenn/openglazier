@@ -118,9 +118,9 @@ Disposition codes: **B** = build. **R** = build an open or self-hosted replaceme
 
 | #   | Feature                                                                                    | Disp. | Reason / note                                                                                                                                                      | Phase |
 | --- | ------------------------------------------------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| S1  | **Drag-and-drop calendar**, day and week, detailed and total-time views, gaps and overlaps | B     | Shrunk: a plain calendar plus an optional vehicle lane. One person needs no resource timeline                                                                      | 7     |
-| S2  | Resources                                                                                  | B     | Shrunk: the owner plus optional vehicles. Staff, workshop stations and lead/backup installers are X (single user; stations belong to fabricators)                  | 7     |
-| S3  | Availability and leave                                                                     | B     | Shrunk: the owner's blocked time only. Workload balancing is X                                                                                                     | 7     |
+| S1  | **Drag-and-drop calendar**, day and week, detailed and total-time views, gaps and overlaps | B     | Shrunk: a plain calendar with a lane per crew member (Phase 7 plan). No vehicle lane                                                                               | 7     |
+| S2  | Resources                                                                                  | B     | Shrunk: crew members as named, coloured resources with no logins (owner decision, Phase 7). Workshop stations and lead/backup roles are X                          | 7     |
+| S3  | Availability and leave                                                                     | B     | Shrunk: blocked time for everyone or one crew member. Workload balancing is X                                                                                      | 7     |
 | S4  | **Visit highlighting** (critical tasks or products)                                        | B     |                                                                                                                                                                    | 7     |
 | S5  | **Map view, routes, travel-time estimates**, colour-coded days, directions                 | R     | `RoutingService` port with an OpenRouteService adapter and a straight-line fallback (§2.4). Map: MapLibre + OSM raster. Directions: deep link to Google/Apple Maps | 7     |
 | S6  | Estimated visit durations and arrival windows                                              | B     |                                                                                                                                                                    | 7     |
@@ -441,9 +441,9 @@ acceptances(quote_revision_id, option_id, name, signature_key?, ip, user_agent, 
 portal_tokens(token_hash uniq, subject_kind, subject_id, expires_at, revoked_at?, last_viewed_at?)
 
 -- scheduling
-vehicles(name, color)
-blocked_time(starts_at, ends_at, reason)
-visits(job_id, vehicle_id?, type enum[measure,install,service,followup], starts_at, ends_at, est_minutes, highlight jsonb, status)
+crew_members(name uniq, color, active)                                                                                            -- resources, no logins
+blocked_time(crew_member_id?, starts_at, ends_at, reason)                                                                         -- null crew = everyone
+visits(work_order_id, starts_at, ends_at, arrival_window_minutes, crew_member_ids uuid[], status, highlight, notes, confirmed_at?, change_request?) -- kind = the WO's
 visit_tasks(visit_id, job_item_id?, title, outcome enum[pending,complete,partial,unsuccessful], outcome_note?)
 time_logs(visit_id, visit_task_id?, clock_in, clock_out?, lat?, lng?, source)
 
@@ -469,7 +469,7 @@ webhook_events(provider, event_id, received_at, processed_at?, error?, uniq(prov
 -- jobs queue: the `pgboss` schema, created and migrated by pg-boss itself
 ```
 
-There is no outbox table (pg-boss jobs are inserted in the business transaction, §4), no roles or permissions, no assignees, no staff resources, and no dashboards or report-definition tables.
+There is no outbox table (pg-boss jobs are inserted in the business transaction, §4), no roles or permissions, no assignees, no staff logins (crew members are resources only), and no dashboards or report-definition tables.
 
 **Derived job status** is not stored. A view `v_job_progress` computes flags from documents (accepted quote, measure visit done, POs sent, all PO lines received, install done, invoiced, paid or overdue). The automatic status is the first matching flag in an ordered list. Custom statuses override it for display only. Reports are plain SQL views.
 
@@ -607,7 +607,7 @@ None of these block Phases 1–4.
 - **IN-1** ⏳ Supplier price sheets. Each becomes a real import profile with its sheet as a fixture (Phase 2 follow-up).
 - **IN-2** ⏳ His standard shower gaps and deductions, his fabricator's hole/notch rules, and a few past shower jobs with the final cut sizes (Phase 4 real fixtures).
 - **IN-3** Sample DXF exports from the owner's laser-measure device (Flexijet), to become importer fixtures (Phase 5).
-- **IN-4** Does the owner run more than one vehicle? If not, the scheduling vehicle lane stays hidden.
+- **IN-4** Crew members (names, colours) replace the vehicle lane (Phase 7); a vehicle can be listed as a crew member if wanted.
 - Account setups only the owner can do: Stripe KYC, Twilio number + Canadian compliance, Intuit production keys, DNS, the VPS.
 
 ---

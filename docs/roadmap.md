@@ -2,7 +2,7 @@
 
 **Spec:** [`spec.md`](spec.md). Row ids (D1, Q6b …) are the feature-inventory rows in spec §1.
 
-**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–6. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
+**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–7. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
 
 **Estimates** are agent-hours of build, test and debug time, reviews included. They are not human developer-weeks.
 
@@ -15,7 +15,7 @@
 | 4     | Shower designer                                                | 10      | [`plans/phase-04-shower.md`](plans/phase-04-shower.md)                                                           |
 | 5     | CRM, jobs, quotes, portal, diary, flat-glass, DXF importer     | 12      | [`5a`](plans/phase-05a-crm-jobs-quotes.md) (7 h) + [`5b`](plans/phase-05b-flat-glass-and-dxf-import.md) (5 h)    |
 | 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9       | [`plans/phase-06-statuses-tasks-procurement-entrance.md`](plans/phase-06-statuses-tasks-procurement-entrance.md) |
-| 7     | Scheduling and railing designer                                | 8       | just in time                                                                                                     |
+| 7     | Scheduling and railing designer                                | 8       | [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md)                           |
 | 8     | Field PWA                                                      | 7       | just in time                                                                                                     |
 | 9     | Invoicing, payments, messages, reminders                       | 8       | just in time                                                                                                     |
 | 10    | Reporting                                                      | 3       | just in time                                                                                                     |
@@ -116,6 +116,7 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 
 - **Goal:** the owner books measures and installs on a calendar with travel times.
 - **Scope:** S1, S2, S3, S4, S5, S6, S8, S9 (ICS), F10, D9, D17 (railing 3D).
+- **Plan:** [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md) (8 h): a calendar of work-order visits with crew lanes, conflict and travel warnings, customer confirmation by link, reminders and a tokenised ICS feed, beside the railing, balustrade and pool-fence designer (base shoe, standoff, spigot, post and clamp; caps, stairs, corners, gates) with code-clause warnings.
 - **Exit criteria:**
   - Dragging a visit to tomorrow persists it.
   - Two seeded test addresses about 35 km apart by highway give a 20–35 min travel time through OpenRouteService; with the key unset, the straight-line fallback answers.
