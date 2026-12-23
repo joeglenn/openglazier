@@ -71,7 +71,12 @@ describe('priceSummary', () => {
     const bad = {
       ...SAMPLE_BOOK,
       lines: [
-        { targetKind: 'process', targetKey: 'notch:knee-wall', unit: 'linft', cost: Money.cents(1n) },
+        {
+          targetKind: 'process',
+          targetKey: 'notch:knee-wall',
+          unit: 'linft',
+          cost: Money.cents(1n),
+        },
       ] as const,
     };
     const p = priceSummary(LITE, snapshotOf([bad]), OPTS);

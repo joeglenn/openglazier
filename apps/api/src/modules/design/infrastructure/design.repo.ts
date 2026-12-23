@@ -4,12 +4,7 @@ import { Money } from '@openglazier/core/units';
 import type { CatalogueSnapshot, PriceBook, PriceBookLine } from '@openglazier/pricing';
 import type { Design as Row, Prisma, PrismaClient } from '@prisma/client';
 import { NotFoundError } from '../../../shared/errors.js';
-import {
-  staleDesign,
-  type Design,
-  type DesignRepo,
-  type DesignWrite,
-} from '../domain/design.js';
+import { staleDesign, type Design, type DesignRepo, type DesignWrite } from '../domain/design.js';
 
 interface Stored {
   source: CatalogueSnapshot['source'];

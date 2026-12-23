@@ -36,7 +36,9 @@ function processes(p: Panel, cutPerimeter: number): GlassPiece['processes'] {
       f.kind === 'hole'
         ? holeKey(f.diameterTicks)
         : f.kind === 'notch'
-          ? `notch:${f.id.replace(/-\d+$/, '')}` // the id's stem names its role: hinge-2 → notch:hinge
+          ? // shortcut: the id's stem names the role (hinge-2 → notch:hinge), so an owner's nib n1
+            // prices as notch:n1 (MISSING_PRICE); give Feature a role when nibs get their own price.
+            `notch:${f.id.replace(/-\d+$/, '')}`
           : f.kind === 'cutout'
             ? `cutout:${f.defId}`
             : 'clip:corner';
