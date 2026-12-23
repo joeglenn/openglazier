@@ -18,7 +18,7 @@ send quotes the customer accepts online, order the glass, and run the job — on
 </div>
 
 > [!WARNING]
-> **Early development — not ready for real jobs yet.** Phases 0–7 of the [roadmap](docs/roadmap.md) are built and tested; the field app, invoicing/payments, reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+> **Early development — not ready for real jobs yet.** Phases 0–8 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone); invoicing/payments, reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
 
 ---
 
@@ -79,9 +79,16 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 - ✅ Customers confirm or ask for another time from a private **appointment link**; a reminder is queued for the day before and dropped if the visit moves (emails are logged until sending arrives with invoicing).
 - ✅ A private **iCal feed** for your phone's calendar, revocable by regenerating it, and a daily **run sheet** PDF.
 
+### 📱 Field app (phones, offline)
+
+- ✅ An installable app for the owner's and the crew's phones: today's visits, directions, access notes, the glass and hardware picking lists, and drawings (SVG, no 3D needed).
+- ✅ Task outcomes (a partial or unsuccessful one needs a note), tagged photos shrunk on the phone with EXIF and GPS removed, notes, site measures that update the designs, clock in/out, the customer's name and signature, and Done.
+- ✅ **Works with no signal:** changes queue on the phone, survive a reload, and sync **exactly once** when it reconnects (idempotency keys; background sync on Android).
+- ✅ Crew phones pair by a single-use link and see only their own visits, with no prices; the owner can revoke a phone at any time. Labour time shows in job costing.
+
 ### 🚧 Still to come
 
-Field PWA for phones · invoicing, Stripe payments, email and reminders · reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
+Invoicing, Stripe payments, email and reminders · reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
 
 ## Screenshots
 
@@ -169,6 +176,7 @@ docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.i
 - [`docs/plans/`](docs/plans/) — one implementation plan per phase, written just in time, each with a _Deviations_ section recording what was actually built.
 - [`docs/contracts/`](docs/contracts/) — versioned API contracts shared by api and web.
 - [`docs/adr/`](docs/adr/) — decisions that are expensive to reverse.
+- [`docs/ops/`](docs/ops/README.md) — operations: loading a private supplier price sheet into a running instance.
 
 <details>
 <summary><b>Design decisions in brief</b></summary>

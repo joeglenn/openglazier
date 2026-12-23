@@ -130,10 +130,11 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 - **Scope:** F1, F2, F3, F4 (stamp), F5, F6, F7, F9, F11, D19, Q15.
 - **Plan:** [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md) (7 h): an offline-first field app for the owner and crew phones (ADR-013 device links). It covers today's visits, the glass and picking lists, SVG drawings, task outcomes, tagged photos, notes, site measures, clock in/out, sign-off and Done. An IndexedDB outbox syncs exactly once through idempotency keys.
 - **Exit criteria:**
-  - Installable PWA: Chromium's installability check (`Page.getInstallabilityErrors` is empty), since Lighthouse 12 dropped its PWA audits.
-  - Airplane-mode e2e: note + photo + clock-out sync exactly once on reconnect.
-  - An unsuccessful outcome without a note is rejected.
-  - Gate green.
+  - ✅ Installable PWA: Chromium's installability check (`Page.getInstallabilityErrors` is empty), since Lighthouse 12 dropped its PWA audits (`e2e-real/phase8.spec.ts`, through Caddy with the built service worker).
+  - ✅ Airplane-mode e2e: note + photo + clock-out sync exactly once on reconnect (`e2e-real/phase8.spec.ts`: queued offline, kept through an offline reload from the service worker and IndexedDB, then one note, one photo and one closed time log; a resent `Idempotency-Key` through Caddy replays; the lost response is covered by `field/write.test.ts` and `outbox.test.ts`).
+  - ✅ An unsuccessful outcome without a note is rejected (`field/write.test.ts`, `field-handlers.test.ts`, `capture.test.tsx`, `e2e/field.spec.ts`, and `400 note` from the real api in `e2e-real/phase8.spec.ts`).
+  - ⏳ Real-phone check on one iPhone (Safari) and one Android phone (Chrome) over HTTPS: install, pair a crew phone, camera photos, airplane mode, background sync, signature, storage persistence (manual, by the owner; does not block the merge; see the plan's Phase exit).
+  - ✅ Gate green (Task 14: gate, `test:pdf`, `e2e:docker`, `e2e:real`).
 
 ## Phase 9: Invoicing, payments, messages, reminders
 

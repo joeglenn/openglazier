@@ -1421,7 +1421,7 @@ it('the designer opened from a job item shows its measurement photos and not its
   - `apps/web/playwright.real.config.ts`: `launchOptions.args: ['--unsafely-treat-insecure-origin-as-secure=http://openglazier']`, so the service worker and `navigator.storage` work on the compose hostname, and a `phone` project for `phase8.spec.ts` only.
   - `docs/roadmap.md`: Phase 8 exit ticks, only where they hold.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // e2e/field.spec.ts (MSW, phone + desktop)
@@ -1473,9 +1473,9 @@ test('an unsuccessful outcome without a note is rejected (roadmap exit): 400 not
 });
 ```
 
-- [ ] **Step 2: Run them to verify they fail.** `pnpm --filter @openglazier/web e2e:docker` and `pnpm e2e:real` → FAIL on the new specs.
-- [ ] **Step 3: Fix what the e2e finds** in the task that owns the code, and record it under a Deviations heading in this plan. If Chromium's offline emulation doesn't reach the service worker's navigation handling, keep the reload step through `context.route('**/*', (r) => r.abort('internetdisconnected'))` for non-navigation requests, and record which one is used.
-- [ ] **Step 4: Run everything.**
+- [x] **Step 2: Run them to verify they fail.** `pnpm --filter @openglazier/web e2e:docker` and `pnpm e2e:real` → FAIL on the new specs.
+- [x] **Step 3: Fix what the e2e finds** in the task that owns the code, and record it under a Deviations heading in this plan. If Chromium's offline emulation doesn't reach the service worker's navigation handling, keep the reload step through `context.route('**/*', (r) => r.abort('internetdisconnected'))` for non-navigation requests, and record which one is used.
+- [x] **Step 4: Run everything.**
 
 Run: `pnpm -w lint && pnpm -w typecheck && pnpm -w test && pnpm -w depcheck && pnpm -w build && pnpm --filter @openglazier/api test:pdf && pnpm --filter @openglazier/web e2e:docker && pnpm e2e:real`
 
@@ -1488,7 +1488,21 @@ Then check the roadmap's Phase 8 exit criteria:
 - an unsuccessful outcome without a note is rejected (Tasks 1, 7, 9 and 11, plus e2e);
 - the gate is green.
 
-- [ ] **Step 5: Commit.** `git add apps/web docs/roadmap.md && git commit -m "test(e2e): phase 8 field app: installability, offline note + photo + clock-out exactly once, crew device scope (mock and real)"`
+- [x] **Step 5: Commit.** `git add apps/web docs/roadmap.md && git commit -m "test(e2e): phase 8 field app: installability, offline note + photo + clock-out exactly once, crew device scope (mock and real)"`
+
+**Deviations (as built):**
+
+- `playwright.real.config.ts` has two projects: `desktop` (phases 1–7, as before) and `phone` (Pixel 7, `phase8.spec.ts` only, `dependencies: ['desktop']` so phase 1 signs the owner in first). The phone project runs full Chromium (`channel: 'chromium'`, the new headless): the default headless shell ignores `--unsafely-treat-insecure-origin-as-secure`, and `http://openglazier` then has no service worker.
+- The installability test runs in a persistent context on a temporary profile: Playwright's contexts are incognito, which Chromium reports as `in-incognito`.
+- `context.setOffline(true)` does reach the service worker's navigation handling (the offline reload is served from the precache), so the `context.route(… abort)` fallback is not used.
+- **Bugs the real stack found, fixed where they live:**
+  1. **The service worker never installed** (Task 12). `injectManifest.globPatterns` matched `webmanifest`, and vite-plugin-pwa adds the manifest itself, so the precache list held `manifest.webmanifest` twice with different revisions and workbox threw `add-to-cache-list-conflicting-entries` while the worker was evaluated: no offline reload, no background sync, not installable. Nothing had run the built worker before (the mock e2e uses the dev server; `e2e:real` had no secure context). `vite.config.ts` drops `webmanifest` from the glob.
+  2. **Opening the field app with no signal showed "This page could not load"** (Task 10). The root route's `beforeLoad` fetches `/setup/status`, which fails offline before any field page can read the phone's copy. In `router.tsx`, a network error or a 5xx there counts as configured on `/field…` only. The `field.test.tsx` offline test now fails every `/api/*` GET (it failed only `/api/field/*`, which hid this).
+  3. **The dropped-item notice always said "The office cancelled this visit"**, also when an outcome was refused because the visit was already done (Tasks 7 and 11). `IllegalTransitionError` takes an optional detail: `setOutcome` says "This visit is already done." or "The office cancelled this visit.", `markDone` on a cancelled visit says the latter, and Done with `completeWorkOrder` on a work order that is no longer issued says "Only an issued work order can be finished." The mock answers the same details. The sync bar shows `<the server's detail> Your notes and photos were kept.`, so Review Focus 7's notice reads "The office cancelled this visit. Your notes and photos were kept." (`field.md`'s conflicts row says so; tests in `write.test.ts` and `capture.test.tsx`).
+- The SYNTHETIC camera photo is made by `sharp` in the spec (a new `apps/web` devDependency; already in the lockfile for the api): 3200 × 1600 stored pixels, red top and blue bottom, EXIF Orientation 6 and a GPS IFD. The spec captures the multipart body the browser sends (`context.route`) and checks the bytes, not the stored file (the api strips EXIF too): a JPEG with no EXIF and no orientation, 1280 × 2560, red on the right (rotated 90° clockwise). This check rides in the E2E 2 test, whose photo it is.
+- The crew test pairs through the office's Pair a phone dialog against the real api and reads the link from it. `/api/jobs` → `401` and another crew's visit → `404` (same code as a random id) are asserted with the device's own cookies sent explicitly, since a browser never sends the `og_field` cookie (`Path=/api/field`) to `/api/jobs`.
+- An extra real-stack test covers the office side: a visit's outcome (with its note), time and signature through the field UI, then the visit dialog's On site section (the signature image loads through Caddy) and Labour `1:30` in job costing (`labour.minutes` 90 from the api).
+- Mock half: `e2e/field.spec.ts` gains the fresh-context pairing test. The mock api lives in localStorage, so the phone context gets a copy of the data without the owner session. On a crew phone `/jobs` goes to the login page (office routes have no pairing hint; the plan said "redirects to the pairing hint").
 
 ---
 
