@@ -316,6 +316,14 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
     path: 'p/$token',
     component: lazyRouteComponent(() => import('./features/portal/PortalPage.js'), 'PortalPage'),
   });
+  const appointmentRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: 'a/$token',
+    component: lazyRouteComponent(
+      () => import('./features/schedule/AppointmentPage.js'),
+      'AppointmentPage',
+    ),
+  });
   const sectionRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '$section',
@@ -329,6 +337,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
     loginRoute,
     enquireRoute,
     portalRoute,
+    appointmentRoute,
     appRoute.addChildren([
       dashboardRoute,
       settingsRoute,

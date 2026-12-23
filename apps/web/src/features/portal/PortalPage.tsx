@@ -23,7 +23,7 @@ import { QuoteDocument } from './QuoteDocument.js';
 
 const day = new Intl.DateTimeFormat('en-CA', { dateStyle: 'long' });
 
-function useNoIndex() {
+export function useNoIndex() {
   useEffect(() => {
     const meta = Object.assign(document.createElement('meta'), {
       name: 'robots',
