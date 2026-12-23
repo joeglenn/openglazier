@@ -38,6 +38,8 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/appointments/:token',
   'POST /api/appointments/:token/confirm',
   'POST /api/appointments/:token/request-change',
+  // Read-only calendar feed (scheduling.md, calendar feed).
+  'GET /api/calendar/:token',
 ]);
 
 export interface AuthDeps {

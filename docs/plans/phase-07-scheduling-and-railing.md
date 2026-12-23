@@ -875,6 +875,17 @@ it("run sheet (fake renderer) lists the day's visits in order for one crew membe
 - [ ] **Step 4: Run** the same command + contract + route-table tests → PASS; `pnpm --filter @openglazier/api test:pdf` prints a SYNTHETIC run sheet through real Chromium.
 - [ ] **Step 5: Commit** — `git add apps/api && git commit -m "feat(scheduling): tokenised read-only ICS feed (rotate, revoke) and the daily run sheet PDF"`
 
+**Deviations (Tasks 5–8, lane B, branch `p7-laneB-scheduling-api`):**
+
+- `findConflicts` sorted with the runtime's default-locale `localeCompare`; it now uses a fixed `Intl.Collator('en', { sensitivity: 'base' })` (`crewNameOrder`) with crew-id and visit-id tiebreaks, tested with a reversed `localeCompare`. `compareCrew` (active first, name, id) is exported for every crew list; `GET /crew-members` sorts in JS, not SQL (Postgres collation depends on the server locale).
+- `GET /visits` leaves out `CANCELLED` visits and has no `status` filter; `GET /work-orders/:id/visits` keeps them (scheduling.md v1.1).
+- ORS: `api.openrouteservice.org` was shut down in November 2026; the official migration table maps `/v2/directions` to `api.heigit.org/openrouteservice/v2/directions` ([ORS forum, 2026-04-28](https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912)). `ORS_BASE_URL` defaults to `https://api.heigit.org/openrouteservice`; the adapter is used only with `ORS_API_KEY`. After a failure it uses the straight line for 5 minutes, so an outage does not cost a 10 s timeout per pair. Conflicts ask routing only for the pairs `findConflicts` compares (a dry run with a recording `drive`), sequentially. `AppDeps.routing` is optional so tests pass a fake.
+- `mintToken(tx, subjectId, now, kind = 'quote', expiresAt = now + 90 d)` keeps the quote callers unchanged; `findToken(db, raw, now, kind = 'quote')` returns `subjectId`. Token rows take `created_at` from the app clock.
+- `queueReminder`/`visitReminderDue` live in `visits.ts` (appointments.ts imports visits.ts; the reverse would be a cycle). Confirming does not queue a reminder: `email.send` is a standard-policy pg-boss queue, which does not enforce `singletonKey`, so a re-send after the reminder fired would send a second one. The same limit makes a visit moved away and back to the same start before its reminder fires get two (`shortcut:` in `queueReminder`).
+- Appointment answers on a visit whose work order is completed or cancelled are `409 ILLEGAL_TRANSITION`, like a cancelled visit. A new `arrivalWindowMinutes` counts as a reschedule (plan text; the v1 doc said start or end only).
+- `shared/log.ts` masks `/api/appointments/<token>` and `/api/calendar/<token>` like portal tokens. `createRecordingJobQueue` records `opts`.
+- Feed privacy: customer name and site address only, no phone or email; the printed run sheet carries the phone. Run-sheet `crew` label is the member's name; an unknown `crewMemberId` is `400`.
+
 ---
 
 ## Lane C: web scheduling

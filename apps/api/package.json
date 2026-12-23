@@ -49,6 +49,7 @@
     "@openglazier/tsconfig": "workspace:*",
     "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "catalog:",
+    "ical.js": "^2.2.1",
     "tsx": "^4.23.16",
     "typescript": "catalog:"
   },

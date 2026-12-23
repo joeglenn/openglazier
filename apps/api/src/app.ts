@@ -36,7 +36,9 @@ import {
 import { reportingRoutes } from './modules/reporting/routes.js';
 import {
   createAppointmentService,
+  createFeedService,
   createRoutingService,
+  createRunSheetService,
   createSchedulingService,
   createVisitService,
   schedulingRoutes,
@@ -209,6 +211,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     scheduling: createSchedulingService({ prisma }),
     visits: createVisitService({ prisma, routing, jobs: deps.jobs, clock }),
     appointments: createAppointmentService({ prisma, jobs: deps.jobs, clock }),
+    feed: createFeedService({ prisma, clock }),
+    runSheet: createRunSheetService({ prisma, storage, pdf: deps.pdf }),
     config,
   });
   return app;

@@ -22,7 +22,7 @@ export async function mintToken(
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString('base64url');
   await tx.portalToken.create({
-    data: { tokenHash: hashToken(token), subjectKind: kind, subjectId, expiresAt },
+    data: { tokenHash: hashToken(token), subjectKind: kind, subjectId, expiresAt, createdAt: now },
   });
   return { token, expiresAt };
 }

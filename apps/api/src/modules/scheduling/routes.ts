@@ -15,8 +15,11 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Config } from '../../config.js';
-import { originOf } from '../sales/index.js';
+import { requireSession } from '../../shared/http/auth-hook.js';
+import { originOf, sendPdf } from '../sales/index.js';
 import type { AppointmentService } from './appointments.js';
+import type { FeedService } from './feed.js';
+import type { RunSheetService } from './run-sheet.js';
 import type { SchedulingService } from './service.js';
 import type { VisitService } from './visits.js';
 
@@ -34,11 +37,15 @@ export function schedulingRoutes(
     scheduling,
     visits,
     appointments,
+    feed,
+    runSheet,
     config,
   }: {
     scheduling: SchedulingService;
     visits: VisitService;
     appointments: AppointmentService;
+    feed: FeedService;
+    runSheet: RunSheetService;
     config: Config;
   },
 ): void {
@@ -107,6 +114,35 @@ export function schedulingRoutes(
     '/api/appointments/:token/request-change',
     { config: writes, schema: { params: tokenParams, body: AppointmentChangeSchema } },
     (req) => appointments.requestChange(req.params.token, req.body),
+  );
+
+  r.get(
+    '/api/run-sheet',
+    {
+      schema: { querystring: z.object({ date: z.iso.date(), crewMemberId: z.uuid().optional() }) },
+    },
+    async (req, reply) => {
+      const { bytes, filename } = await runSheet.pdf(req.query.date, req.query.crewMemberId);
+      return sendPdf(reply, bytes, filename);
+    },
+  );
+
+  r.get('/api/calendar-feed', () => feed.status());
+  r.post('/api/calendar-feed', async (req, reply) =>
+    reply.code(201).send(await feed.rotate(originOf(req, config), requireSession(req).userId)),
+  );
+  r.delete('/api/calendar-feed', async (_req, reply) => {
+    await feed.revoke();
+    return reply.code(204).send();
+  });
+  r.get(
+    '/api/calendar/:token',
+    { config: reads, schema: { params: tokenParams } },
+    async (req, reply) =>
+      reply
+        .type('text/calendar; charset=utf-8')
+        .header('cache-control', 'private, max-age=300')
+        .send(await feed.ics(req.params.token, originOf(req, config))),
   );
 
   r.get('/api/settings/scheduling', () => scheduling.settings());

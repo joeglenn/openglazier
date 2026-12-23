@@ -110,6 +110,8 @@ import {
   SCHEDULING_DEFAULTS,
   SchedulingSettingsSchema,
   AppointmentChangeSchema,
+  CalendarFeedCreatedSchema,
+  CalendarFeedSchema,
   AppointmentConfirmSchema,
   AppointmentLinkSchema,
   PortalAppointmentSchema,
@@ -2145,6 +2147,32 @@ describe('auth-setup contract v1.3', () => {
       await problem(link(v.id), 409, 'ILLEGAL_TRANSITION');
       await problem(confirm(v.startsAt), 409, 'ILLEGAL_TRANSITION');
       await problem(change, 409, 'ILLEGAL_TRANSITION');
+    });
+
+    it('calendar feed and run sheet', async () => {
+      const feed = { url: '/api/calendar-feed', auth };
+      await ok(feed, 200, CalendarFeedSchema);
+      const created = await ok(
+        { ...feed, method: 'POST', payload: {} },
+        201,
+        CalendarFeedCreatedSchema,
+      );
+      const ics = (tok: string) => ({ url: `/api/calendar/${tok}`, route: '/api/calendar/:token' });
+      const path = new URL(created.url).pathname;
+      const res = await call(ics(path.split('/').at(-1) ?? ''));
+      expect([res.statusCode, res.headers['content-type']]).toEqual([
+        200,
+        'text/calendar; charset=utf-8',
+      ]);
+      await noContent({ ...feed, method: 'DELETE' });
+      await problem(ics(path.split('/').at(-1) ?? ''), 404, 'NOT_FOUND');
+      const sheet = await call({
+        url: '/api/run-sheet?date=2027-02-02',
+        route: '/api/run-sheet',
+        auth,
+      });
+      expect([sheet.statusCode, sheet.headers['content-type']]).toEqual([200, 'application/pdf']);
+      await problem({ url: '/api/run-sheet?date=tomorrow', auth }, 400, 'VALIDATION_FAILED');
     });
   });
 
