@@ -19,6 +19,11 @@ export interface Config {
   readonly logLevel: string;
   /** What the domain check compares DNS answers with. */
   readonly serverPublicIps: readonly string[];
+  /** Null: no PDFs (`/readyz` pdf: error, downloads 503). */
+  readonly chromiumPath: string | null;
+  readonly pdfPages: 1 | 2;
+  /** Only for containers whose seccomp profile refuses Chromium's user namespace. */
+  readonly chromiumNoSandbox: boolean;
 }
 
 export class ConfigError extends Error {
@@ -69,6 +74,12 @@ const Env = z.object({
     )
     .pipe(z.array(z.string().refine((ip) => isIP(ip) !== 0, 'must be an IP address'))),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  CHROMIUM_PATH: z
+    .string()
+    .optional()
+    .transform((s) => (s === undefined || s === '' ? null : s)),
+  PDF_PAGES: z.enum(['1', '2']).default('2'),
+  CHROMIUM_NO_SANDBOX: z.enum(['0', '1']).default('0'),
 });
 
 const REQUIRED = ['DATABASE_URL', 'STORAGE_FS_ROOT'] as const;
@@ -106,5 +117,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     plainHttpClients: e.PLAIN_HTTP_CLIENTS,
     logLevel: e.LOG_LEVEL,
     serverPublicIps: e.SERVER_PUBLIC_IPS,
+    chromiumPath: e.CHROMIUM_PATH,
+    pdfPages: e.PDF_PAGES === '1' ? 1 : 2,
+    chromiumNoSandbox: e.CHROMIUM_NO_SANDBOX === '1',
   };
 }

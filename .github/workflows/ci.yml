@@ -38,6 +38,8 @@ jobs:
 
       - name: Test
         run: pnpm -w test
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
 
       - name: Dependency rules
         run: pnpm -w depcheck

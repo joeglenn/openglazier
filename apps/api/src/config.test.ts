@@ -55,4 +55,22 @@ describe('loadConfig', () => {
     expect(c.plainHttpClients).toEqual(DEFAULT_PLAIN_HTTP_CLIENTS);
     expect(() => loadConfig({ ...validEnv, TRUSTED_PROXIES: '10.0.0.0/33' })).toThrow(ConfigError);
   });
+
+  it('PDF: no CHROMIUM_PATH is null, 2 pages, sandbox on; PDF_PAGES is 1 or 2', () => {
+    const c = loadConfig(validEnv);
+    expect([c.chromiumPath, c.pdfPages, c.chromiumNoSandbox]).toEqual([null, 2, false]);
+    const set = loadConfig({
+      ...validEnv,
+      CHROMIUM_PATH: '/usr/bin/chromium',
+      PDF_PAGES: '1',
+      CHROMIUM_NO_SANDBOX: '1',
+    });
+    expect([set.chromiumPath, set.pdfPages, set.chromiumNoSandbox]).toEqual([
+      '/usr/bin/chromium',
+      1,
+      true,
+    ]);
+    expect(() => loadConfig({ ...validEnv, PDF_PAGES: '3' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...validEnv, CHROMIUM_NO_SANDBOX: 'yes' })).toThrow(ConfigError);
+  });
 });

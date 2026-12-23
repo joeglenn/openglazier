@@ -18,7 +18,8 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "prisma migrate deploy && tsx watch --conditions=@openglazier/source src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:pdf": "docker run --rm --ipc=host --security-opt seccomp=unconfined --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$(cd ../.. && pwd)\":/work -w /work mcr.microsoft.com/playwright:v1.66.1-noble sh -c 'CHROMIUM_PATH=$(ls /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1) ./node_modules/.bin/vitest run apps/api/src/shared/pdf'"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",
@@ -38,6 +39,7 @@
     "pino": "^10.4.0",
     "piscina": "^5.4.0",
     "prisma": "^6.19.3",
+    "puppeteer-core": "^26.3.0",
     "read-excel-file": "^9.3.31",
     "sharp": "^0.35.6",
     "zod": "catalog:"
