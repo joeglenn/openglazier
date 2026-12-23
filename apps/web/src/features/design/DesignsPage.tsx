@@ -7,7 +7,11 @@ import { useState } from 'react';
 import { designsQuery } from './api.js';
 
 const TEMPLATES = DESIGN_MODULES.shower.templates();
-const MODULE_NAMES = { shower: 'Shower', 'test-panel': 'Test panel' } as const;
+const MODULE_NAMES = {
+  shower: 'Shower',
+  'flat-glass': 'Flat glass',
+  'test-panel': 'Test panel',
+} as const;
 const updated = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Saved designs, newest first, and a new design from a template. */
