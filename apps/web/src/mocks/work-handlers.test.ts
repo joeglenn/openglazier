@@ -4,6 +4,7 @@ import { jobsApi } from '../features/jobs/api.js';
 import { portalApi } from '../features/portal/api.js';
 import { quotesApi } from '../features/quotes/api.js';
 import { resetMockDb, seededOwner } from './db.js';
+import { isImage } from './crm-handlers.js';
 import { loadWork, saveWork } from './work-db.js';
 
 const rejected = (p: Promise<unknown>) =>
@@ -104,5 +105,27 @@ describe('crm/sales/diary mock refuses what the api refuses', () => {
       status: 404,
       code: 'NOT_FOUND',
     });
+  });
+});
+
+// jsdom cannot send file bodies through fetch; e2e uploads real files.
+describe('mock upload sniffing', () => {
+  it('accepts PNG, JPEG and WebP magic bytes, refuses a PDF and text', () => {
+    const bytes = (s: string) => new TextEncoder().encode(s);
+    expect(isImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]))).toBe(true);
+    expect(isImage(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(true);
+    expect(isImage(bytes('RIFF\0\0\0\0WEBP'))).toBe(true);
+    expect(isImage(bytes('%PDF-1.7'))).toBe(false);
+    expect(isImage(bytes('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe(false);
+  });
+
+  it('DELETE without ?version= is 400, not a write at version 0', async () => {
+    const { q } = await mockQuoteWithLines();
+    const lineId = q.revision.options[0]?.lines[0]?.id ?? '';
+    const res = await fetch(new URL(`/api/quote-lines/${lineId}`, location.origin), {
+      method: 'DELETE',
+      headers: { 'x-csrf-token': 'seeded-csrf' },
+    });
+    expect(res.status).toBe(400);
   });
 });

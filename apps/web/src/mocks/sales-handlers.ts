@@ -190,7 +190,7 @@ function quoteView(db: WorkDb, q: StoredQuote): Quote {
   });
 }
 
-export function quoteSummary(db: WorkDb, q: StoredQuote): QuoteSummary {
+function quoteSummary(db: WorkDb, q: StoredQuote): QuoteSummary {
   const first = current(q).options[0];
   return {
     id: q.id,
@@ -330,7 +330,7 @@ function quoteWrite<S extends z.ZodObject<{ version: z.ZodInt }>>(
     const url = new URL(c.request.url);
     const raw: unknown =
       c.request.method === 'DELETE'
-        ? { version: Number(url.searchParams.get('version')) }
+        ? { version: Number(url.searchParams.get('version') ?? 'missing') }
         : await c.request.json().catch(() => undefined);
     const b = schema.safeParse(raw);
     if (!b.success) {
