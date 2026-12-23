@@ -126,8 +126,13 @@ export function AppointmentPage() {
         {p.status === 'CHANGE_REQUESTED' && (
           <Alert color="blue">Thanks, we got your request. We will be in touch.</Alert>
         )}
+        {p.status === 'DONE' && (
+          <Alert color="green" title="Thank you">
+            This visit is done.
+          </Alert>
+        )}
         {failed && <Alert color="red">{errorMessage(failed)}</Alert>}
-        {p.status !== 'CANCELLED' && (
+        {p.status !== 'CANCELLED' && p.status !== 'DONE' && (
           <Group>
             {p.status !== 'CONFIRMED' && (
               <Button

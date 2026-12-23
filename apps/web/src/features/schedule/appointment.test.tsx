@@ -109,6 +109,17 @@ describe('customer appointment page', () => {
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
   });
 
+  it('a done visit thanks the customer and offers no confirm or change', async () => {
+    const { path } = await linked();
+    const db = loadWork();
+    for (const x of db.visits) x.status = 'DONE';
+    saveWork(db);
+    renderApp(path);
+    expect(await screen.findByText(/This visit is done/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /change/i })).toBeNull();
+  });
+
   it('an unknown token shows the link-not-valid page', async () => {
     resetMockDb(seededOwner({ session: false }));
     renderApp(`/a/${'x'.repeat(43)}`);

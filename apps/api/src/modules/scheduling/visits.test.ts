@@ -291,6 +291,29 @@ describe('visits', () => {
     expect([edit.statusCode, codeOf(edit)]).toEqual([409, 'ILLEGAL_TRANSITION']);
   });
 
+  it('a DONE visit shows doneAt and signedBy and cannot be edited or cancelled (scheduling v1.2)', async () => {
+    const wo = await newWo('install');
+    const v = await booked(wo.id, {
+      startsAt: local('2027-03-05', '09:00'),
+      endsAt: local('2027-03-05', '10:00'),
+    });
+    const doneAt = new Date(local('2027-03-05', '10:00'));
+    await db.prisma.visit.update({
+      where: { id: v.id },
+      data: { status: 'DONE', doneAt, signedBy: 'A. Customer' },
+    });
+    const done = await api.get<Visit>(`/api/visits/${v.id}`);
+    expect(done).toMatchObject({
+      status: 'DONE',
+      doneAt: doneAt.toISOString(),
+      signedBy: 'A. Customer',
+    });
+    const edit = await api.raw('PUT', `/api/visits/${v.id}`, { ...done, notes: 'crew only' });
+    expect([edit.statusCode, codeOf(edit)]).toEqual([409, 'ILLEGAL_TRANSITION']);
+    const cancel = await api.raw('POST', `/api/visits/${v.id}/cancel`, { version: done.version });
+    expect([cancel.statusCode, codeOf(cancel)]).toEqual([409, 'ILLEGAL_TRANSITION']);
+  });
+
   it('unscheduled-work-orders lists ISSUED and DRAFT WOs without a live visit, not cancelled ones', async () => {
     const issued = await newWo('install');
     const draft = await newWo('measure', { status: 'DRAFT' });

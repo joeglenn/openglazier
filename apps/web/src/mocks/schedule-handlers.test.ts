@@ -5,6 +5,7 @@ import { crmApi } from '../features/crm/api.js';
 import { jobsApi, workOrdersApi } from '../features/jobs/api.js';
 import { appointmentApi, crewApi, feedApi, visitsApi } from '../features/schedule/api.js';
 import { loadDb, resetMockDb, seededOwner } from './db.js';
+import { loadWork, saveWork } from './work-db.js';
 
 const rejected = (p: Promise<unknown>) =>
   p.then(
@@ -86,6 +87,15 @@ describe('scheduling mock refuses what the api refuses', () => {
       status: 409,
       code: 'ILLEGAL_TRANSITION',
     });
+    // v1.2: a DONE visit cannot change either.
+    const other = await visitsApi.create(wo.id, slot(DAY, '11:00', '12:00'));
+    const work = loadWork();
+    for (const x of work.visits) if (x.id === other.id) x.status = 'DONE';
+    saveWork(work);
+    const done = { ...other, status: 'DONE' as const };
+    for (const p of [visitsApi.update(other.id, done), visitsApi.cancel(other.id, other.version)]) {
+      expect(await rejected(p)).toMatchObject({ status: 409, code: 'ILLEGAL_TRANSITION' });
+    }
     await workOrdersApi.cancel(wo.id, (await getWo(wo.id)).version);
     expect(await rejected(visitsApi.create(wo.id, slot(DAY, '09:00', '10:00')))).toMatchObject({
       status: 422,

@@ -185,10 +185,11 @@ function appointment(
   }, true);
 }
 
-const cancelledVisit = () => illegal('A cancelled visit cannot change.');
+const cancelledVisit = () => illegal('A cancelled or done visit cannot change.');
+/** v1.2: a cancelled or done visit has no way out (the api's VISIT_FLOW). */
+const closed = (v: StoredVisit) => v.status === 'CANCELLED' || v.status === 'DONE';
 /** v1.1: the customer can answer only a live visit of a schedulable work order. */
-const answerable = (db: WorkDb, v: StoredVisit) =>
-  v.status !== 'CANCELLED' && schedulable(woOf(db, v).w);
+const answerable = (db: WorkDb, v: StoredVisit) => !closed(v) && schedulable(woOf(db, v).w);
 
 export const scheduleHandlers: HttpHandler[] = [
   http.get(
@@ -390,7 +391,7 @@ export const scheduleHandlers: HttpHandler[] = [
       const v = db.visits.find((x) => x.id === id);
       if (!v) return notFound('Visit');
       if (v.version !== b.data.version) return stale('visit');
-      if (v.status === 'CANCELLED') return cancelledVisit();
+      if (closed(v)) return cancelledVisit();
       const bad = checkCrew(db, b.data.crewMemberIds);
       if (bad) return bad;
       if (!schedulable(woOf(db, v).w))
@@ -421,7 +422,7 @@ export const scheduleHandlers: HttpHandler[] = [
       const v = db.visits.find((x) => x.id === id);
       if (!v) return notFound('Visit');
       if (v.version !== b.data.version) return stale('visit');
-      if (v.status === 'CANCELLED') return illegal('This visit is already cancelled.');
+      if (closed(v)) return illegal('This visit is already cancelled or done.');
       v.status = 'CANCELLED';
       v.version += 1;
       note(db, v, 'cancelled');
