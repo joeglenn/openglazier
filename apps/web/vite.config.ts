@@ -17,6 +17,10 @@ export default defineConfig({
     // Serves mockServiceWorker.js on the dev server only; nothing reaches the build.
     { ...msw({ mode: 'worker-only' }), apply: 'serve' },
     VitePWA({
+      // src/sw.ts: the same app-shell precache plus the field outbox's background sync.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       injectRegister: 'script-defer',
       pwaAssets: { image: 'public/icon.svg', preset: 'minimal-2023', includeHtmlHeadLinks: true },
@@ -27,14 +31,13 @@ export default defineConfig({
         theme_color: '#0b3d4f',
         background_color: '#ffffff',
         display: 'standalone',
-        start_url: '/',
+        // Installed, it opens on today's visits; the field header links to the office.
+        start_url: '/field',
+        shortcuts: [{ name: 'Today', url: '/field' }],
       },
-      workbox: {
-        // App shell only: API responses are never cached.
+      injectManifest: {
+        // App shell only: API responses are never cached (no runtime caching in sw.ts).
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/internal\//, /^\/healthz/, /^\/readyz/],
-        runtimeCaching: [],
       },
     }),
   ],

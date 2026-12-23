@@ -5,6 +5,8 @@ import { ApiError, errorMessage } from '../../api/client.js';
 import { api } from '../../api/endpoints.js';
 import { fieldMeQuery, useOutbox } from './api.js';
 import { SyncBar } from './SyncBar.js';
+import { persistOnce } from './sw-register.js';
+import { useEffect, useState } from 'react';
 import { TOUCH } from './ui.js';
 
 /** The owner's sign-out; queued items stay on the phone, so it warns first. */
@@ -37,9 +39,51 @@ function SignOut() {
   );
 }
 
+interface InstallPrompt extends Event {
+  prompt(): Promise<void>;
+}
+const HINT_KEY = 'og-install-hint-dismissed';
+let deferred: InstallPrompt | null = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferred = e as InstallPrompt;
+});
+
+/** Android: the browser's install prompt. iOS Safari (no prompt): Share → Add to Home Screen. */
+function InstallHint() {
+  const [hidden, setHidden] = useState(() => localStorage.getItem(HINT_KEY) !== null);
+  const ios =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) &&
+    !(navigator as Navigator & { standalone?: boolean }).standalone;
+  if (hidden || (!deferred && !ios)) return null;
+  const dismiss = () => {
+    localStorage.setItem(HINT_KEY, '1');
+    setHidden(true);
+  };
+  return (
+    <Alert color="blue" withCloseButton closeButtonLabel="Dismiss" onClose={dismiss}>
+      {deferred ? (
+        <Button
+          {...TOUCH}
+          onClick={() => {
+            void deferred?.prompt().then(dismiss);
+          }}
+        >
+          Install the app
+        </Button>
+      ) : (
+        'Install: tap Share, then Add to Home Screen.'
+      )}
+    </Alert>
+  );
+}
+
 /** The field app's frame (outside the office shell): who is signed in, sync state, the HTTPS hint. */
 export function FieldRoot() {
   const { data, error } = useQuery(fieldMeQuery);
+  useEffect(() => {
+    void persistOnce();
+  }, []);
 
   if (error) {
     const unpaired = error instanceof ApiError && error.status === 401;
@@ -79,6 +123,7 @@ export function FieldRoot() {
           )}
         </Group>
         <SyncBar me={me} />
+        <InstallHint />
         {!window.isSecureContext && (
           <Alert color="yellow">
             Install and offline reload need HTTPS: set your domain in Settings

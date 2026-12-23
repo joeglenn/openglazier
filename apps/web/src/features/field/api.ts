@@ -27,6 +27,7 @@ import {
   type DrainResult,
   type OutboxItem,
 } from './outbox.js';
+import { requestSync } from './sw-register.js';
 import { uuid } from './uuid.js';
 
 /** docs/contracts/field.md v1, as the SPA uses it. Field writes go through the outbox only. */
@@ -96,6 +97,7 @@ export function syncNow(force = false): Promise<DrainResult> {
 const queue = async (i: Omit<Item, 'id'>) => {
   await enqueue({ ...i, id: uuid() });
   changed();
+  void requestSync();
   void syncNow();
 };
 const json = (
