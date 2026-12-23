@@ -35,6 +35,7 @@ import {
 import { Money } from '@openglazier/core/units';
 import type { PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
+import { dbConflicts } from '../../shared/db/conflicts.js';
 import type { z } from 'zod';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
@@ -50,24 +51,7 @@ export interface Resource<In, Out> {
   remove(id: string): Promise<void>;
 }
 
-/** A unique clash or a foreign key in the way is the caller's conflict, not a 500. */
-export async function dbConflicts<T>(p: Promise<T>): Promise<T> {
-  try {
-    return await p;
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError) {
-      if (err.code === 'P2002') {
-        throw new ConflictError('That value is already used by another record.', {
-          fields: err.meta?.['target'] ?? null,
-        });
-      }
-      if (err.code === 'P2003') {
-        throw new ConflictError('A linked record is missing, or other records still use this one.');
-      }
-    }
-    throw err;
-  }
-}
+export { dbConflicts } from '../../shared/db/conflicts.js';
 
 function resource<Row, In, Out>(
   entity: string,

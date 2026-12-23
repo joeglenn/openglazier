@@ -19,6 +19,7 @@ import { importRoutes } from './modules/catalog/import.routes.js';
 import { createImportService } from './modules/catalog/import.service.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
 import { createCatalogService } from './modules/catalog/service.js';
+import { createCrmService, crmRoutes } from './modules/crm/index.js';
 import {
   createJobService,
   createPortalService,
@@ -130,5 +131,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
     clock,
   });
+  void app.register(crmRoutes, { crm: createCrmService(prisma) });
   return app;
 }

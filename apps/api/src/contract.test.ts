@@ -1,5 +1,12 @@
 import {
   CommitResultSchema,
+  ContactInputSchema,
+  ContactSchema,
+  CustomerDetailSchema,
+  CustomerInputSchema,
+  CustomerSchema,
+  SiteInputSchema,
+  SiteSchema,
   CompanySettingsSchema,
   CutoutDefInputSchema,
   CutoutDefSchema,
@@ -1082,6 +1089,61 @@ describe('auth-setup contract v1.3', () => {
         )
       ).status,
     ).toBe('LOST');
+  });
+
+  describe('crm contract v1', () => {
+    it('customers, contacts and sites', async () => {
+      const body = CustomerInputSchema.parse({ name: 'Contract Builders', type: 'builder' });
+      const c = await ok(
+        { method: 'POST', url: '/api/customers', payload: body, auth },
+        201,
+        CustomerSchema,
+      );
+      await ok({ url: '/api/customers?q=contract', auth }, 200, CustomerSchema.array());
+      const one = { url: `/api/customers/${c.id}`, route: '/api/customers/:id', auth };
+      const put = { ...one, method: 'PUT' as const, payload: { ...body, version: c.version } };
+      await ok(put, 200, CustomerSchema);
+      await problem(put, 409, 'CONFLICT');
+      for (const [path, input, dto, data] of [
+        ['contacts', ContactInputSchema, ContactSchema, { name: 'Pat' }],
+        ['sites', SiteInputSchema, SiteSchema, { address: '1 Example St' }],
+      ] as const) {
+        const row = await ok(
+          {
+            method: 'POST',
+            url: `/api/customers/${c.id}/${path}`,
+            route: `/api/customers/:id/${path}`,
+            payload: input.parse(data),
+            auth,
+          },
+          201,
+          dto,
+        );
+        const route = `/api/${path}/:id`;
+        const url = `/api/${path}/${row.id}`;
+        const rowPut = { method: 'PUT' as const, url, route, auth };
+        await ok({ ...rowPut, payload: { ...input.parse(data), version: row.version } }, 200, dto);
+        await problem(
+          { ...rowPut, payload: { ...input.parse(data), version: 0 } },
+          409,
+          'CONFLICT',
+        );
+        if (path === 'contacts') await noContent({ method: 'DELETE', url, route, auth });
+      }
+      const {
+        contacts,
+        sites: [site],
+      } = await ok(one, 200, CustomerDetailSchema);
+      expect([contacts.length, site?.address]).toEqual([0, '1 Example St']);
+      await noContent({
+        method: 'DELETE',
+        url: `/api/sites/${site?.id ?? ''}`,
+        route: '/api/sites/:id',
+        auth,
+      });
+      await noContent({ ...one, method: 'DELETE' });
+      await problem({ ...one, method: 'DELETE' }, 404, 'NOT_FOUND');
+    });
   });
 
   it('covers every route the api registers', () => {
