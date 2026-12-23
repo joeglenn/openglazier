@@ -12,3 +12,5 @@ export {
 export { area, bbox, edgeLengths, perimeter, ringArea, type BBox } from './measure.js';
 export { normalise } from './normalise.js';
 export { difference, intersect, offset, union } from './clip.js';
+export type { Diagnostic } from './diagnostic.js';
+export { applyFeatures, type CutoutDef, type EdgeworkKind, type Feature } from './features.js';
