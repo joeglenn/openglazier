@@ -71,6 +71,8 @@ import {
   JobSchema,
   CustomStatusInputSchema,
   CustomStatusSchema,
+  TaskInputSchema,
+  TaskSchema,
   LineCreateSchema,
   LineUpdateSchema,
   OptionWriteSchema,
@@ -1684,6 +1686,101 @@ describe('auth-setup contract v1.3', () => {
       const costing = { route: '/api/jobs/:id/costing', auth };
       await ok({ ...costing, url: `/api/jobs/${job.id}/costing` }, 200, JobCostingSchema);
       await problem({ ...costing, url: `/api/jobs/${line.id}/costing` }, 404, 'NOT_FOUND');
+    });
+  });
+
+  describe('sales contract v1.1: tasks', () => {
+    it('task create, list, update, complete, reopen, due lists and delete', async () => {
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Task Contract', type: 'residential' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-T1', customerId: customer.id, title: 'Tasks' },
+      });
+      const tasks = { url: `/api/jobs/${job.id}/tasks`, route: '/api/jobs/:id/tasks', auth };
+      const first = await ok(
+        {
+          ...tasks,
+          method: 'POST',
+          payload: TaskInputSchema.parse({ title: 'Measure', dueOn: '2000-01-01' }),
+        },
+        201,
+        TaskSchema,
+      );
+      const second = await ok(
+        {
+          ...tasks,
+          method: 'POST',
+          payload: TaskInputSchema.parse({ title: 'Order', dependsOn: [first.id] }),
+        },
+        201,
+        TaskSchema,
+      );
+      await problem(
+        { ...tasks, method: 'POST', payload: { title: 'x', dependsOn: [customer.id] } },
+        400,
+        'VALIDATION_FAILED',
+      );
+      await problem({ ...tasks, url: `/api/jobs/${customer.id}/tasks` }, 404, 'NOT_FOUND');
+      expect(await ok(tasks, 200, TaskSchema.array())).toHaveLength(2);
+      const action = (id: string, a: string, version: number) => ({
+        method: 'POST' as const,
+        url: `/api/tasks/${id}/${a}`,
+        route: `/api/tasks/:id/${a}`,
+        payload: VersionSchema.parse({ version }),
+        auth,
+      });
+      await problem(action(second.id, 'complete', 0), 409, 'TASK_BLOCKED');
+      await problem(
+        {
+          method: 'PUT',
+          url: `/api/tasks/${first.id}`,
+          route: '/api/tasks/:id',
+          payload: {
+            ...TaskInputSchema.parse({ title: 'Measure', dependsOn: [second.id] }),
+            version: 0,
+          },
+          auth,
+        },
+        422,
+        'TASK_CYCLE',
+      );
+      const put = {
+        method: 'PUT' as const,
+        url: `/api/tasks/${first.id}`,
+        route: '/api/tasks/:id',
+        payload: {
+          ...TaskInputSchema.parse({ title: 'Measure site', dueOn: '2000-01-01' }),
+          version: 0,
+        },
+        auth,
+      };
+      await ok(put, 200, TaskSchema);
+      await problem(put, 409, 'CONFLICT');
+      const overdue = await ok(
+        { url: '/api/tasks?due=overdue', route: '/api/tasks', auth },
+        200,
+        TaskSchema.array(),
+      );
+      expect(overdue.map((x) => x.id)).toContain(first.id);
+      await problem(
+        { url: '/api/tasks?due=someday', route: '/api/tasks', auth },
+        400,
+        'VALIDATION_FAILED',
+      );
+      await ok(action(first.id, 'complete', 1), 200, TaskSchema);
+      await problem(action(first.id, 'complete', 2), 409, 'ILLEGAL_TRANSITION');
+      await ok(action(first.id, 'reopen', 2), 200, TaskSchema);
+      const del = (id: string, version: number) => ({
+        method: 'DELETE' as const,
+        url: `/api/tasks/${id}?version=${String(version)}`,
+        route: '/api/tasks/:id',
+        auth,
+      });
+      await problem(del(first.id, 3), 409, 'TASK_HAS_DEPENDENTS');
+      await noContent(del(second.id, 0));
+      await noContent(del(first.id, 3));
+      await problem(del(first.id, 3), 404, 'NOT_FOUND');
     });
   });
 

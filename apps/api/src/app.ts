@@ -38,6 +38,7 @@ import {
   createPortalService,
   createQuoteService,
   createStatusService,
+  createTaskService,
   portalRoutes,
   readQuotingSettings,
   salesRoutes,
@@ -143,6 +144,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     jobs: createJobService(prisma, (jobId) => quotes.list({ jobId })),
     quotes,
     statuses: createStatusService(prisma),
+    tasks: createTaskService(prisma, clock),
     config,
   });
   void app.register(portalRoutes, {

@@ -16,6 +16,7 @@ import { next } from '../../account/numbering.js';
 import { dbConflicts } from '../../catalog/service.js';
 import { addEntry } from '../../diary/index.js';
 import { jobProgress } from '../infrastructure/progress.repo.js';
+import { listTasks } from './tasks.js';
 
 const JOB_INCLUDE = {
   customer: { select: { name: true } },
@@ -204,7 +205,13 @@ export function createJobService(
         include: ITEM_INCLUDE,
         orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
       });
-      return { ...job, progress, items: items.map(itemDto), quotes: await quoteSummaries(id) };
+      return {
+        ...job,
+        progress,
+        items: items.map(itemDto),
+        quotes: await quoteSummaries(id),
+        tasks: await listTasks(prisma, id),
+      };
     },
 
     async create(input, actorId) {

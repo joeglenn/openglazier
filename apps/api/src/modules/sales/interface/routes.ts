@@ -11,6 +11,7 @@ import {
   QuoteLoseSchema,
   QuoteStatusSchema,
   QuotingSettingsSchema,
+  TaskInputSchema,
   updateOf,
   VersionSchema,
 } from '@openglazier/contracts';
@@ -23,6 +24,7 @@ import { crudRoutes } from '../../catalog/routes.js';
 import type { JobService } from '../application/jobs.js';
 import type { QuoteService } from '../application/quotes.js';
 import type { StatusService } from '../application/statuses.js';
+import type { TaskService } from '../application/tasks.js';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
@@ -39,8 +41,15 @@ export function salesRoutes(
     jobs,
     quotes,
     statuses,
+    tasks,
     config,
-  }: { jobs: JobService; quotes: QuoteService; statuses: StatusService; config: Config },
+  }: {
+    jobs: JobService;
+    quotes: QuoteService;
+    statuses: StatusService;
+    tasks: TaskService;
+    config: Config;
+  },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -67,6 +76,34 @@ export function salesRoutes(
   });
 
   crudRoutes(app, '/api/custom-statuses', CustomStatusInputSchema, statuses);
+
+  r.get('/api/jobs/:id/tasks', { schema: { params } }, (req) => tasks.list(req.params.id));
+  r.post('/api/jobs/:id/tasks', { schema: { params, body: TaskInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await tasks.create(req.params.id, req.body, requireSession(req).userId)),
+  );
+  r.put('/api/tasks/:id', { schema: { params, body: updateOf(TaskInputSchema) } }, (req) => {
+    const { version, ...input } = req.body;
+    return tasks.update(req.params.id, version, input);
+  });
+  r.post('/api/tasks/:id/complete', { schema: { params, body: VersionSchema } }, (req) =>
+    tasks.complete(req.params.id, req.body.version),
+  );
+  r.post('/api/tasks/:id/reopen', { schema: { params, body: VersionSchema } }, (req) =>
+    tasks.reopen(req.params.id, req.body.version),
+  );
+  r.delete(
+    '/api/tasks/:id',
+    { schema: { params, querystring: versionQuery } },
+    async (req, reply) => {
+      await tasks.remove(req.params.id, req.query.version);
+      return reply.code(204).send();
+    },
+  );
+  r.get(
+    '/api/tasks',
+    { schema: { querystring: z.object({ due: z.enum(['today', 'overdue']) }) } },
+    (req) => tasks.due(req.query.due),
+  );
 
   r.post(
     '/api/jobs/:id/items',
