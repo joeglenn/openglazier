@@ -13,7 +13,7 @@ It is built for **one owner, one company**, and licensed under AGPL-3.0-only.
 >
 > - Built so far: Phase 0 (the scaffold, plus exact units, money, tax, errors and the state machine).
 > - Next: Phase 1 (platform). See the [roadmap](docs/roadmap.md).
-> - **CI on GitHub Actions is disabled for now** (account billing). The local gate on the dev box is the gate.
+> - **CI runs on GitHub Actions** (public repo) and must be green. It runs the same gate as the local one.
 
 ## Documents
 

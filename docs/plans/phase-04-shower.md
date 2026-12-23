@@ -25,7 +25,7 @@
 - Cut sizes round **down** for display (`formatCut`); the solver works in exact ticks and never rounds a size.
 - The module id is `shower`, version `1`. Bump `version` whenever a golden changes.
 - 90% line and branch coverage on `packages/core`.
-- Lint, typecheck, test and depcheck must pass after every task, run locally on the dev box (CI is disabled).
+- Lint, typecheck, test and depcheck must pass after every task, run locally before pushing; CI runs the same gate.
 
 ## Review Focus
 

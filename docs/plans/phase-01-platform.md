@@ -23,7 +23,7 @@ This plan starts from `main` at or after `57a4aaa` (the code-fixes merge). Task 
 - `apps/worker` and Turborepo are gone. Builds use `pnpm -r build`.
 - `infra/compose` is dev-only (Postgres). `infra/caddy/Caddyfile` is the all-in-one image's config: the app on `127.0.0.1:3000`, `:80` for private/tailnet clients only, a 308 redirect for everyone else, HSTS on HTTPS.
 - `.dependency-cruiser.cjs` has `no-undeclared-deps`, `api-domain-framework-free` and `api-domain-no-node`.
-- CI on GitHub Actions is disabled (account billing). **The local gate on the dev box is the gate.**
+- CI runs on GitHub Actions with the same gate. **Run the local gate before every push; CI must stay green.**
 
 ## Global Constraints
 
@@ -39,7 +39,7 @@ This plan starts from `main` at or after `57a4aaa` (the code-fixes merge). Task 
 - Lockout: 5 failed logins per email or per IP within 15 minutes → `429 TOO_MANY_ATTEMPTS` with `Retry-After`.
 - `CpuPool`: `maxThreads` from `CPU_POOL_THREADS` (default 2), `idleTimeout` 30 s, per-task timeout 5 s.
 - Postgres in tests comes from Testcontainers (`postgres:16-alpine`), labelled `og-test=phase1`, at most 8 test workers.
-- Lint, typecheck, test and depcheck must pass after every task, run locally on the dev box (CI is disabled). Conventional commits.
+- Lint, typecheck, test and depcheck must pass after every task, run locally before pushing; CI runs the same gate. Conventional commits.
 
 ## Review Focus
 
