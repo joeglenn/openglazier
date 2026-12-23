@@ -69,19 +69,18 @@ export function drawPlanSvg(r: DesignResult): string {
       `<path class="swing" d="M ${X(free.x)} ${Y(free.y)} A ${num(len)} ${num(len)} 0 0 ${deg > 0 ? 0 : 1} ${X(open.x)} ${Y(open.y)}"/>`,
     );
   }
+  // Sized for a shower up to 60" across; a deck or fence plan scales up so it stays readable.
+  const e = extent([...points, ...(r.plan.labels ?? []).map((l) => l.at)]);
+  const scale = Math.max(1, Math.max(e.maxX - e.minX, e.maxY - e.minY) / (60 * TICKS_PER_INCH));
+  const em = 40 * scale * TICKS_PER_UNIT;
   for (const l of r.plan.labels ?? []) {
-    points.push(l.at);
+    // The text's box (one em tall above the baseline, about an em wide), so it stays in view.
+    points.push({ x: l.at.x - em / 2, y: l.at.y }, { x: l.at.x + em / 2, y: l.at.y + em });
     els.push(
       `<text class="label" x="${X(l.at.x)}" y="${Y(l.at.y)}" text-anchor="middle">${esc(l.text)}</text>`,
     );
   }
-  // Sized for a shower up to 60" across; a deck or fence plan scales up so it stays readable.
-  const e = extent(points);
-  return svg(
-    points,
-    els,
-    Math.max(1, Math.max(e.maxX - e.minX, e.maxY - e.minY) / (60 * TICKS_PER_INCH)),
-  );
+  return svg(points, els, scale);
 }
 
 /** Front view: each panel's cut outline seen from the room, with its cut size if it faces front. */

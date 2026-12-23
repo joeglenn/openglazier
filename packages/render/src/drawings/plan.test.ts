@@ -168,6 +168,24 @@ describe('drawings fit their viewBox', () => {
   });
 });
 
+describe('plan labels at deck scale', () => {
+  it('a straight pool fence keeps the whole height of its run marks in view', () => {
+    const pool = DESIGN_MODULES.railing.templates().find((t) => t.id === 'pool-fence-gate');
+    if (!pool) throw new Error('pool-fence-gate');
+    const svg = drawPlanSvg(
+      solveById('railing', pool.input, { ...ctx, rules: RAILING_DEFAULT_RULES }),
+    );
+    const fs = Number(/<svg [^>]*font-size="([\d.]+)"/.exec(svg)?.[1]);
+    const marks = [...svg.matchAll(/<text class="label" x="([-\d.]+)" y="([-\d.]+)"/g)];
+    expect(marks).toHaveLength(3);
+    for (const [, x, y] of marks) {
+      // The text stands one font size above its baseline, and "R1" is about one em wide.
+      expect(inside(svg, { x: Number(x) - fs / 2, y: Number(y) - fs })).toBe(true);
+      expect(inside(svg, { x: Number(x) + fs / 2, y: Number(y) })).toBe(true);
+    }
+  });
+});
+
 describe('elevation labels scale with the drawing', () => {
   it.each(TEMPLATES)('%s: each cut size is large for the drawing and fits its panel', (id) => {
     const svg = drawElevationSvg(solve(id), { units: 'imperial' });

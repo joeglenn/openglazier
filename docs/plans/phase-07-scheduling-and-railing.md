@@ -1588,7 +1588,7 @@ it('parity: every railing template solved in the CpuPool has the core golden has
 - Field keys are the input paths (`height.valueTicks`, `runs.<i>.length.valueTicks`, `runs.<i>.opening.valueTicks`, `runs.<i>.rake.riseTicks|goingTicks`), so `setField` is flat-form's `setIn` (now exported) with no per-key code. `removeRun`, `moveRun` and `runElevations` (each run unfolded to face the front) live in `railing-form.ts` too.
 - The guards Task 18 was to delete were already gone (integrator, 74eb74b); the mock and `save-design.ts` needed no edit.
 - Shared: `Pick` moved from `EntranceDesignerPage.tsx` to `designer-shell.tsx`; `LengthInput` takes an optional `error` (the schema's word on a too-steep stair); `Views`/`Viewer3D` take `leaf` ("Open gate"); the hardware table has a "Cut" column (`R1: 0° / 45°`) and prints cut-to-length pieces rounded down (`formatCut`).
-- `drawPlanSvg` scales its font and glass stroke by `max(1, span / 60")`: a 120" deck plan had 2.5" text and hairlines. Plans up to 60" across are byte-identical.
+- `drawPlanSvg` scales its font and glass stroke by `max(1, span / 60")`: a 120" deck plan had 2.5" text and hairlines. Run marks keep their whole text box in view. Plans up to 60" across with no labels are byte-identical.
 - Core: the rake schema refuses rise > going (over 45°) and a going under 4"; no golden moved, module version stays 1.
 - `e2e/railing.spec.ts` was started here (deck, stair, pool gate: solves, no blocking, fits the screen, Open gate, shots); Task 19 adds the DXF and save checks to it.
 
