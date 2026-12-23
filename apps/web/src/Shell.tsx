@@ -45,6 +45,7 @@ export function RootLayout() {
 const WORK_NAV = [
   ['/jobs', 'Jobs'],
   ['/quotes', 'Quotes'],
+  ['/purchase-orders', 'Orders'],
   ['/customers', 'Customers'],
   ['/leads', 'Leads'],
   ['/diary', 'Diary'],

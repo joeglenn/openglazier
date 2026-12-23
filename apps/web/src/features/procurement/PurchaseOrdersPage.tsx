@@ -1,0 +1,91 @@
+import { PO_STATUSES, type PoStatus } from '@openglazier/contracts';
+import { Badge, Checkbox, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { RouterAnchor } from '../../RouterAnchor.js';
+import { suppliersQuery } from '../catalog/api.js';
+import { formatMoney } from '../catalog/format.js';
+import { purchaseOrdersQuery } from './api.js';
+import { PO_COLOR } from './PurchaseOrderPage.js';
+
+export function PurchaseOrdersPage() {
+  const [status, setStatus] = useState<PoStatus | null>(null);
+  const [supplierId, setSupplierId] = useState<string | null>(null);
+  const [overdue, setOverdue] = useState(false);
+  const { data: suppliers = [] } = useQuery(suppliersQuery);
+  const { data: pos = [] } = useQuery(purchaseOrdersQuery({ status, supplierId, overdue }));
+  return (
+    <Stack>
+      <Title order={2}>Purchase orders</Title>
+      <Group>
+        <Select
+          aria-label="Status"
+          placeholder="Any status"
+          clearable
+          data={PO_STATUSES.map((s) => ({ value: s, label: s.toLowerCase() }))}
+          value={status}
+          onChange={(v) => {
+            setStatus(PO_STATUSES.find((s) => s === v) ?? null);
+          }}
+          maw={180}
+        />
+        <Select
+          aria-label="Supplier"
+          placeholder="Any supplier"
+          clearable
+          searchable
+          data={suppliers.map((s) => ({ value: s.id, label: s.name }))}
+          value={supplierId}
+          onChange={setSupplierId}
+          maw={280}
+        />
+        <Checkbox
+          label="Overdue only"
+          checked={overdue}
+          onChange={(e) => {
+            setOverdue(e.currentTarget.checked);
+          }}
+        />
+      </Group>
+      {pos.length === 0 ? (
+        <Text c="dimmed">No purchase orders. Start one from a job.</Text>
+      ) : (
+        <Table.ScrollContainer minWidth={560}>
+          <Table striped aria-label="Purchase orders">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Number</Table.Th>
+                <Table.Th>Supplier</Table.Th>
+                <Table.Th>Job</Table.Th>
+                <Table.Th>Status</Table.Th>
+                <Table.Th>Expected</Table.Th>
+                <Table.Th>Total</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {pos.map((p) => (
+                <Table.Tr key={p.id} {...(p.overdue ? { c: 'red' } : {})}>
+                  <Table.Td>
+                    <RouterAnchor to="/purchase-orders/$id" params={{ id: p.id }}>
+                      {p.number}
+                    </RouterAnchor>
+                  </Table.Td>
+                  <Table.Td>{p.supplierName}</Table.Td>
+                  <Table.Td>{p.jobNumber ?? '—'}</Table.Td>
+                  <Table.Td>
+                    <Group gap={4} wrap="nowrap">
+                      <Badge color={PO_COLOR[p.status]}>{p.status.toLowerCase()}</Badge>
+                      {p.overdue && <Badge color="red">Overdue</Badge>}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>{p.expectedAt ?? '—'}</Table.Td>
+                  <Table.Td>{formatMoney(p.total)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+    </Stack>
+  );
+}

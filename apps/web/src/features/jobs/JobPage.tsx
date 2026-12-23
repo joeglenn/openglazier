@@ -25,7 +25,9 @@ import { designsQuery } from '../design/api.js';
 import { QuoteBadges } from '../quotes/badges.js';
 import { itemCategoriesQuery } from '../quotes/api.js';
 import { customStatusesQuery, jobQuery, jobsApi } from './api.js';
+import { CostingPanel } from './CostingPanel.js';
 import { Diary } from './Diary.js';
+import { PurchaseOrdersPanel } from './PurchaseOrdersPanel.js';
 import { StatusBadge } from './StatusBadge.js';
 import { TasksPanel } from './TasksPanel.js';
 import { WorkOrdersPanel } from './WorkOrdersPanel.js';
@@ -320,6 +322,8 @@ export function JobPage() {
               )}
             </Card>
             <WorkOrdersPanel jobId={id} workOrders={job.workOrders ?? []} items={job.items} />
+            <PurchaseOrdersPanel jobId={id} purchaseOrders={job.purchaseOrders ?? []} />
+            <CostingPanel jobId={id} />
           </Stack>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>

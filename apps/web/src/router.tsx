@@ -245,6 +245,23 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       path: 'quotes/$id',
       component: lazyRouteComponent(() => import('./features/quotes/QuotePage.js'), 'QuotePage'),
     }),
+    // Phase 6: purchase orders.
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'purchase-orders',
+      component: lazyRouteComponent(
+        () => import('./features/procurement/PurchaseOrdersPage.js'),
+        'PurchaseOrdersPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'purchase-orders/$id',
+      component: lazyRouteComponent(
+        () => import('./features/procurement/PurchaseOrderPage.js'),
+        'PurchaseOrderPage',
+      ),
+    }),
   ] as const;
   // Public pages: no app chrome and no session check.
   const enquireRoute = createRoute({

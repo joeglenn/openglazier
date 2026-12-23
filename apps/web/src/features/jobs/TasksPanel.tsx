@@ -10,7 +10,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { applyFieldErrors } from '../../api/client.js';
 import { jobTasksQuery, tasksApi } from './api.js';
@@ -21,7 +21,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 
 export function TasksPanel({ jobId }: { jobId: string }) {
   const queryClient = useQueryClient();
-  const { data: tasks } = useSuspenseQuery(jobTasksQuery(jobId));
+  const { data: tasks = [] } = useQuery(jobTasksQuery(jobId));
   const [title, setTitle] = useState('');
   const [dueOn, setDueOn] = useState('');
   const [dependsOn, setDependsOn] = useState<string[]>([]);
