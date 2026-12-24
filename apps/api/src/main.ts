@@ -3,6 +3,7 @@ import { PgBoss } from 'pg-boss';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
+import { runBackup } from './modules/account/backups.js';
 import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
@@ -54,6 +55,13 @@ const mail = config.smtp ? createSmtpTransport(config.smtp) : createLogMailTrans
 const sms = config.twilio ? createTwilioSms(config.twilio) : null;
 if (config.smtp === null) log.warn('SMTP_URL is not set: emails are logged, not sent');
 if (sms === null) log.info('Twilio is not configured: SMS is off');
+if (config.backups === null)
+  log.warn('BACKUP_COMMAND is not set: no backups run outside the image');
+else if (config.backups.repository === null) {
+  log.warn(
+    `RESTIC_REPOSITORY is not set: offsite backups are OFF; dumps stay in ${config.backups.dir}`,
+  );
+}
 const app = parts.http
   ? buildApp({
       config,
@@ -83,6 +91,17 @@ if (parts.workers) {
   await boss.schedule('account.sweep-sessions', '0 * * * *');
   await boss.schedule('sales.expire-quotes', '0 * * * *');
   await boss.schedule('comms.reminder-sweep', '*/15 * * * *');
+  const backups = config.backups;
+  if (backups) {
+    // shortcut: the zone is read at boot, so a changed company timezone applies after a restart.
+    const company = await prisma.companyProfile.findFirst({ select: { timezone: true } });
+    await boss.schedule(
+      'ops.backup',
+      '30 3 * * *',
+      {},
+      { tz: company?.timezone ?? 'America/Edmonton' },
+    );
+  }
   const send = createSendHandlers({ prisma, mail, sms, pdf, storage, jobs, clock, log });
   await startWorkers(boss, {
     'account.sweep-sessions': {
@@ -117,6 +136,9 @@ if (parts.workers) {
         if (queued > 0) log.info({ queued }, 'reminders queued');
       },
     },
+    ...(backups && {
+      'ops.backup': { concurrency: 1, handler: () => runBackup(backups, log) },
+    }),
     'email.dead': { concurrency: 1, handler: send.emailDead },
     'sms.dead': { concurrency: 1, handler: send.smsDead },
   });

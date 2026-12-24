@@ -1,0 +1,30 @@
+#!/bin/sh
+# Nightly: a verified pg_dump into $BACKUP_DIR, then restic to the offsite repository when configured (spec §8.2).
+# Run by the app (Settings → Back up now, the 03:30 cron) as og. Status files: docs/contracts/ops.md.
+# Never print the repository or any RESTIC_*/AWS_* value: the app logs stdout and keeps the last stderr line.
+set -eu
+. /usr/local/lib/og/env.sh
+st=$BACKUP_DIR/.status
+exec 8>"$BACKUP_DIR/.backup.lock"
+flock -n 8 || { echo "og-backup: a backup is already running"; exit 0; }
+fail() { printf '%s\n' "$1" >"$st/last-error.tmp" && mv "$st/last-error.tmp" "$st/last-error"; echo "og-backup: $1" >&2; exit 1; }
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+f="$BACKUP_DIR/nightly-$(date -u +%Y%m%dT%H%M%SZ).dump"
+{ pg_dump -Fc -Z0 -f "$f.tmp" && pg_restore -l "$f.tmp" >/dev/null && mv "$f.tmp" "$f"; } || { rm -f "$f.tmp"; fail "pg_dump failed"; }
+printf '%s %s\n' "$(now)" "$(stat -c %s "$f")" >"$st/last-dump.tmp" && mv "$st/last-dump.tmp" "$st/last-dump"
+echo "og-backup: dumped $(basename "$f")"
+# shellcheck disable=SC2012 # the names are ours: nightly-<UTC>.dump, no spaces
+ls -1t "$BACKUP_DIR"/nightly-*.dump | tail -n +8 | xargs -r rm -f
+if [ -n "${RESTIC_REPOSITORY:-}" ]; then
+  restic cat config >/dev/null 2>&1 || restic init >/dev/null || fail "restic init failed"
+  restic backup --quiet --tag openglazier --exclude "$BACKUP_DIR/*.tmp" --exclude "$BACKUP_DIR/.backup.lock" \
+    "$BACKUP_DIR" /data/files /data/config || fail "restic backup failed"
+  restic forget --quiet --tag openglazier --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune >/dev/null || fail "restic forget failed"
+  restic check --quiet || fail "restic check failed"
+  now >"$st/last-offsite.tmp" && mv "$st/last-offsite.tmp" "$st/last-offsite"
+  echo "og-backup: offsite backup done"
+else
+  echo "og-backup: offsite backups are off (RESTIC_REPOSITORY is not set)"
+fi
+rm -f "$st/last-error"
+[ -z "${BACKUP_PING_URL:-}" ] || node -e 'fetch(process.argv[1]).catch(() => {})' "$BACKUP_PING_URL"

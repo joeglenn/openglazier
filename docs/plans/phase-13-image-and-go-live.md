@@ -1078,6 +1078,13 @@ it('backups: null without BACKUP_COMMAND; dir defaults to /data/backups; reposit
 - [ ] **Step 4: Run** the tests, `shellcheck -s sh og-backup` and the gate. Expected: PASS. The restic path is exercised in Task 10.
 - [ ] **Step 5: Commit:** `git add apps/api infra/image/rootfs/usr/local/bin/og-backup && git commit -m "feat(ops): backup status, run and nightly cron (Task 6)"` and push at once.
 
+**Deviations (as built):**
+
+- The `ops.backup` queue has pg-boss policy `stately` (at most one queued and one running job per key) besides `retryLimit: 1` and `expireInSeconds: 14400` (option names checked against pg-boss 12.43's `QueueOptions`), so a second "Back up now" while one is queued adds no job.
+- `settingsRoutes` also takes `prisma` and `jobs` (the job is sent in a transaction, as every other send).
+- `og-backup` prints one line per step (`dumped nightly-….dump`, `offsite backup done` or `offsite backups are off (RESTIC_REPOSITORY is not set)`), which the app logs; it never prints the repository or any credential. The app also warns at boot: `RESTIC_REPOSITORY is not set: offsite backups are OFF`.
+- Lane A follow-up (its own commit): `init-data` now keeps `/data/.lock` until it exits, so two containers started at once on a new volume never both run `initdb`; and `postgres/run`, on losing the lock to another container, prints the lock message and halts the container with 75 instead of restarting forever (unhealthy).
+
 ### Task 7: The ops-check cron (spec §8.4)
 
 **Files:**

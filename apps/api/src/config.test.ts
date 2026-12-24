@@ -154,3 +154,24 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...validEnv, LLM_MODEL: 'm' })).toThrow(/LLM_BASE_URL/);
   });
 });
+
+describe('backups', () => {
+  it('null without BACKUP_COMMAND; dir defaults to /data/backups; repository from RESTIC_REPOSITORY', () => {
+    expect(loadConfig(validEnv).backups).toBeNull();
+    expect(loadConfig({ ...validEnv, BACKUP_COMMAND: '/usr/local/bin/og-backup' }).backups).toEqual(
+      {
+        command: '/usr/local/bin/og-backup',
+        dir: '/data/backups',
+        repository: null,
+      },
+    );
+    expect(
+      loadConfig({
+        ...validEnv,
+        BACKUP_COMMAND: '/x',
+        BACKUP_DIR: '/tmp/b',
+        RESTIC_REPOSITORY: 's3:https://s3.example.com/b',
+      }).backups,
+    ).toEqual({ command: '/x', dir: '/tmp/b', repository: 's3:https://s3.example.com/b' });
+  });
+});

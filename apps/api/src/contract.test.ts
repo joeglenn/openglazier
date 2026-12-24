@@ -1,4 +1,5 @@
 import {
+  BackupStatusSchema,
   CommitResultSchema,
   ContactInputSchema,
   ContactSchema,
@@ -3123,6 +3124,18 @@ describe('auth-setup contract v1.3', () => {
       const v = await ok({ url: `/api/reports/visits?${period}`, auth }, 200, VisitReportSchema);
       expect(v.totals.visits).toBe(2);
       await problem({ url: '/api/reports/visits', auth }, 400, 'VALIDATION_FAILED');
+    });
+  });
+
+  describe('ops contract v1: backups', () => {
+    it('status, and run refused outside the image', async () => {
+      const s = await ok({ url: '/api/settings/backups', auth }, 200, BackupStatusSchema);
+      expect(s.enabled).toBe(false);
+      await problem(
+        { method: 'POST', url: '/api/settings/backups/run', auth },
+        409,
+        'BACKUPS_UNAVAILABLE',
+      );
     });
   });
 

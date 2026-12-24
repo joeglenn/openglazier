@@ -3,10 +3,13 @@ import { CompanySettingsUpdateSchema, LOGO_MAX_BYTES } from '@openglazier/contra
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { PrismaClient } from '@prisma/client';
 import type { Config } from '../../config.js';
-import { fieldError } from '../../shared/errors.js';
+import { ConflictError, fieldError } from '../../shared/errors.js';
 import { actorOf } from '../../shared/http/auth-hook.js';
+import type { JobQueue } from '../../shared/jobs/job-queue.js';
 import { sniffImage } from '../../shared/media/sniff.js';
+import { readBackupStatus } from './backups.js';
 import { normaliseDomain } from './domain-name.js';
 import type { SettingsService } from './settings.service.js';
 
@@ -22,7 +25,12 @@ const TypedDomain = z.string().transform((s, ctx) => {
 
 export async function settingsRoutes(
   app: FastifyInstance,
-  { settings, config }: { settings: SettingsService; config: Config },
+  {
+    settings,
+    config,
+    prisma,
+    jobs,
+  }: { settings: SettingsService; config: Config; prisma: PrismaClient; jobs: JobQueue },
 ): Promise<void> {
   await app.register(multipart, { limits: { fileSize: LOGO_MAX_BYTES, files: 1 } });
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -52,4 +60,17 @@ export async function settingsRoutes(
     { schema: { body: z.object({ domain: TypedDomain.nullable() }) } },
     (req) => settings.setDomain(req.body.domain, actorOf(req, config)),
   );
+
+  r.get('/api/settings/backups', () => readBackupStatus(config.backups));
+  r.post('/api/settings/backups/run', async (_req, reply) => {
+    if (config.backups === null) {
+      throw new ConflictError(
+        'Backups run in the OpenGlazier image; this server has no BACKUP_COMMAND.',
+        undefined,
+        'BACKUPS_UNAVAILABLE',
+      );
+    }
+    await prisma.$transaction((tx) => jobs.send(tx, 'ops.backup', {}, { singletonKey: 'manual' }));
+    return reply.code(202).send({ queued: true });
+  });
 }

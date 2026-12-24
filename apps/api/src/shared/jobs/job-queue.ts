@@ -22,6 +22,9 @@ const QUEUE_OPTIONS: Readonly<Record<QueueName, Omit<Queue, 'name'>>> = {
   'sms.dead': {},
   'comms.reminder-sweep': {},
   'sales.expire-quotes': {},
+  // stately: at most one queued and one running, so repeated "Back up now" clicks queue one run.
+  'ops.backup': { policy: 'stately', retryLimit: 1, expireInSeconds: 4 * 3600 },
+  'ops.check': {},
 };
 
 /**

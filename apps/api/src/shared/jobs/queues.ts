@@ -41,6 +41,10 @@ export interface JobData {
   readonly 'comms.reminder-sweep': Record<string, never>;
   /** Hourly cron: SENT/VIEWED quotes past `expires_at` become EXPIRED. */
   readonly 'sales.expire-quotes': Record<string, never>;
+  /** Nightly cron and Settings → Back up now: runs BACKUP_COMMAND (og-backup in the image). */
+  readonly 'ops.backup': Record<string, never>;
+  /** Cron every 15 min: emails the owner about failed jobs, disk and stale offsite backups. */
+  readonly 'ops.check': Record<string, never>;
 }
 
 export type QueueName = keyof JobData;

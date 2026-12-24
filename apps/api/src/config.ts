@@ -51,6 +51,13 @@ export interface Config {
     readonly model: string;
     readonly apiKey: string | null;
   } | null;
+  /** Null: no BACKUP_COMMAND (dev and tests; the image sets it). */
+  readonly backups: {
+    readonly command: string;
+    readonly dir: string;
+    /** Null: offsite (restic) is not set up. */
+    readonly repository: string | null;
+  } | null;
 }
 
 export class ConfigError extends Error {
@@ -139,6 +146,9 @@ const Env = z.object({
   LLM_BASE_URL: z.url().optional(),
   LLM_MODEL: z.string().min(1).optional(),
   LLM_API_KEY: z.string().min(1).optional(),
+  BACKUP_COMMAND: z.string().min(1).optional(),
+  BACKUP_DIR: z.string().min(1).default('/data/backups'),
+  RESTIC_REPOSITORY: z.string().min(1).optional(),
 });
 type EnvOut = z.infer<typeof Env>;
 
@@ -237,5 +247,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       model: llm.LLM_MODEL,
       apiKey: e.LLM_API_KEY ?? null,
     },
+    backups:
+      e.BACKUP_COMMAND === undefined
+        ? null
+        : { command: e.BACKUP_COMMAND, dir: e.BACKUP_DIR, repository: e.RESTIC_REPOSITORY ?? null },
   };
 }

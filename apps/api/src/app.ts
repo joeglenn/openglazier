@@ -162,7 +162,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     sessions,
     config,
   });
-  void app.register(settingsRoutes, { settings, config });
+  void app.register(settingsRoutes, { settings, config, prisma, jobs: deps.jobs });
   const catalog = createCatalogService(prisma, storage);
   // shortcut: the seeded defaults (the engine's plus every module's params) under the owner's loaded
   // hardware profile are the active rules until Settings can edit them.
