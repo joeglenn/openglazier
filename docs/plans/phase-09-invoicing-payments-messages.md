@@ -1431,6 +1431,14 @@ it("the receipt PDF of another invoice's payment is 404", async () => {
 - [ ] **Step 4: Run** the same command + contract + route-table → PASS, then the gate.
 - [ ] **Step 5: Commit and push** — `git commit -m "feat(billing): customer invoice page with tagged photos, pdf and receipts"`
 
+**Deviations (Lane C, as built):**
+
+- `domain/payment-gateway.ts` (the Task 11 port, types only) lands here so the portal can take `gateway: PaymentGateway | null`; `AppDeps.gateway` is optional (absent = no Pay button).
+- `receiptPdf(db, storage, pdf, paymentId)` is exported from `billing/index.ts`: the customer's receipt route, the owner's `GET /payments/:id/receipt.pdf` (Task 11) and the `payment.receipt` email (Task 6) print one receipt. Its "Balance remaining" counts the payments, refunds and credit notes up to that payment's time.
+- `pay.surcharge` is also null for a customer whose province is `QC` (no Quebec customer is ever surcharged, so the page does not announce one). `pay.customerSessionClientSecret` stays null until Task 11.
+- `shared/log.ts` masks `/api/customer-invoices/<token>` like the other portal links.
+- A receipt `paymentId` is a plain string (a malformed id is the same 404, not a 400).
+
 ### Task 11: Payments: `PaymentGateway`, Stripe adapter, pay, webhook, manual payments, refunds
 
 **Files:**

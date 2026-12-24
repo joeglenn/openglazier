@@ -6,3 +6,6 @@ export {
   type InvoiceService,
 } from './application/invoices.js';
 export { billingRoutes } from './interface/routes.js';
+export { createInvoicePortal, receiptPdf, type InvoicePortal } from './application/portal.js';
+export type { PaymentGateway } from './domain/payment-gateway.js';
+export { invoicePortalRoutes } from './interface/portal.routes.js';

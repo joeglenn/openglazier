@@ -46,7 +46,13 @@ import {
   procurementRoutes,
 } from './modules/procurement/index.js';
 import { reportingRoutes } from './modules/reporting/routes.js';
-import { billingRoutes, createInvoiceService } from './modules/billing/index.js';
+import {
+  billingRoutes,
+  createInvoicePortal,
+  createInvoiceService,
+  invoicePortalRoutes,
+  type PaymentGateway,
+} from './modules/billing/index.js';
 import {
   createAppointmentService,
   createFeedService,
@@ -99,6 +105,8 @@ export interface AppDeps {
   readonly llm?: LlmDrafter | null;
   /** main.ts passes the one the workers use; otherwise built from config (SMTP or the log). */
   readonly mail?: MailTransport;
+  /** Card payments (Stripe); null or absent hides the Pay button. */
+  readonly gateway?: PaymentGateway | null;
 }
 
 /** Fastify with zod schemas and problem+json errors, but no routes and no auth. */
@@ -274,5 +282,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // ── billing (Phase 9 lane C)
   const invoices = createInvoiceService({ prisma, jobs: deps.jobs, pdf: deps.pdf, storage, clock });
   void app.register(billingRoutes, { invoices, config });
+  const gateway = deps.gateway ?? null;
+  const invoicePortal = createInvoicePortal({ prisma, storage, pdf: deps.pdf, gateway, clock });
+  void app.register(invoicePortalRoutes, { portal: invoicePortal, config });
   return app;
 }

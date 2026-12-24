@@ -29,6 +29,8 @@ export const INVOICE_INCLUDE = {
       billingAddress: true,
       termsDays: true,
       creditLimitCents: true,
+      province: true,
+      stripeCustomerId: true,
     },
   },
   quoteRevision: { select: { quote: { select: { number: true } } } },

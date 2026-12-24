@@ -1,9 +1,9 @@
 import type { FastifyRequest } from 'fastify';
 import { pino, type DestinationStream, type Logger } from 'pino';
 
-const PORTAL_TOKEN = /^(\/api\/(?:portal|appointments|calendar)\/)[^/?]+/;
+const PORTAL_TOKEN = /^(\/api\/(?:portal|appointments|calendar|customer-invoices)\/)[^/?]+/;
 
-/** A portal, appointment or calendar link's token is a credential: it never reaches a log line (spec §5 item 9). */
+/** A portal, appointment, calendar or invoice link's token is a credential: it never reaches a log line (spec §5 item 9). */
 export const maskUrl = (url: string): string => url.replace(PORTAL_TOKEN, '$1[token]');
 
 export function createLogger(level: string, destination?: DestinationStream): Logger {

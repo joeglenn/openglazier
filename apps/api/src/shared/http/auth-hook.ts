@@ -68,6 +68,10 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/calendar/:token',
   // Twilio inbound SMS: trusted only after its signature check (comms.md).
   'POST /api/webhooks/twilio/sms',
+  // The customer's invoice page (billing.md, public routes).
+  'GET /api/customer-invoices/:token',
+  'GET /api/customer-invoices/:token/pdf',
+  'GET /api/customer-invoices/:token/receipts/:paymentId/pdf',
 ]);
 
 export interface AuthDeps {

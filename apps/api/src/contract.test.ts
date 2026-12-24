@@ -157,6 +157,7 @@ import {
   InvoiceUpdateSchema,
   IssueResultSchema,
   IssueSchema,
+  PortalInvoiceSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -2695,6 +2696,7 @@ describe('auth-setup contract v1.3', () => {
 
   describe('billing contract v1: invoices', () => {
     const noBillId = '01900000-0000-7000-8000-0000000000b1';
+    const billCtx = {} as { invoiceId: string; token: string };
     it('drafts, issue, credit notes, links, pdf and settings', async () => {
       const customer = await db.prisma.customer.create({
         data: { name: 'Billing Contract', type: 'residential' },
@@ -2769,6 +2771,8 @@ describe('auth-setup contract v1.3', () => {
       await problem(put(noBillId, update(0, '10000')), 404, 'NOT_FOUND');
       await problem(put(draft.id, { version: edited.version }), 400, 'VALIDATION_FAILED');
       const issued = await ok(issueOf(draft.id, edited.version), 200, IssueResultSchema);
+      billCtx.invoiceId = draft.id;
+      billCtx.token = issued.portalUrl.split('/i/')[1] ?? '';
       await problem(put(draft.id, update(issued.invoice.version, '1')), 409, 'INVOICE_ISSUED');
       await problem(issueOf(noBillId, 0), 404, 'NOT_FOUND');
       const list = await ok(
@@ -2846,6 +2850,39 @@ describe('auth-setup contract v1.3', () => {
         400,
         'VALIDATION_FAILED',
       );
+    });
+
+    it('the customer invoice page, its pdf and receipts', async () => {
+      const { token, invoiceId } = billCtx;
+      const view = (tok: string) => ({
+        url: `/api/customer-invoices/${tok}`,
+        route: '/api/customer-invoices/:token',
+      });
+      expect((await ok(view(token), 200, PortalInvoiceSchema)).status).toBe('CREDITED');
+      await problem(view('nope'), 404, 'NOT_FOUND');
+      const pdf = (tok: string) => ({
+        url: `/api/customer-invoices/${tok}/pdf`,
+        route: '/api/customer-invoices/:token/pdf',
+      });
+      const res = await call(pdf(token));
+      expect([res.statusCode, res.headers['content-type']]).toEqual([200, 'application/pdf']);
+      await problem(pdf('nope'), 404, 'NOT_FOUND');
+      const p = await db.prisma.payment.create({
+        data: {
+          invoiceId,
+          provider: 'manual',
+          method: 'cash',
+          amountCents: 1n,
+          receivedAt: new Date(),
+          receivedOn: new Date(),
+        },
+      });
+      const receipt = (id: string) => ({
+        url: `/api/customer-invoices/${token}/receipts/${id}/pdf`,
+        route: '/api/customer-invoices/:token/receipts/:paymentId/pdf',
+      });
+      expect((await call(receipt(p.id))).statusCode).toBe(200);
+      await problem(receipt(noBillId), 404, 'NOT_FOUND');
     });
   });
 
