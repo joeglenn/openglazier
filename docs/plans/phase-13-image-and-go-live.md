@@ -1137,6 +1137,13 @@ it('log mail transport (no SMTP) → a warn log, no throw', async () => {});
 - [ ] **Step 4: Run** the tests and the gate. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add apps/api && git commit -m "feat(ops): ops-check cron emails the owner about failed jobs, disk and stale offsite backups (Task 7)"`
 
+**Deviations (as built):**
+
+- Failed jobs are counted with SQL on `pgboss.job` (`state = 'failed' AND completed_on > now − 24 h`): pg-boss 12.43's `getQueues`/`getQueueStats` count every retained failure, with no time window.
+- One email per run lists only the problems not yet reported that local day. If sending throws, that day's `reminders_sent` keys are deleted, so the next run (15 min) retries. With the log transport the keys are kept, so the warning is logged once a day, not every 15 minutes.
+- Before setup (no owner or `instance_settings` row) nothing is reported.
+- Disk use is `(blocks − bavail) / blocks`, rounded, as `df` shows it to a non-root user.
+
 ### Task 8: `openglazier import-customers` (dry run, then commit)
 
 **Files:**

@@ -4,6 +4,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
 import { runBackup } from './modules/account/backups.js';
+import { opsCheck } from './modules/account/ops-check.js';
 import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
@@ -91,6 +92,7 @@ if (parts.workers) {
   await boss.schedule('account.sweep-sessions', '0 * * * *');
   await boss.schedule('sales.expire-quotes', '0 * * * *');
   await boss.schedule('comms.reminder-sweep', '*/15 * * * *');
+  await boss.schedule('ops.check', '*/15 * * * *');
   const backups = config.backups;
   if (backups) {
     // shortcut: the zone is read at boot, so a changed company timezone applies after a restart.
@@ -134,6 +136,12 @@ if (parts.workers) {
           now: clock(),
         });
         if (queued > 0) log.info({ queued }, 'reminders queued');
+      },
+    },
+    'ops.check': {
+      concurrency: 1,
+      handler: async () => {
+        await opsCheck({ prisma, config, mail, log, now: clock() });
       },
     },
     ...(backups && {
