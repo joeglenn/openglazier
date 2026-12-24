@@ -252,8 +252,14 @@ openglazier/
 │   └── tsconfig/ eslint-config/
 ├── infra/
 │   ├── compose/             # dev only: a local Postgres 16 for running the app on the dev box
-│   ├── image/               # the all-in-one image (ADR-012): Dockerfile, s6-overlay services, entrypoint, Caddyfile
-│   └── scripts/             # smoke.sh, bootstrap-vps.sh
+│   ├── caddy/Caddyfile      # used by the image and by the e2e-real stack
+│   ├── image/               # the all-in-one image (ADR-012)
+│   │   ├── Dockerfile prune.sh size.sh
+│   │   └── rootfs/
+│   │       ├── etc/s6-overlay/s6-rc.d/   # init-data, postgres, migrate, app, caddy, user
+│   │       ├── usr/local/lib/og/         # env.sh, init-data, migrate, db-ensure.sql
+│   │       └── usr/local/bin/            # openglazier, og-migrate, og-backup, og-restore
+│   └── scripts/             # og-host.sh, smoke.sh, bootstrap-vps.sh
 ├── fixtures/price-sheets/   # SYNTHETIC supplier sheets (never edited; add new files beside them)
 └── docs/                    # spec.md, roadmap.md, plans/, adr/, contracts/
 ```
@@ -274,17 +280,19 @@ Builds and typechecks use `pnpm -r`. Packages are imported by folder, e.g. `@ope
 
 ### 2.2 Runtime and deployment
 
-Production is **one Docker container** (ADR-012): the amd64 image `ghcr.io/joeglenn/openglazier`. Inside it, s6-overlay supervises three long-running services:
+Production is **one Docker container** (ADR-012): the amd64 image `ghcr.io/joeglenn/openglazier`, built on `debian:trixie-slim`. Inside it, s6-overlay runs two oneshots (`init-data`: `/data` layout, the volume lock, secrets, `initdb`; `migrate`: `og-migrate`, §8.3) and three long-running services:
 
 | s6 service | What it runs                                                                                                         | Notes                                                                                   |
 | ---------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `postgres` | Postgres 16, the only stateful store: data, pg-boss jobs, sessions                                                   | Listens on a Unix socket and `127.0.0.1` only                                           |
+| `postgres` | Postgres 16, the only stateful store: data, pg-boss jobs, sessions                                                   | Listens on the Unix socket `/run/postgresql` only: no TCP listener                      |
 | `app`      | One Node 22 process: Fastify HTTP + pg-boss workers + one Piscina `CpuPool` + a headless-Chromium page pool for PDFs | `ROLE=all` (default). `ROLE=web` / `ROLE=worker` stays as a switch, unused in the image |
 | `caddy`    | TLS (on-demand, §2.7), reverse proxy to the app for `/api/*`, and `file_server` for the built SPA                    | `try_files {path} /index.html`                                                          |
 
 - **One volume, `/data`:** `pgdata/`, `files/` (the `ObjectStorage` fs root, ADR-010), `caddy/` (certificates), `backups/` and `config/`.
 - **First run:** `docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.io/joeglenn/openglazier:latest`, then open the address and follow the setup wizard (§2.7). On a public VPS, use `--network host` instead of `-p` (§6 item 3).
-- **Secrets:** if `APP_ENCRYPTION_KEY` or the database password are not supplied by env, the first boot generates them into `/data/config` (mode 0600) and reuses them afterwards.
+- **Secrets:** the database password is always generated on first boot into `/data/config/db-password` (mode 0600) and set on the role on every boot; it never leaves the container. `APP_ENCRYPTION_KEY` is generated the same way, unless env supplies one on a volume without a key file: then that value is written to the file once. After that, an env value must match the file or the container refuses to start.
+- **Chromium** is Debian's security-supported `chromium-headless-shell` package. It runs with `CHROMIUM_NO_SANDBOX=1` (JavaScript off, only our escaped templates, as the unprivileged `og` user) so the plain `docker run` works under Docker's default seccomp profile; `-e CHROMIUM_NO_SANDBOX=0 --security-opt seccomp=unconfined` turns the sandbox back on.
+- **Before a domain is set** there is no HTTPS: the owner reaches the setup wizard over a private address (an SSH tunnel to `127.0.0.1:80`, which is a secure context, the tailnet or the LAN). Public HTTP gets 308 to an HTTPS that refuses every name (§2.7).
 - **Healthcheck:** the image's `HEALTHCHECK` calls `/readyz`.
 - Uptime Kuma runs **off-box** on a separate always-on machine (§8.4).
 
@@ -530,7 +538,7 @@ Every job handler is idempotent (delivery is at-least-once). If `send({ db })` c
 
 1. **Owner auth** follows [`contracts/auth-setup.md`](contracts/auth-setup.md) v1.1: argon2id, optional TOTP (a used time step is rejected on replay), login lockout counters in `login_attempts`, `reset-password` CLI.
 2. **Sessions** live in the `sessions` table (only the hash of the id is stored). Cookie `og_session`: httpOnly, SameSite=Lax, `Secure` whenever the request arrived over HTTPS. `X-Forwarded-Proto` is trusted only from Caddy. CSRF: `og_csrf` cookie + `x-csrf-token` header on every non-GET request; the two pre-session routes check `Origin`.
-3. **Plain HTTP** only for private/tailnet clients; a plain-HTTP login from any other address gets `403 HTTPS_REQUIRED`. Public HTTP → 308 to HTTPS, plus HSTS (§2.7). The private list is the `PLAIN_HTTP_CLIENTS` setting (default RFC 1918, the RFC 6598 range, loopback). This only works if Caddy sees the real client address. Docker's userland proxy (for example, IPv6 forwarded into an IPv4-only container) rewrites a public client to the private bridge gateway, which would bypass the rule. So on the VPS the container runs with **`--network host`** (ADR-012). Publishing with `-p` is supported only with `"userland-proxy": false` and `"ip6tables": true` in the Docker daemon config. The Phase 13 smoke test checks that `curl -I http://<domain>` from outside returns 308 over **both IPv4 and IPv6**.
+3. **Plain HTTP** only for private/tailnet clients; a plain-HTTP login from any other address gets `403 HTTPS_REQUIRED`. Public HTTP → 308 to HTTPS, plus HSTS (§2.7). The private list is the `PLAIN_HTTP_CLIENTS` setting (default RFC 1918, the RFC 6598 range, loopback). Inside the container, Postgres has no TCP listener (Unix socket only) and Caddy's admin API is off (`admin off`), so only the app on `127.0.0.1:3000` and Caddy on 80/443 listen; the droplet has no untrusted local users. This only works if Caddy sees the real client address. Docker's userland proxy (for example, IPv6 forwarded into an IPv4-only container) rewrites a public client to the private bridge gateway, which would bypass the rule. So on the VPS the container runs with **`--network host`** (ADR-012). Publishing with `-p` is supported only with `"userland-proxy": false` and `"ip6tables": true` in the Docker daemon config. The Phase 13 smoke test checks that `curl -I http://<domain>` from outside returns 308 over **both IPv4 and IPv6**.
 4. **Route protection:** one Fastify `onRequest` hook authenticates everything except an explicit public allowlist (setup while unconfigured, login, portal, webhooks, `/healthz`, `/readyz`). A route-table test fails CI if a route becomes public by accident.
 5. **Portal links:** 32-byte random tokens, stored hashed, with expiry and revocation, scoped to one document. PII appears only after the token check.
 6. **Card surcharge** (I4): off by default. When on, it applies **only** when Stripe reports `card.funding === 'credit'`: never debit or prepaid, and never for a Quebec billing address. It is capped at a configured maximum (default 2.4%, and the setting cannot exceed 2.4%). The amount is shown before the customer confirms. Tests pin: debit → 0, prepaid → 0, credit at 3% configured → 2.4%, Quebec → 0, disabled → 0.
@@ -538,7 +546,7 @@ Every job handler is idempotent (delivery is at-least-once). If `send({ db })` c
 8. **Uploads:** MIME sniffing, 25 MB limit, EXIF GPS stripped from customer-visible photos. Logos are PNG/JPEG only (no SVG). Files are served through short-lived HMAC-signed routes with `Content-Security-Policy: sandbox`.
 9. **Audit log** (append-only): money and documents only (G4).
 10. **VPS:** SSH keys only, UFW 22/80/443, fail2ban, unattended upgrades. Postgres listens only inside the container and is never published. Chromium runs with JavaScript disabled and renders only our own templates.
-11. **CI:** `pnpm audit` and a Trivy image scan on every PR. A ZAP baseline scan runs nightly against the dev box, not as a PR gate.
+11. **CI:** `pnpm audit` and a Trivy image scan on every PR. Trivy runs as a digest-pinned container, never through its GitHub actions. A ZAP baseline scan runs nightly in GitHub Actions against the freshly built image, not as a PR gate.
 
 ---
 
@@ -568,23 +576,25 @@ DigitalOcean `tor1`, 4 vCPU / 8 GB / 160 GB, Ubuntu 24.04+ with Docker. On the V
 
 ### 8.2 Backups and restore
 
-- A nightly pg-boss cron in the app writes `pg_dump -Fc` (data, pg-boss jobs and sessions are all in it) to `/data/backups`.
-- It then runs **restic** from inside the container, backing up `/data/backups` and `/data/files` to an encrypted offsite repository: Backblaze B2, or another machine of the owner's over a VPN.
-- The repository and password come from Settings → Backups or from env (`RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, provider keys). Env wins when both are set.
+- A nightly pg-boss cron in the app runs `og-backup`: a verified `pg_dump -Fc -Z0` (data, pg-boss jobs and sessions are all in it) to `/data/backups`.
+- It then runs **restic** from inside the container, backing up `/data/backups`, `/data/files` and `/data/config` (so **the encryption key travels with the data**) to an encrypted offsite repository: Backblaze B2 through its S3-compatible API, or another machine of the owner's over a VPN.
+- The repository, password and provider keys come **from env only** (`RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, through the host's `--env-file`). The restic password stays off the box. `shortcut: backup settings from env, add a sealed Settings form if the owner wants to paste keys in the UI`.
+- Status is three plain files in `/data/backups/.status/` (`last-dump`, `last-offsite`, `last-error`; [`contracts/ops.md`](contracts/ops.md)). Settings → Backups shows it read-only and has "Back up now".
 - Retention: 7 daily, 4 weekly, 12 monthly. Local dumps keep the last 7.
-- **Restore drill**, monthly: `openglazier restore --latest` into a scratch container (`docker run` with a temporary volume), then `smoke.sh`. Also run by hand each quarter.
+- **Restore** runs only on a stopped volume, as a one-off container: `docker run --rm -v openglazier:/data --entrypoint og-restore <image> <file.dump | --from-restic [snapshot] | --import <dir>>`. It ends with `openglazier verify-key`.
+- **Restore drill**, monthly: `og-restore --from-restic latest` onto a temporary volume, started with `-e ROLE=web` and without the host env file (no workers, crons, email or restic), then `smoke.sh`. Also run by hand each quarter.
 
 ### 8.3 Upgrade and rollback
 
 **Upgrade:** pull the new tag, then recreate the container on the same `/data` volume. The entrypoint runs before the `app` service starts:
 
 1. Wait for Postgres.
-2. `prisma migrate status`. If migrations are pending, `pg_dump -Fc` to `/data/backups/pre-<version>.dump`, then `prisma migrate deploy`.
+2. `og-migrate` (the image has no Prisma CLI): a POSIX-sh runner that applies `prisma/migrations/*/migration.sql` with `psql --single-transaction` and writes the same `_prisma_migrations` rows `prisma migrate deploy` writes. If migrations are pending, it first writes a verified `pg_dump -Fc` to `/data/backups/pre-<version>-<utc>.dump` plus a `.migrations` sidecar listing the pending names; no DDL runs before that dump exists. Each migration applies completely or not at all. It keeps the newest 3 pre-migration dumps.
 3. Start the app. The Docker healthcheck (`/readyz`) and `smoke.sh` confirm the upgrade.
 
-Migrations follow **expand/contract**. An expand migration only adds, so the previous tag keeps working against it. Drops and renames go in a later **contract** migration (marked by a `-- og:contract` line in `migration.sql`), after the code that stopped using the old shape has shipped.
+Migrations follow **expand/contract**. An expand migration adds only nullable or defaulted columns, so the previous tag keeps working against it. Drops, renames and retypes go in a later **contract** migration, whose folder name ends in **`_contract`** (only the name is visible to an older image), after the code that stopped using the old shape has shipped. A rule test enforces the suffix for every migration after the first released image.
 
-**Rollback:** run the previous tag on the same volume. If the failed upgrade applied a contract migration, first restore `pre-<version>.dump` (`openglazier restore /data/backups/pre-<version>.dump`). The entrypoint refuses to start an older tag against a schema that has a contract migration it doesn't know, and prints that restore command.
+**Rollback:** run the previous tag on the same volume. If the failed upgrade applied a contract migration, first restore the `pre-…dump` whose sidecar lists it, with the one-off `docker run --rm -v openglazier:/data --entrypoint og-restore <image> /data/backups/pre-<version>-<utc>.dump`. `og-migrate` refuses (exit 75) to start an older tag against a schema that has a contract migration it doesn't know, and prints that command.
 
 Tests: rollback after an expand migration starts the previous tag on the new schema. Rollback after a contract migration is refused until the dump is restored, and then succeeds.
 
@@ -594,6 +604,7 @@ Tests: rollback after an expand migration starts the previous tag on the new sch
 
 - **Uptime Kuma runs off-box** on a separate always-on machine (a home server, for example). It checks the VPS `/readyz` over the public URL and over the tailnet, and the certificate expiry. A dead droplet is then still reported.
 - An `ops-check` cron in the app emails the owner when failed jobs > 0, `/data` is more than 80% full, or the last successful offsite backup is older than 26 h.
+- Email from the droplet is only as good as SMTP, so `og-backup` and the restore drill can also ping an Uptime Kuma push monitor (`BACKUP_PING_URL`, `DRILL_PING_URL`).
 
 ## 9. Risks and mitigations
 

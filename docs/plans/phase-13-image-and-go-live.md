@@ -524,6 +524,11 @@ describe('migrations follow expand/contract (spec §8.3)', () => {
 - [ ] **Step 4: Run** the same command, then the gate. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add docs packages/contracts apps/api/src/shared/db/migrations-rule.test.ts && git commit -m "docs(ops): phase 13 spec and ADR-012 amendments, ops contract v1, expand/contract naming rule (Task 1)"`
 
+**Deviations (as built):**
+
+- The no-transaction rule matches `BEGIN`/`COMMIT`/`START TRANSACTION` only as a statement ending in `;` (`TX_SQL`). The plan's `/^\s*(BEGIN|COMMIT|START TRANSACTION)\b/im` also hit the bare `BEGIN` line of the plpgsql trigger bodies in `0005_crm_sales` and `0010_billing_comms`; a self-check pins both cases.
+- `0009_field` also drops (an index or constraint), so it fails the naming rule like `0010_billing_comms`; both are in `BEFORE_FIRST_IMAGE` with every other folder on main.
+
 ---
 
 ## Lane A: the image

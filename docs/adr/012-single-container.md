@@ -30,3 +30,16 @@ The owner runs one install on one VPS. A multi-service compose stack means sever
 ## Consequences
 
 Install and upgrade are one command each. Everything to back up is under `/data`. Postgres, Caddy and Chromium share one container's resources; at one user that is fine. A Postgres major-version upgrade is a manual step.
+
+## Amendments (Phase 13, 2026-12-23)
+
+These replace the matching points above; [phase 13's plan](../plans/phase-13-image-and-go-live.md) has the reasons and measurements.
+
+- **Base image:** `debian:trixie-slim`, with Debian's security-supported `chromium-headless-shell` (its Mesa/LLVM stack purged), Postgres 16 binaries copied from the digest-pinned `postgres:16-trixie`, and Node, Caddy and restic binaries from their official images. Alpine was measured and rejected (no Postgres 16 on the branch that still gets Chromium fixes; Chromium alone 888 MB).
+- **Postgres listens on the Unix socket only** (`listen_addresses=''`), not on loopback: with `--network host` the container's loopback is the host's. The database password is always generated into `/data/config/db-password`; an env-supplied one is not supported.
+- **An env `APP_ENCRYPTION_KEY`** on a volume without a key file is written to the file once; afterwards the env value must match the file, or the container refuses to start.
+- **Migration runner:** the image has no Prisma CLI. `og-migrate` (POSIX sh + `psql`) applies each pending `migration.sql` in one transaction, after a verified pre-migration dump with a `.migrations` sidecar, and writes the same `_prisma_migrations` rows as `prisma migrate deploy`. `prisma` is an `apps/api` devDependency.
+- **Contract migrations** are marked by a `_contract` folder-name suffix instead of a `-- og:contract` line, because an older image sees only the names in `_prisma_migrations`.
+- **Chromium sandbox:** off by default in the image (`CHROMIUM_NO_SANDBOX=1`) so the plain `docker run` works under Docker's default seccomp profile; JavaScript stays off and only our templates render. `-e CHROMIUM_NO_SANDBOX=0 --security-opt seccomp=unconfined` opts back in.
+- **Restore is a one-off container** on a stopped volume (`docker run --rm -v openglazier:/data --entrypoint og-restore <image> …`), never `docker exec` into the running one. One `flock` on `/data/.lock`, held by the `postgres` service, keeps a second container off the volume.
+- **Backups:** restic configuration comes from env only, and `/data/config` (the key) is in the offsite backup.
