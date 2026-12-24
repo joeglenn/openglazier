@@ -12,7 +12,10 @@ import type {
 } from './reporting.js';
 import { addDays } from './zoned.js';
 
-const id = (n: number) => `01940000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+/** A fixed uuid of the SYNTHETIC report dataset; the fixture's own rows use n ≥ 0x100. */
+export const reportFixtureId = (n: number) =>
+  `01940000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+const id = reportFixtureId;
 
 export const REPORT_FIXTURE_IDS = {
   c1: id(0xa1),

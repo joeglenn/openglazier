@@ -7,7 +7,11 @@ export default [
   ...createConfig({ tsconfigRootDir: import.meta.dirname }),
   {
     // no-restricted-syntax, so the pure-package globals/properties bans in eslint-config still apply.
-    files: ['packages/pricing/src/**/*.ts', 'apps/api/src/modules/billing/**/*.ts'],
+    files: [
+      'packages/pricing/src/**/*.ts',
+      'apps/api/src/modules/billing/**/*.ts',
+      'apps/api/src/modules/reporting/**/*.ts',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',

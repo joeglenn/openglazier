@@ -947,6 +947,12 @@ describe('SYNTHETIC report fixture', () => {
 - [ ] **Step 4: Run it and see it pass** (4 tests).
 - [ ] **Step 5: Gate, commit, push early.** `test(reporting): SYNTHETIC report fixture and seed-report-fixture (Task 4)`.
 
+#### Deviations (lane 0, Tasks 1–4)
+
+- Task 1: fast-check has no default export here; the test uses `import * as fc` (as `packages/core` does) and awaits `fc.assert`. `@openglazier/contracts` gains the devDependency `fast-check` (`catalog:`). `CsvMoney` is an `interface` (lint). 17 tests.
+- Task 2: the period refinements use `error:` (zod 4 deprecates `message:`) and pass a malformed date (its span is `NaN`), so `to: '2025-13-01'` gives one issue on `to`, not two. Choices the tables left open: a type group's `key` = its label (the type name); source labels `Email`, `None`, `Phone`, `Walk-in`, `Web form`; the totals/summary row is `key: 'total', label: 'Total'`; the cash-flow `accepted` item has `id` = the job id and `label` = the accepted quote's number (`SYN-Q3`). Job titles are `SYNTHETIC …` lower-case descriptions.
+- Task 4: `REPORT_FIXTURE_IDS` holds the rows the reports name; the fixture's other rows (categories, crew, leads, items, revisions, options, lines, acceptances, POs, lines, rework, WOs, logs, invoice lines, tax rows, payments, refund) take `reportFixtureId(n)` with n from 0x101 in write order, so every id is still fixed. `CliIo.allowSynthetic` is optional (absent = refused), so the other CLI tests are unchanged and the test needs no `as never`. The test has a fifth case: SYN-Q4 (local 01-31 23:30) falls inside `periodOf('2025-01-01', '2025-01-31')`. `config.test.ts` gains one case for `OG_ALLOW_SYNTHETIC`. Every raw view number was checked against the tables above before commit: they agree, so no expected value changed.
+
 ---
 
 ## Lane A: pure report maths

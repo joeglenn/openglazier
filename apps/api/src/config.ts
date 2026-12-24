@@ -24,6 +24,8 @@ export interface Config {
   readonly pdfPages: 1 | 2;
   /** Only for containers whose seccomp profile refuses Chromium's user namespace. */
   readonly chromiumNoSandbox: boolean;
+  /** OG_ALLOW_SYNTHETIC=1: `seed-report-fixture` may load SYNTHETIC data (test instances only). */
+  readonly allowSynthetic: boolean;
   /** Null: the public enquiry form has no Cloudflare Turnstile check. */
   readonly turnstile: { readonly siteKey: string; readonly secretKey: string } | null;
   /** Null: drive times are straight-line estimates (no OpenRouteService calls). */
@@ -105,6 +107,7 @@ const Env = z.object({
     .transform((s) => (s === undefined || s === '' ? null : s)),
   PDF_PAGES: z.enum(['1', '2']).default('2'),
   CHROMIUM_NO_SANDBOX: z.enum(['0', '1']).default('0'),
+  OG_ALLOW_SYNTHETIC: z.enum(['0', '1']).default('0'),
   TURNSTILE_SITE_KEY: z.string().min(1).optional(),
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   ORS_API_KEY: z.string().min(1).optional(),
@@ -211,6 +214,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     chromiumPath: e.CHROMIUM_PATH,
     pdfPages: e.PDF_PAGES === '1' ? 1 : 2,
     chromiumNoSandbox: e.CHROMIUM_NO_SANDBOX === '1',
+    allowSynthetic: e.OG_ALLOW_SYNTHETIC === '1',
     turnstile:
       e.TURNSTILE_SITE_KEY === undefined || e.TURNSTILE_SECRET_KEY === undefined
         ? null

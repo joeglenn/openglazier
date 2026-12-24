@@ -77,6 +77,8 @@ services:
       OG_SHOTS: ${OG_SHOTS:?}
       OG_SETUP_TOKEN: ${OG_SETUP_TOKEN:-}
       OG_NO_SMTP: ${OG_NO_SMTP:-}
+      # Only here: lets the specs run `seed-report-fixture` (SYNTHETIC data) against the test stack.
+      OG_ALLOW_SYNTHETIC: '1'
       E2E_BASE_URL: http://openglazier
       E2E_MAILPIT_URL: http://mailpit:8025
       # phase9.spec.ts runs `openglazier sweep-reminders` (apps/api/dist/cli.js) against the instance.

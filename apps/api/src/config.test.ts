@@ -74,6 +74,12 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...validEnv, CHROMIUM_NO_SANDBOX: 'yes' })).toThrow(ConfigError);
   });
 
+  it('SYNTHETIC seeding is off unless OG_ALLOW_SYNTHETIC=1', () => {
+    expect(loadConfig(validEnv).allowSynthetic).toBe(false);
+    expect(loadConfig({ ...validEnv, OG_ALLOW_SYNTHETIC: '1' }).allowSynthetic).toBe(true);
+    expect(() => loadConfig({ ...validEnv, OG_ALLOW_SYNTHETIC: 'yes' })).toThrow(ConfigError);
+  });
+
   it('Turnstile is off without keys, on with both, and refused with only one', () => {
     expect(loadConfig(validEnv).turnstile).toBeNull();
     expect(

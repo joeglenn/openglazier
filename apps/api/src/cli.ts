@@ -26,6 +26,7 @@ import {
 import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
 import { sweepReminders } from './modules/comms/index.js';
 import { loadHardwareProfile } from './modules/design/index.js';
+import { seedReportFixture } from './modules/reporting/fixture.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
 import { deriveKey } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
@@ -42,10 +43,12 @@ export interface CliIo {
   readonly imports?: ImportService;
   /** Only `sweep-reminders` uses it: one reminder sweep now; returns the documents queued. */
   readonly sweep?: () => Promise<number>;
+  /** Only `seed-report-fixture` reads it (OG_ALLOW_SYNTHETIC=1); absent refuses. */
+  readonly allowSynthetic?: boolean;
 }
 
 const USAGE =
-  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier sweep-reminders | openglazier load-hardware-profile < profile.json | openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file>';
+  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier seed-report-fixture | openglazier sweep-reminders | openglazier load-hardware-profile < profile.json | openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file>';
 
 async function resetPassword(email: string | undefined, io: CliIo): Promise<number> {
   const user =
@@ -192,6 +195,18 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     io.print('SAMPLE catalogue loaded (suppliers, SYNTHETIC import profiles, SAMPLE price books).');
     return 0;
   }
+  if (command === 'seed-report-fixture') {
+    if (io.allowSynthetic !== true) {
+      io.print('Refused: set OG_ALLOW_SYNTHETIC=1 (test instances only).');
+      return 1;
+    }
+    io.print(
+      (await seedReportFixture(io.prisma))
+        ? 'SYNTHETIC report fixture loaded (Q1 2025).'
+        : 'SYNTHETIC report fixture already loaded.',
+    );
+    return 0;
+  }
   if (command === 'sweep-reminders' && io.sweep) {
     // The running app's email/sms workers send what this queues, as after its own 15-minute sweep.
     io.print(`Queued reminders for ${String(await io.sweep())} document(s).`);
@@ -219,6 +234,7 @@ if (entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url
         process.stdout.write(`${line}\n`);
       },
       readStdin: () => text(process.stdin),
+      allowSynthetic: config.allowSynthetic,
       imports: createImportService(prisma, cpu, storage, clock),
       sweep: async () => {
         const boss = new PgBoss({
