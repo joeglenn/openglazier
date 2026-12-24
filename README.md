@@ -139,8 +139,8 @@ packages/
 ## Quality
 
 - TypeScript strict everywhere, `typescript-eslint` strictTypeChecked, layering enforced by dependency-cruiser.
-- **~1,800 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
-- **Browser e2e** against a mock API and a **real-stack e2e** (Postgres + api + Caddy + Chromium) — both in CI on every push.
+- **~2,050 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
+- **Browser e2e** against a mock API and a **real-stack e2e** (Postgres + api + Caddy + Chromium + a local SMTP catcher) — both in CI on every push.
 - Pinned golden hashes for every design template, checked in Chromium, Firefox and WebKit.
 
 ## Quick start (dev box)
