@@ -1412,6 +1412,17 @@ it('Back up now → POST, then the started message; a 409 shows the problem deta
 - [ ] **Step 4: Run** the test and shellcheck (`-s bash` for the host scripts), then `bash infra/scripts/smoke.sh http://127.0.0.1:18650` against a running dev instance. Expected: PASS. `bootstrap-vps.sh` is checked only by shellcheck here; it runs for real in Task 15.
 - [ ] **Step 5: Commit:** `git add infra/scripts docs/ops apps/api/image-test/host.test.ts && git commit -m "feat(ops): host start/upgrade/rollback/drill, smoke check, droplet bootstrap, runbook (Task 13)"`
 
+**Deviations (as built):**
+
+- `host.test.ts` needs Task 10's harness, so `image-test/harness.ts`, its two migration fixtures, `vitest.image.config.ts` and the `test:image` script land in this task's commit. `apps/api/tsconfig.json` includes `image-test` and `*.ts` (typed lint), and `tsconfig.build.json` keeps `include: ["src"]`, so neither reaches `dist`.
+- `OG_MEMORY` (default `6g`) and `OG_DOCKER_ARGS` (extra `docker run` arguments for the instance and the `og-restore` one-offs; the test mounts its local restic repository with it) were added to the settings table.
+- `start` stops a container that did not become healthy (kept for `docker logs`), so `--restart unless-stopped` cannot loop a refused migration. A container that stopped or restarted counts as failed at once instead of after 5 minutes.
+- `rollback` finds the dump in the refusal line `og-migrate` prints (`… --entrypoint og-restore <this image> <dump>`), because a refused container stops with exit status 1, not 75 (Task 3's Deviations). `previous-tag` is left as it is.
+- The drill copy runs with `--memory 2g`. `DRILL_PING_URL` comes from the environment, else from the env file.
+- `bootstrap-vps.sh` installs both scripts in `/usr/local/lib/openglazier/` and links `/usr/local/sbin/openglazier-host` to `og-host.sh`, which finds `smoke.sh` beside its real path. The sshd drop-in is `00-openglazier.conf`, because sshd keeps the first value and cloud-init's file is `50-`. fail2ban's sshd jail reads the journal (`backend = systemd`).
+- The smoke check found that Caddy served `/sw.js` without `Cache-Control: no-cache`; `infra/caddy/Caddyfile` now sets it (Task 3's file, fixed here).
+- Proof: `host.test.ts` passes (start → upgrade b → rollback → upgrade c → rollback with og-host's restore → drill against a local restic repository; 5 tests, about 90 s), and fails when the rollback's dump lookup is broken. shellcheck (`-S warning -s bash`) is clean. `smoke.sh`'s domain checks (IPv4/IPv6 308, HSTS) and `bootstrap-vps.sh` were only shellchecked; they run for real in Task 15.
+
 ### Task 10: Image tests
 
 **Files:**

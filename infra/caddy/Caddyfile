@@ -16,6 +16,8 @@
 		Permissions-Policy "camera=(self), geolocation=(self), microphone=()"
 		-Server
 	}
+	# The browser re-checks the service worker on every load, so a new release reaches it at once.
+	header /sw.js Cache-Control no-cache
 	# Uptime monitors check /readyz on the public URL.
 	handle /readyz {
 		reverse_proxy 127.0.0.1:3000
