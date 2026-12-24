@@ -1,6 +1,8 @@
 import {
   REPORT_FIXTURE_PERIOD as P,
   SYNTHETIC_REPORTS as X,
+  type CashFlow,
+  type CustomerReport,
   type JobReport,
   type QuoteReport,
 } from '@openglazier/contracts';
@@ -91,5 +93,31 @@ describe('GET /reports/quotes', () => {
       400,
       ['to'],
     ]);
+  });
+});
+
+describe('GET /reports/cash-flow', () => {
+  it('gives the known numbers as of 2025-03-31 (exit criterion)', async () => {
+    expect(await api.get<CashFlow>('/api/reports/cash-flow?asOf=2025-03-31')).toEqual(X.cashFlow);
+  });
+
+  it('asOf defaults to the company today and weeks to 13', async () => {
+    expect(await api.get<CashFlow>('/api/reports/cash-flow')).toEqual(X.cashFlow);
+  });
+
+  it('as of 2025-03-19 the refund has not happened: no overdue, J3 still owes its final 1,575.00', async () => {
+    const r = await api.get<CashFlow>('/api/reports/cash-flow?asOf=2025-03-19&weeks=4');
+    expect([r.overdue.cents, r.weeks.length, r.total.cents]).toEqual(['0', 4, '157500']);
+  });
+
+  it('400 on weeks outside 1–26 (Review Focus 10)', async () => {
+    expect(await errorPaths('/api/reports/cash-flow?weeks=27')).toEqual([400, ['weeks']]);
+  });
+});
+
+describe('GET /reports/customers', () => {
+  it('gives the known rows (exit criterion)', async () => {
+    const r = await api.get<CustomerReport>('/api/reports/customers');
+    expect(r.customers.filter((c) => c.name.startsWith('SYNTHETIC '))).toEqual(X.customers);
   });
 });

@@ -166,6 +166,8 @@ import {
   AgingSchema,
   JobReportSchema,
   QuoteReportSchema,
+  CashFlowSchema,
+  CustomerReportSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -3045,6 +3047,26 @@ describe('auth-setup contract v1.3', () => {
       const r = await ok({ url: `/api/reports/quotes?${period}`, auth }, 200, QuoteReportSchema);
       expect(r.summary.sent).toBe(6);
       await problem({ url: '/api/reports/quotes?to=2025-01-01', auth }, 400, 'VALIDATION_FAILED');
+    });
+
+    it('cash flow and customers', async () => {
+      const cf = await ok(
+        {
+          url: '/api/reports/cash-flow?asOf=2025-03-31&weeks=2',
+          route: '/api/reports/cash-flow',
+          auth,
+        },
+        200,
+        CashFlowSchema,
+      );
+      expect(cf.weeks.map((w) => w.start)).toEqual(['2025-03-31', '2025-04-07']);
+      await problem(
+        { url: '/api/reports/cash-flow?weeks=0', route: '/api/reports/cash-flow', auth },
+        400,
+        'VALIDATION_FAILED',
+      );
+      const cr = await ok({ url: '/api/reports/customers', auth }, 200, CustomerReportSchema);
+      expect(cr.customers.length).toBeGreaterThanOrEqual(3);
     });
   });
 

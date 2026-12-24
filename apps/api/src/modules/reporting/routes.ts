@@ -1,10 +1,13 @@
 import {
+  CashFlowQuerySchema,
   DashboardSettingsSchema,
   JobReportQuerySchema,
   ReportPeriodSchema,
 } from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import type { createCashFlowReport } from './cash-flow.js';
+import type { createCustomerReport } from './customers.js';
 import type { createJobReport } from './jobs.js';
 import type { createQuoteReport } from './quotes.js';
 import type { DashboardService } from './service.js';
@@ -13,6 +16,8 @@ import type { DashboardService } from './service.js';
 export interface ReportServices {
   jobs: ReturnType<typeof createJobReport>;
   quotes: ReturnType<typeof createQuoteReport>;
+  cashFlow: ReturnType<typeof createCashFlowReport>;
+  customers: ReturnType<typeof createCustomerReport>;
 }
 
 /** docs/contracts/reporting.md v1.2. */
@@ -33,4 +38,8 @@ export function reportingRoutes(
   r.get('/api/reports/quotes', { schema: { querystring: ReportPeriodSchema } }, (req) =>
     reports.quotes.get(req.query),
   );
+  r.get('/api/reports/cash-flow', { schema: { querystring: CashFlowQuerySchema } }, (req) =>
+    reports.cashFlow.get(req.query),
+  );
+  r.get('/api/reports/customers', () => reports.customers.get());
 }
