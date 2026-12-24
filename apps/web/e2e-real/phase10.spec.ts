@@ -80,6 +80,9 @@ const fits = async (page: Page, what: string) => {
   ).toBe(true);
 };
 
+// The image run has no database access from here, so the CLI cannot seed the fixture.
+test.skip(Boolean(process.env['E2E_IMAGE']), 'seeds the fixture with the CLI');
+
 test('P1–P8: the SYNTHETIC fixture loads once and every report equals the hand-computed answers', async ({
   page,
 }) => {
