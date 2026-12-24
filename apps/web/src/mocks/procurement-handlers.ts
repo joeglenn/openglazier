@@ -21,7 +21,7 @@ import { marginBp, poLinesFromDesign, quoteOptionTotals } from '@openglazier/pri
 import { writeDxf } from '@openglazier/render';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { z } from 'zod';
-import { savedCatalog } from './catalog-db.js';
+import { loadCatalog, saveCatalog, savedCatalog } from './catalog-db.js';
 import { problem } from './catalog-handlers.js';
 import { created, notFound, now, parseBody, stale, withWork } from './crm-handlers.js';
 import { loadDb } from './db.js';
@@ -162,7 +162,7 @@ function newPo(db: WorkDb, supplierId: string, jobId: string | null): StoredPo {
   return p;
 }
 
-function diary(db: WorkDb, jobId: string | null, body: string) {
+export function diary(db: WorkDb, jobId: string | null, body: string) {
   if (jobId === null) return;
   db.diary.push({
     id: crypto.randomUUID(),
@@ -237,6 +237,27 @@ function jobItemCheck(db: WorkDb, p: StoredPo, jobItemId: string | null) {
   if (jobItemId === null) return undefined;
   const ofJob = db.items.some((i) => i.id === jobItemId && i.jobId === p.jobId);
   return ofJob ? undefined : invalid('jobItemId', 'Not an item of this purchase order’s job');
+}
+
+/** As the api: a line's `sku` must be a catalogue hardware SKU, on a hardware line. */
+function skuCheck({ kind, sku }: { kind: string; sku?: string | null | undefined }) {
+  if (sku === undefined || sku === null) return undefined;
+  return kind === 'hardware' && savedCatalog().hardware.some((h) => h.sku === sku)
+    ? undefined
+    : invalid('sku', 'Choose a hardware SKU from the catalogue');
+}
+
+/** As the api's `stockMoves` + `addToStock`: the change in received qty of each-counted hardware lines. */
+function addToStock(lines: readonly StoredPoLine[], next: ReadonlyMap<string, number>) {
+  const catalog = loadCatalog();
+  for (const l of lines) {
+    const delta = (next.get(l.id) ?? l.receivedQty) - l.receivedQty;
+    const item = catalog.hardware.find((h) => h.sku === l.sku);
+    if (l.kind !== 'hardware' || l.lengthTicks !== null || delta === 0 || !item) continue;
+    item.onHand += delta;
+    item.version += 1;
+  }
+  saveCatalog(catalog);
 }
 
 function sendChecks(p: StoredPo): Response | undefined {
@@ -324,7 +345,7 @@ export const procurementHandlers: HttpHandler[] = [
   http.post(
     '/api/purchase-orders/:id/lines',
     poWrite(PoLineWriteSchema, byPo, (db, { p }, b) => {
-      const bad = jobItemCheck(db, p, b.jobItemId);
+      const bad = jobItemCheck(db, p, b.jobItemId) ?? skuCheck(b);
       if (bad) return bad;
       p.lines.push({
         ...PoLineInputSchema.parse(b),
@@ -332,7 +353,7 @@ export const procurementHandlers: HttpHandler[] = [
         version: 0,
         receivedQty: 0,
         actualUnitCost: null,
-        sku: null,
+        sku: b.sku ?? null,
         lengthTicks: null,
         panel: null,
         design: null,
@@ -344,8 +365,9 @@ export const procurementHandlers: HttpHandler[] = [
   http.put(
     '/api/po-lines/:id',
     poWrite(PoLineWriteSchema, byLine, (db, { p, line }, b) => {
-      const bad = jobItemCheck(db, p, b.jobItemId);
+      const bad = jobItemCheck(db, p, b.jobItemId) ?? skuCheck(b);
       if (bad) return bad;
+      // An omitted `sku` keeps the line's (a design line's pinned SKU survives an edit).
       if (line) Object.assign(line, PoLineInputSchema.parse(b), { version: line.version + 1 });
       return undefined;
     }),
@@ -457,6 +479,7 @@ export const procurementHandlers: HttpHandler[] = [
             code: 'custom',
           },
         ]);
+      addToStock(p.lines, new Map(rows.map(({ r }) => [r.lineId, r.receivedQty])));
       for (const { r, line } of rows) {
         if (!line) continue;
         line.receivedQty = r.receivedQty;

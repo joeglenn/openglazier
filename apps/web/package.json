@@ -20,6 +20,7 @@
     "@mantine/notifications": "^9.9.1",
     "@openglazier/contracts": "workspace:*",
     "@openglazier/core": "workspace:*",
+    "@openglazier/documents": "workspace:*",
     "@openglazier/pricing": "workspace:*",
     "@openglazier/render": "workspace:*",
     "@stripe/stripe-js": "^10.5.1",

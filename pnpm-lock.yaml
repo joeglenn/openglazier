@@ -375,6 +375,9 @@ importers:
       '@openglazier/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@openglazier/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@openglazier/pricing':
         specifier: workspace:*
         version: link:../../packages/pricing

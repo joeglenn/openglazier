@@ -14,6 +14,7 @@ import {
 } from '@openglazier/contracts';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { z } from 'zod';
+import { savedCatalog } from './catalog-db.js';
 import { problem } from './catalog-handlers.js';
 import { created, noContent, notFound, now, parseBody, stale, withWork } from './crm-handlers.js';
 import { poSummary, today } from './procurement-handlers.js';
@@ -182,9 +183,23 @@ function cardItems(db: WorkDb, id: DashboardCardId): DashboardItem[] {
           since: q.sentAt,
           href: `/quotes/${q.id}`,
         }));
-    // TODO(Task 10)
     case 'low-stock':
-      return [];
+      // As the api: at or below a set reorder point, fewest-above-reorder first, then SKU.
+      return savedCatalog()
+        .hardware.filter((h) => h.reorderPoint !== null && h.onHand <= h.reorderPoint)
+        .sort(
+          (a, b) =>
+            a.onHand - (a.reorderPoint ?? 0) - (b.onHand - (b.reorderPoint ?? 0)) ||
+            a.sku.localeCompare(b.sku),
+        )
+        .map((h) => ({
+          kind: 'hardware',
+          id: h.id,
+          label: `${h.sku} · ${h.name}`,
+          sub: `On hand ${String(h.onHand)} · reorder at ${String(h.reorderPoint ?? 0)}`,
+          since: null,
+          href: '/catalog',
+        }));
     case 'install-ready':
       return jobsIn('AWAITING_INSTALL');
     case 'awaiting-delivery':

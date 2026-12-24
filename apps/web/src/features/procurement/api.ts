@@ -1,4 +1,6 @@
 import {
+  HardwareItemSchema,
+  IDEMPOTENCY_HEADER,
   JobCostingSchema,
   PoSendResultSchema,
   PurchaseOrderSchema,
@@ -13,6 +15,7 @@ import {
   type ReworkFault,
   type ReworkInput,
   type SelfCheckWrite,
+  type StockUse,
 } from '@openglazier/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import type { z } from 'zod';
@@ -90,6 +93,14 @@ export const procurementApi = {
   cancel: (id: string, version: number) => po('POST', `/purchase-orders/${id}/cancel`, { version }),
   rework: (lineId: string, body: ReworkInput) =>
     apiFetch(`/po-lines/${lineId}/rework`, { method: 'POST', body, schema: ReworkSchema }),
+  /** One key per submit, kept until it settles, so a double click or a resend replays. */
+  stockUse: (jobId: string, body: StockUse, key: string) =>
+    apiFetch(`/jobs/${jobId}/stock-uses`, {
+      method: 'POST',
+      body,
+      headers: { [IDEMPOTENCY_HEADER]: key },
+      schema: HardwareItemSchema,
+    }),
   pdfUrl: (id: string) => `/api/purchase-orders/${id}/pdf`,
   dxfUrl: (id: string) => `/api/purchase-orders/${id}/dxf`,
 };
