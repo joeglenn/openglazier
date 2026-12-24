@@ -1033,6 +1033,7 @@ model Visit {
   /// Storage key of the sign-off PNG; needs signed_by (CHECK).
   signatureKey         String?     @map("signature_key")
   signedAt             DateTime?   @map("signed_at") @db.Timestamptz
+  rescheduleCount      Int         @default(0) @map("reschedule_count")
   createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime    @updatedAt @map("updated_at") @db.Timestamptz
   version              Int         @default(0)
