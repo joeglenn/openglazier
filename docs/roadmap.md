@@ -2,29 +2,29 @@
 
 **Spec:** [`spec.md`](spec.md). Row ids (D1, Q6b …) are the feature-inventory rows in spec §1.
 
-**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–9. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
+**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–11 and 13. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
 
 **Estimates** are agent-hours of build, test and debug time, reviews included. They are not human developer-weeks.
 
-| Order | Phase                                                          | Agent-h | Plan                                                                                                             |
-| ----- | -------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
-| 0     | Foundations (done)                                             | 3       | — (built: scaffold, units, money, tax, errors, state machine, dev compose)                                       |
-| 1     | Platform                                                       | 6       | [`plans/phase-01-platform.md`](plans/phase-01-platform.md)                                                       |
-| 2     | Catalogue, pricing and price-sheet import                      | 6       | [`plans/phase-02-pricing-and-import.md`](plans/phase-02-pricing-and-import.md)                                   |
-| 3     | Geometry core, designer shell, drawings, DXF, 3D               | 8       | [`plans/phase-03-geometry-core.md`](plans/phase-03-geometry-core.md)                                             |
-| 4     | Shower designer                                                | 10      | [`plans/phase-04-shower.md`](plans/phase-04-shower.md)                                                           |
-| 5     | CRM, jobs, quotes, portal, diary, flat-glass, DXF importer     | 12      | [`5a`](plans/phase-05a-crm-jobs-quotes.md) (7 h) + [`5b`](plans/phase-05b-flat-glass-and-dxf-import.md) (5 h)    |
-| 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9       | [`plans/phase-06-statuses-tasks-procurement-entrance.md`](plans/phase-06-statuses-tasks-procurement-entrance.md) |
-| 7     | Scheduling and railing designer                                | 8       | [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md)                           |
-| 8     | Field PWA                                                      | 7       | [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md)                                                     |
-| 9     | Invoicing, payments, messages, reminders                       | 8       | [`plans/phase-09-invoicing-payments-messages.md`](plans/phase-09-invoicing-payments-messages.md)                 |
-| 10    | Reporting                                                      | 3       | just in time                                                                                                     |
-| 11    | Accountant export and stock                                    | 3       | just in time                                                                                                     |
-| 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                                     |
-|       | **Subtotal to go-live**                                        | **89**  |                                                                                                                  |
-| 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                                                     |
-|       | **Total**                                                      | **93**  |                                                                                                                  |
-| 12    | Deferred, only on request                                      | —       | not estimated                                                                                                    |
+| Order | Phase                                                          | Agent-h  | Plan                                                                                                             |
+| ----- | -------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| 0     | Foundations (done)                                             | 3        | — (built: scaffold, units, money, tax, errors, state machine, dev compose)                                       |
+| 1     | Platform                                                       | 6        | [`plans/phase-01-platform.md`](plans/phase-01-platform.md)                                                       |
+| 2     | Catalogue, pricing and price-sheet import                      | 6        | [`plans/phase-02-pricing-and-import.md`](plans/phase-02-pricing-and-import.md)                                   |
+| 3     | Geometry core, designer shell, drawings, DXF, 3D               | 8        | [`plans/phase-03-geometry-core.md`](plans/phase-03-geometry-core.md)                                             |
+| 4     | Shower designer                                                | 10       | [`plans/phase-04-shower.md`](plans/phase-04-shower.md)                                                           |
+| 5     | CRM, jobs, quotes, portal, diary, flat-glass, DXF importer     | 12       | [`5a`](plans/phase-05a-crm-jobs-quotes.md) (7 h) + [`5b`](plans/phase-05b-flat-glass-and-dxf-import.md) (5 h)    |
+| 6     | Job statuses, tasks, dashboard, procurement, entrance designer | 9        | [`plans/phase-06-statuses-tasks-procurement-entrance.md`](plans/phase-06-statuses-tasks-procurement-entrance.md) |
+| 7     | Scheduling and railing designer                                | 8        | [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md)                           |
+| 8     | Field PWA                                                      | 7        | [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md)                                                     |
+| 9     | Invoicing, payments, messages, reminders                       | 8        | [`plans/phase-09-invoicing-payments-messages.md`](plans/phase-09-invoicing-payments-messages.md)                 |
+| 10    | Reporting                                                      | 5        | [`plans/phase-10-reporting.md`](plans/phase-10-reporting.md)                                                     |
+| 11    | Accountant export and stock                                    | 3        | [`plans/phase-11-accountant-export-and-stock.md`](plans/phase-11-accountant-export-and-stock.md)                 |
+| 13    | Package as a single image + go-live on DO                      | 9.5      | [`plans/phase-13-image-and-go-live.md`](plans/phase-13-image-and-go-live.md)                                     |
+|       | **Subtotal to go-live**                                        | **94.5** |                                                                                                                  |
+| 14    | Web configurator and custom report builder (after go-live)     | 4        | just in time                                                                                                     |
+|       | **Total**                                                      | **98.5** |                                                                                                                  |
+| 12    | Deferred, only on request                                      | —        | not estimated                                                                                                    |
 
 Phase 12 keeps its number so older references stay valid. It is a bucket, not a step in the order. All four designers (shower, flat-glass, entrance, railing) and the DXF importer ship before go-live, each designer with interactive 3D (spec §0.4).
 
@@ -151,8 +151,9 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 
 - **Goal:** the owner sees margins, pipeline, cash flow and vendor performance, and can export any list.
 - **Scope:** Q16, S10, O8, P1, P2, P4, P5, P6, P7 (CSV export), P8 (report filters).
+- **Plan:** [`plans/phase-10-reporting.md`](plans/phase-10-reporting.md) (5 h): six read-only reports on one Reports page (job profit estimated vs actual by job, type, customer and source; quotes win/loss, turnaround, forecast and seasonality; a 13-week cash-flow forecast; customers; suppliers with reworks; visit time and reschedules), report filters by period and status date, and CSV export of every report and list through one shared `toCsv` with a formula-injection guard. Migration `0011_reporting` (report views + `visits.reschedule_count`).
 - **Exit criteria:**
-  - A seeded dataset gives the known numbers in every view.
+  - A seeded dataset gives the known numbers in every view (the SYNTHETIC Q1 2025 dataset with hand-computed answers in the plan).
   - Every report and list exports to CSV.
   - Gate green.
 
@@ -160,6 +161,7 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 
 - **Goal:** the accountant gets everything for a period without re-keying, and hardware stock warns before it runs out. QuickBooks Online sync (I8) moved to Phase 12 by owner decision.
 - **Scope:** I13, A8.
+- **Plan:** [`plans/phase-11-accountant-export-and-stock.md`](plans/phase-11-accountant-export-and-stock.md) (3 h): a GST/HST summary by code with suggested return lines, invoices, credit notes, payments and refunds and receivables aging for any period, as five CSV files and a PDF built from the Phase 9 ledger views, with four computed ties (receivables roll-forward, documents, tax rows, aging); stock moved by PO receiving and "Use from stock" on the job, and a Low stock card. No migration.
 - **Exit criteria:**
   - For a chosen period the export gives a GST summary (collected, by code), invoices, payments, credit notes and receivables aging as CSV and PDF; each total ties to the ledger, and a void or credit note in the period is reflected exactly once.
   - Receiving a PO adds stock, "used on job" subtracts it, and the below-reorder card lists the item.
@@ -182,6 +184,16 @@ D10, G8, I8 (QuickBooks Online), I9, I12, F4 (geofence), S9 (Google two-way), A3
   - the `/readyz` healthcheck;
   - an image-size budget;
   - VPS bootstrap and the GHCR publish in CI.
+- **Plan:** [`plans/phase-13-image-and-go-live.md`](plans/phase-13-image-and-go-live.md) (9.5 h: 8.5 h built and proved on the dev box with Docker, plus a 1 h go-live session with the owner). It covers:
+  - a Debian-based image measured at about 850 MB;
+  - socket-only Postgres;
+  - a migration runner that dumps before it migrates and refuses rollbacks past a `_contract` migration;
+  - restic backups that carry the encryption key;
+  - restore onto a new host, and moving the preview instance's data in;
+  - the owner checklist (about $48–65/month).
+
+  No migration.
+
 - **Exit criteria:**
   - On a clean host, `docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.io/joeglenn/openglazier:latest` → the setup wizard → `/readyz` 200.
   - Recreating the container on the same volume keeps the data and the login.
@@ -190,7 +202,7 @@ D10, G8, I8 (QuickBooks Online), I9, I12, F4 (geofence), S9 (Google two-way), A3
   - On the VPS: the setup wizard runs, the domain is set, `/readyz` returns 200 over HTTPS on the domain, and `curl -I http://<domain>` from a public host returns 308 over **both IPv4 and IPv6** (the container runs with `--network host`; spec §6 item 3).
   - The offsite restic backup succeeds and a restore drill passes.
   - Uptime Kuma on its off-box machine alerts when the droplet is stopped.
-  - Trivy and `pnpm audit` show no high or critical issues; nightly ZAP runs against the dev box.
+  - Trivy and `pnpm audit` show no high or critical issues; a nightly ZAP baseline runs in CI against the freshly built image.
   - The owner's existing customers and price lists import through a dry-run report first, then commit.
   - E2E flow 1 passes on the VPS with Stripe in test mode.
   - Design save p95 is under 300 ms.
