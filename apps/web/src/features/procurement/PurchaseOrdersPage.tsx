@@ -4,14 +4,15 @@ import {
   type PoStatus,
   type PurchaseOrderSummary,
 } from '@openglazier/contracts';
-import { Badge, Checkbox, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { Badge, Button, Checkbox, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { RouterAnchor } from '../../RouterAnchor.js';
 import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { suppliersQuery } from '../catalog/api.js';
 import { formatMoney } from '../catalog/format.js';
-import { purchaseOrdersQuery } from './api.js';
+import { procurementApi, purchaseOrdersQuery } from './api.js';
 import { PO_COLOR } from './PurchaseOrderPage.js';
 
 const CSV: readonly CsvColumn<PurchaseOrderSummary>[] = [
@@ -24,6 +25,38 @@ const CSV: readonly CsvColumn<PurchaseOrderSummary>[] = [
   { header: 'Total', value: (p) => p.total },
 ];
 
+/** A PO with no job, for shelf stock: its hardware lines take catalogue SKUs. */
+function NewStockOrder({ suppliers }: { suppliers: readonly { id: string; name: string }[] }) {
+  const navigate = useNavigate();
+  const [supplierId, setSupplierId] = useState<string | null>(null);
+  const create = useMutation({
+    mutationFn: (id: string) => procurementApi.create(id),
+    onSuccess: (po) => navigate({ to: '/purchase-orders/$id', params: { id: po.id } }),
+  });
+  return (
+    <Group align="end" wrap="wrap">
+      <Select
+        label="Supplier for a stock order"
+        searchable
+        data={suppliers.map((s) => ({ value: s.id, label: s.name }))}
+        value={supplierId}
+        onChange={setSupplierId}
+        w={280}
+      />
+      <Button
+        mih={44}
+        disabled={supplierId === null}
+        loading={create.isPending}
+        onClick={() => {
+          if (supplierId !== null) create.mutate(supplierId);
+        }}
+      >
+        New stock order
+      </Button>
+    </Group>
+  );
+}
+
 export function PurchaseOrdersPage() {
   const [status, setStatus] = useState<PoStatus | null>(null);
   const [supplierId, setSupplierId] = useState<string | null>(null);
@@ -33,6 +66,7 @@ export function PurchaseOrdersPage() {
   return (
     <Stack>
       <Title order={2}>Purchase orders</Title>
+      <NewStockOrder suppliers={suppliers} />
       <Group>
         <Select
           aria-label="Status"
@@ -65,7 +99,7 @@ export function PurchaseOrdersPage() {
         <ExportCsvButton filename="purchase-orders.csv" columns={CSV} rows={pos} />
       </Group>
       {pos.length === 0 ? (
-        <Text c="dimmed">No purchase orders. Start one from a job.</Text>
+        <Text c="dimmed">No purchase orders. Start one from a job, or a stock order above.</Text>
       ) : (
         <Table.ScrollContainer minWidth={560}>
           <Table striped aria-label="Purchase orders">

@@ -32,7 +32,7 @@ const SINCE: Readonly<Record<DashboardItem['kind'], string>> = {
   quote: 'sent',
   po: 'expected',
   task: 'due',
-  hardware: '', // TODO(Task 12)
+  hardware: '', // low-stock items carry no date
 };
 const sinceText = (i: DashboardItem, s: string) =>
   `${SINCE[i.kind]} ${s.length === 10 ? s : day(s)}`;
@@ -59,7 +59,13 @@ function DashboardCard({ card }: { card: Dashboard['cards'][number] }) {
         <Stack gap={6}>
           {card.items.map((i) => (
             <div key={i.id}>
-              <RouterAnchor to={i.href}>{i.label}</RouterAnchor>
+              {i.kind === 'hardware' ? (
+                <RouterAnchor to="/catalog" search={{ tab: 'hardware' }}>
+                  {i.label}
+                </RouterAnchor>
+              ) : (
+                <RouterAnchor to={i.href}>{i.label}</RouterAnchor>
+              )}
               <Group gap="xs" justify="space-between" wrap="nowrap">
                 <Text size="sm" c="dimmed" truncate>
                   {i.sub}

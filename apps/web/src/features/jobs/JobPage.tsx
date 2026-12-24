@@ -32,6 +32,7 @@ import { CostingPanel } from './CostingPanel.js';
 import { Diary } from './Diary.js';
 import { PurchaseOrdersPanel } from './PurchaseOrdersPanel.js';
 import { StatusBadge } from './StatusBadge.js';
+import { StockUsePanel } from './StockUsePanel.js';
 import { TasksPanel } from './TasksPanel.js';
 import { WorkOrdersPanel } from './WorkOrdersPanel.js';
 import { WriteError } from './WriteError.js';
@@ -345,6 +346,7 @@ export function JobPage() {
             </Card>
             <WorkOrdersPanel jobId={id} workOrders={job.workOrders} items={job.items} />
             <PurchaseOrdersPanel jobId={id} purchaseOrders={job.purchaseOrders} />
+            <StockUsePanel jobId={id} />
             <CostingPanel jobId={id} />
             <InvoicesPanel jobId={id} />
           </Stack>

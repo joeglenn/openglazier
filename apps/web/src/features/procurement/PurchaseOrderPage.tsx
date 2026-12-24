@@ -1,11 +1,14 @@
-import type { PoLine, PoStatus, PurchaseOrder } from '@openglazier/contracts';
+import type { PoLine, PoLineKind, PoStatus, PurchaseOrder } from '@openglazier/contracts';
+import { parseMoneyCell } from '@openglazier/pricing';
 import {
   Alert,
   Badge,
   Button,
   Card,
   Group,
+  NativeSelect,
   NumberInput,
+  Select,
   Stack,
   Table,
   Text,
@@ -13,12 +16,13 @@ import {
   Textarea,
   Title,
 } from '@mantine/core';
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ApiError } from '../../api/client.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
 import { STICKY_FIRST } from '../../sticky.js';
+import { hardwareQuery } from '../catalog/api.js';
 import { formatMoney } from '../catalog/format.js';
 import { WriteError } from '../jobs/WriteError.js';
 import { procurementApi, purchaseOrderQuery } from './api.js';
@@ -84,6 +88,7 @@ function LineRow({
         ) : (
           line.description
         )}
+        {line.sku && <Text size="xs" c="dimmed">{`SKU ${line.sku}`}</Text>}
         <Group gap={4} mt={4}>
           {remeasure && <Badge color="red">Re-measure before ordering</Badge>}
           {line.stale && (
@@ -151,6 +156,90 @@ function LineRow({
         )}
       </Table.Td>
     </Table.Tr>
+  );
+}
+
+/** A manual line; a hardware line may name a catalogue SKU, so receiving it adds to stock. */
+function AddLine({ poId, run }: { poId: string; run: (fn: Write) => void }) {
+  const { data: hardware = [] } = useQuery(hardwareQuery);
+  const [kind, setKind] = useState<PoLineKind>('hardware');
+  const [description, setDescription] = useState('');
+  const [qty, setQty] = useState<number | string>(1);
+  const [cost, setCost] = useState('');
+  const [sku, setSku] = useState<string | null>(null);
+  const [error, setError] = useState<string | undefined>();
+  const add = () => {
+    const unitCost = parseMoneyCell(cost);
+    setError(unitCost === null ? 'A price such as 12.50' : undefined);
+    if (unitCost === null || description.trim() === '') return;
+    run((version) =>
+      procurementApi.addLine(poId, {
+        kind,
+        description: description.trim(),
+        qty: Number(qty) || 1,
+        unitCost: { cents: unitCost.cents.toString() },
+        jobItemId: null,
+        ...(kind === 'hardware' ? { sku } : {}),
+        version,
+      }),
+    );
+    setDescription('');
+    setSku(null);
+  };
+  return (
+    <Group align="end" wrap="wrap">
+      <NativeSelect
+        label="Kind"
+        value={kind}
+        data={[
+          { value: 'hardware', label: 'Hardware' },
+          { value: 'glass', label: 'Glass' },
+          { value: 'other', label: 'Other' },
+        ]}
+        onChange={(e) => {
+          setKind(e.currentTarget.value as PoLineKind);
+        }}
+        w={130}
+      />
+      {kind === 'hardware' && (
+        <Select
+          label="Catalogue SKU"
+          placeholder="None (not stocked)"
+          clearable
+          searchable
+          data={hardware.map((h) => ({ value: h.sku, label: `${h.sku} · ${h.name}` }))}
+          value={sku}
+          onChange={(v) => {
+            setSku(v);
+            const h = hardware.find((x) => x.sku === v);
+            if (h && description === '') setDescription(h.name);
+          }}
+          w={220}
+        />
+      )}
+      <TextInput
+        label="Description"
+        value={description}
+        onChange={(e) => {
+          setDescription(e.currentTarget.value);
+        }}
+        style={{ flex: 1, minWidth: 180 }}
+      />
+      <NumberInput label="Qty" min={1} allowDecimal={false} value={qty} onChange={setQty} w={90} />
+      <TextInput
+        label="Unit cost"
+        placeholder="12.50"
+        value={cost}
+        error={error}
+        onChange={(e) => {
+          setCost(e.currentTarget.value);
+        }}
+        w={120}
+      />
+      <Button mih={44} disabled={description.trim() === ''} onClick={add}>
+        Add line
+      </Button>
+    </Group>
   );
 }
 
@@ -386,6 +475,11 @@ export function PurchaseOrderPage() {
           <Text fw={600}>{`Total ${formatMoney(po.total)}`}</Text>
         </Group>
         {po.lines.length === 0 && <Text c="dimmed">No lines.</Text>}
+        {draft && (
+          <Card.Section withBorder inheritPadding py="xs" mt="xs">
+            <AddLine poId={id} run={run} />
+          </Card.Section>
+        )}
       </Card>
       {draft && (
         <Card withBorder>
