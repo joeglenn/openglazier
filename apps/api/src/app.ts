@@ -46,6 +46,7 @@ import {
   createStockService,
   procurementRoutes,
 } from './modules/procurement/index.js';
+import { accountantRoutes } from './modules/reporting/accountant.routes.js';
 import { reportingRoutes } from './modules/reporting/routes.js';
 import {
   billingRoutes,
@@ -72,6 +73,7 @@ import { createJobReport } from './modules/reporting/jobs.js';
 import { createQuoteReport } from './modules/reporting/quotes.js';
 import { createSupplierReport } from './modules/reporting/suppliers.js';
 import { createVisitReport } from './modules/reporting/visits.js';
+import { createAccountantService } from './modules/reporting/accountant.js';
 import { createDashboardService } from './modules/reporting/service.js';
 import {
   createJobService,
@@ -256,6 +258,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       suppliers: createSupplierReport({ prisma, clock }),
       visits: createVisitReport({ prisma }),
     },
+  });
+  void app.register(accountantRoutes, {
+    accountant: createAccountantService({ prisma, storage, pdf: deps.pdf, clock }),
   });
   // ── scheduling (Phase 7 lane B)
   const routing =
