@@ -77,3 +77,9 @@ export {
   type SurchargeReason,
   type SurchargeRule,
 } from './billing.js';
+export {
+  accountantExport,
+  previousQuarter,
+  type AccountantInput,
+  type ClosingBalance,
+} from './accountant.js';
