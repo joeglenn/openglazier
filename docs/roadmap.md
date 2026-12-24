@@ -142,10 +142,10 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 - **Scope:** I1, I2, I3, I4, I5, I6, I7, Q13, S7, F8, G6, G7, A3 (fixed reminders), A4, A5 (send), A6.
 - **Plan:** [`plans/phase-09-invoicing-payments-messages.md`](plans/phase-09-invoicing-payments-messages.md) (8 h): invoices and credit notes from the accepted quote (immutable once issued), a customer invoice page with tagged photos, Stripe card payments through the Payment Element with Canadian surcharge guardrails, idempotent webhooks, refunds, aging, real email through `MailTransport`, optional Twilio SMS, and a restore-safe reminder sweep. Migration `0010_billing_comms`.
 - **Exit criteria:**
-  - A replayed Stripe webhook gives one payment; a bad signature gives 400.
-  - Surcharge tests: debit 0, prepaid 0, credit at 3% configured → 2.4%, Quebec 0, disabled 0. A spike first pins Stripe's current Canadian surcharge flow.
-  - A reminder sweep sends each due reminder exactly once, including after a DB restore.
-  - Gate green.
+  - 🚧 A replayed Stripe webhook gives one payment; a bad signature gives 400. **Not met against Stripe:** no Stripe keys exist yet. A replayed event signed locally with a test secret gives one payment (`billing/payments.test.ts`, `stripe-gateway.test.ts`), and a forged webhook through Caddy is `400` (`e2e-real/phase9.spec.ts`), but nothing has run in Stripe test mode (TODO(real-data) in that spec).
+  - 🚧 Surcharge tests: debit 0, prepaid 0, credit at 3% configured → 2.4%, Quebec 0, disabled 0 (`pricing/billing.test.ts`, through the api with the fake gateway in `billing/payments.test.ts`). **The spike that pins Stripe's current Canadian surcharge flow has not run:** no Stripe key (plan Task 11 Step 0 has the commands).
+  - ✅ A reminder sweep sends each due reminder exactly once, including after a DB restore (`comms/reminders.test.ts` with `pg_dump`/`pg_restore`; on the real stack `e2e-real/phase9.spec.ts` runs `openglazier sweep-reminders` twice and Mailpit gets one reminder, none for an opted-out customer).
+  - ✅ Gate green (Task 17: gate, `test:pdf`, `e2e:docker`, `e2e:real` with Mailpit, and the same instance without `SMTP_URL`).
 
 ## Phase 10: Reporting
 

@@ -94,3 +94,11 @@ it('STOP sets reminders_opt_out; START clears it', async () => {
   await inbound('START', '+15550100002').send();
   expect(await optOut()).toBe(false);
 });
+
+it('STOP from a number two customers share opts both out (Twilio stops every text to it)', async () => {
+  const a = await seedCustomer(db.prisma, { name: 'Bo Ng', phoneE164: '+15550100009' });
+  const b = await seedCustomer(db.prisma, { name: 'Cy Ng', phoneE164: '+15550100009' });
+  await inbound('STOP', '+15550100009').send();
+  const rows = await db.prisma.customer.findMany({ where: { id: { in: [a.id, b.id] } } });
+  expect(rows.map((r) => r.remindersOptOut)).toEqual([true, true]);
+});

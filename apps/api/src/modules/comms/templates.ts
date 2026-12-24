@@ -242,6 +242,22 @@ export async function saveTemplate(
   });
 }
 
-export async function resetTemplate(prisma: PrismaClient, channel: Channel, key: TemplateKey) {
-  await prisma.messageTemplate.deleteMany({ where: { channel, key } });
+export async function resetTemplate(
+  prisma: PrismaClient,
+  channel: Channel,
+  key: TemplateKey,
+  actor: Actor,
+) {
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.messageTemplate.findUnique({ where: { channel_key: { channel, key } } });
+    if (row === null) return; // already the default: nothing changed
+    await tx.messageTemplate.delete({ where: { id: row.id } });
+    await audit(tx, {
+      action: 'settings.templates.update',
+      entity: 'message_templates',
+      entityId: row.id,
+      diff: { channel, key, reset: true },
+      ...actor,
+    });
+  });
 }

@@ -28,9 +28,10 @@ export async function handleInboundSms(
     }
     const customer = await tx.customer.findFirst({ where: { phoneE164: from } });
     const word = body.trim().toUpperCase();
-    if (customer && (STOP.has(word) || START.has(word))) {
-      await tx.customer.update({
-        where: { id: customer.id },
+    if (STOP.has(word) || START.has(word)) {
+      // Every customer on that number: Twilio's own opt-out blocks the number, not one customer.
+      await tx.customer.updateMany({
+        where: { phoneE164: from },
         data: { remindersOptOut: STOP.has(word), version: { increment: 1 } },
       });
     }

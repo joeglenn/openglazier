@@ -41,13 +41,12 @@ export async function openLink(
 const pct = (bp: number) =>
   `${String((bp - (bp % 100)) / 100)}.${String(bp % 100).padStart(2, '0')}%`;
 
-/** One payment's receipt PDF; the owner's route, the customer's page and the receipt email share it. */
-export async function receiptPdf(
+/** One payment's receipt and the balance right after it: the owner's route, the customer's page and the receipt email share it. */
+export async function receiptDocument(
   db: Tx,
   storage: ObjectStorage,
-  pdf: PdfRenderer,
   paymentId: string,
-): Promise<{ bytes: Uint8Array; filename: string }> {
+): Promise<{ html: string; filename: string; balanceAfter: bigint }> {
   const p = await db.payment.findUnique({ where: { id: paymentId } });
   if (p === null) throw new NotFoundError('Payment', paymentId);
   const inv = await loadInvoice(db, p.invoiceId);
@@ -89,10 +88,17 @@ export async function receiptPdf(
     },
     await companyBranding(db, storage),
   );
-  return {
-    bytes: await pdf.render(html),
-    filename: `Receipt-${number}-${dateOnly(p.receivedOn)}.pdf`,
-  };
+  return { html, filename: `Receipt-${number}-${dateOnly(p.receivedOn)}.pdf`, balanceAfter };
+}
+
+export async function receiptPdf(
+  db: Tx,
+  storage: ObjectStorage,
+  pdf: PdfRenderer,
+  paymentId: string,
+): Promise<{ bytes: Uint8Array; filename: string }> {
+  const { html, filename } = await receiptDocument(db, storage, paymentId);
+  return { bytes: await pdf.render(html), filename };
 }
 
 export interface InvoicePortalDeps {

@@ -92,7 +92,7 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 - ✅ Manual payments (cash, cheque, e-transfer) with receipts emailed automatically, refunds, receivables **aging**, credit-limit warnings, and job statuses that follow (invoiced → paid / overdue).
 - ✅ A private **invoice link** for the customer with the job's before/after photos.
 - 🚧 **Card payments through Stripe** (optional Canadian-rules credit-card surcharge, off by default) are built but **untested against Stripe**: there are no Stripe keys yet, so only a fake gateway and locally signed webhooks have exercised them. Without keys the invoice page says online card payment isn't available.
-- ✅ Real email through any SMTP provider (tested against a local SMTP catcher): quotes, invoices, receipts, reminders and appointments, each logged on the job; failures are pinned in the diary, and with no SMTP set up nothing is sent and the app says so. Optional Twilio SMS and "On my way" texts.
+- ✅ Real email through any SMTP provider (tested against a local SMTP catcher): quotes, invoices, receipts, reminders and appointments, each logged on the job; failures are pinned in the diary, and with no SMTP set up nothing is sent and the app says so. Optional Twilio SMS and "On my way" texts (tested against a fake; never sent through Twilio).
 - ✅ Quote follow-ups and payment reminders from one sweep that sends each reminder **once**, even after a database restore; customers can opt out.
 
 ### 🚧 Still to come

@@ -151,6 +151,10 @@ describe('send handlers', () => {
     expect(await diary(job.id)).toEqual([]);
     const [msg] = await db.prisma.message.findMany({ where: { jobId: job.id } });
     expect(msg).toMatchObject({ status: 'sent', template: 'quote.accepted', customerId: null });
+    // With no SMTP_URL the notice is only a skipped row: no pinned note in the owner's own diary.
+    const logged = createSendHandlers({ ...h.deps, mail: { ...h.mail, kind: 'log' } });
+    await logged.email({ template: 'quote.accepted', quoteId: quote.id }, ctx());
+    expect(await diary(job.id)).toEqual([]);
   });
 
   it('invoice.issued mails the customer with the PDF attached and adds an email diary entry; SMS twin when configured', async () => {
@@ -182,6 +186,32 @@ describe('send handlers', () => {
           /^Hi Jo Smith, invoice INV-S\d+ .* Example Glass Co\.$/,
         ) as string,
       },
+    ]);
+  });
+
+  it('payment.receipt says the balance right after that payment, as the receipt PDF does, even once a later payment is in', async () => {
+    const { inv } = await issuedInvoice();
+    const pay = (cents: bigint, at: string) =>
+      db.prisma.payment.create({
+        data: {
+          invoiceId: inv.id,
+          provider: 'manual',
+          method: 'cash',
+          amountCents: cents,
+          receivedAt: new Date(at),
+          receivedOn: new Date(at.slice(0, 10)),
+        },
+      });
+    const first = await pay(30000n, '2027-03-02T18:00:00Z');
+    await pay(45311n, '2027-03-03T18:00:00Z');
+    const h = harness();
+    await h.send.email({ template: 'payment.receipt', paymentId: first.id }, ctx());
+    const [m] = h.mail.sent;
+    expect(m?.text).toMatch(
+      /we received \$300\.00 on March 2, 2027 .* Balance remaining: \$453\.11\./,
+    );
+    expect(m?.attachments.map((a) => a.filename)).toEqual([
+      `Receipt-${inv.number ?? ''}-2027-03-02.pdf`,
     ]);
   });
 

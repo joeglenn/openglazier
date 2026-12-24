@@ -94,7 +94,7 @@ export function commsRoutes(
     { schema: { params: templateParams } },
     async (req, reply) => {
       const { channel, key } = templateKey(req.params.channel, req.params.key);
-      await resetTemplate(prisma, channel, key);
+      await resetTemplate(prisma, channel, key, actorOf(req, config));
       return reply.code(204).send();
     },
   );

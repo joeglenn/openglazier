@@ -2,11 +2,10 @@ import {
   InvoiceSnapshotSchema,
   QuoteSnapshotSchema,
   type Channel,
-  type PaymentMethod,
   type TemplateKey,
 } from '@openglazier/contracts';
 import { Money } from '@openglazier/core/units';
-import { invoiceHtml, quoteHtml, receiptHtml } from '@openglazier/documents';
+import { invoiceHtml, quoteHtml } from '@openglazier/documents';
 import type { PrismaClient } from '@prisma/client';
 import type { Logger } from 'pino';
 import type { Tx } from '../../shared/db/prisma.js';
@@ -18,7 +17,7 @@ import type { PdfRenderer } from '../../shared/pdf/pdf-renderer.js';
 import { SmsRejectedError, type SmsGateway } from '../../shared/sms/sms-gateway.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
 import { todayIn } from '../../shared/today.js';
-import { mintInvoiceLink } from '../billing/index.js';
+import { mintInvoiceLink, receiptDocument } from '../billing/index.js';
 import { addEntry } from '../diary/index.js';
 import { companyBranding, mintToken } from '../sales/index.js';
 import { VISIT_INCLUDE, visitReminderDue } from '../scheduling/index.js';
@@ -228,38 +227,19 @@ export async function buildOutgoing(
         });
         if (!p?.invoice.number) return null;
         const inv = p.invoice;
-        const balance = await balanceOf(prisma, inv.id);
+        const receipt = await receiptDocument(prisma, deps.storage, p.id);
         const portal = await link('i', () => mintInvoiceLink(prisma, inv.id, now));
-        const receivedOn = ymd(p.receivedOn);
         return {
           jobId: inv.jobId,
           customer: inv.customer,
           vars: {
             number: inv.number ?? '',
             amount: money(p.amountCents + p.surchargeCents),
-            receivedOn: calendar(receivedOn),
-            balance: money(balance),
+            receivedOn: calendar(ymd(p.receivedOn)),
+            balance: money(receipt.balanceAfter),
             link: portal,
           },
-          pdf: {
-            filename: `${inv.number ?? 'receipt'}-receipt.pdf`,
-            html: receiptHtml(
-              {
-                invoiceNumber: inv.number ?? '',
-                receivedOn,
-                method: p.method as PaymentMethod,
-                card:
-                  p.cardBrand !== null && p.cardLast4 !== null
-                    ? { brand: p.cardBrand, last4: p.cardLast4 }
-                    : null,
-                amount: { cents: String(p.amountCents) },
-                surcharge: { cents: String(p.surchargeCents) },
-                balanceAfter: { cents: String(balance) },
-                customerName: inv.customer.name,
-              },
-              await companyBranding(prisma, deps.storage),
-            ),
-          },
+          pdf: { filename: receipt.filename, html: receipt.html },
         };
       }
       case 'message.custom': {
@@ -427,7 +407,8 @@ export function createSendHandlers(deps: SendDeps): {
             ];
       await prisma.$transaction(async (tx) => {
         await save(tx, 'skipped', error);
-        if (out.jobId !== null) {
+        // Notices to the owner keep their skipped row only: the owner is the one reading the diary.
+        if (out.jobId !== null && !(unset && out.owner)) {
           await addEntry(tx, { jobId: out.jobId, kind: channel, body: note, pinned: true });
         }
       });

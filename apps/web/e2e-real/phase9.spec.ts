@@ -13,9 +13,7 @@ import { OWNER_STATE } from './owner.js';
  * note; the reminder sweep (the CLI, run twice) mails one overdue reminder and none to an opted-out
  * customer, and aging shows the balance. Runs after phase1.spec.ts as its signed-in owner.
  *
- * TODO(real-data): spec E2E #1 in Stripe test mode (pay 4242 on the customer page; a replayed signed
- * webhook gives one payment) needs the owner's Stripe test keys, which do not exist yet (plan
- * Task 17, owner question 1). Nothing here is a Stripe result.
+ * Card payments are not exercised here: no Stripe keys exist (see the skipped test at the end).
  */
 test.use({ storageState: OWNER_STATE });
 
@@ -341,4 +339,15 @@ test('the reminder sweep mails one overdue reminder however often it runs and no
   } finally {
     await api(page, 'PUT', '/settings/reminders', saved);
   }
+});
+
+// TODO(real-data): no Stripe test keys exist yet (owner question 1), so nothing here is a Stripe
+// result. When ~/og-private/stripe.env holds STRIPE_TEST_SECRET_KEY and STRIPE_TEST_PUBLISHABLE_KEY:
+// make e2e-real.sh pass them to the app as STRIPE_SECRET_KEY / STRIPE_PUBLISHABLE_KEY and start
+// `stripe/stripe-cli listen --forward-to http://openglazier/api/webhooks/stripe` on the compose
+// network (its printed whsec_ becomes STRIPE_WEBHOOK_SECRET), write this test, then run
+// `set -a; . ~/og-private/stripe.env; set +a; pnpm e2e:real`.
+test.skip('spec E2E #1 in Stripe test mode: deposit → pay 4242 → PAID; a replayed signed webhook gives one payment; final → pay → job PAID', () => {
+  // frameLocator for the Payment Element; postal code A1A 1A1; poll the invoice until PAID; the
+  // receipt email is in Mailpit; replay the stripe-cli event and count one payment.
 });

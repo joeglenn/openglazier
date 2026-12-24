@@ -252,4 +252,24 @@ describe('reminder sweep', () => {
     expect(out).toEqual(['Queued reminders for 2 document(s).']);
     expect(await runCli(['sweep-reminders'], io)).toBe(2); // no sweep wired: usage
   });
+
+  it('saving and resetting a message template are both audited', async () => {
+    const api = ownerClient(t, auth);
+    const url = '/api/settings/message-templates/email/invoice.reminder';
+    await api.put(url, { subject: 'Overdue {{number}}', body: 'Hi {{customer}}. {{link}}' });
+    expect((await api.raw('DELETE', url)).statusCode).toBe(204);
+    const audits = await db.prisma.auditLog.findMany({
+      where: { action: 'settings.templates.update' },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(audits.map((a) => a.diff)).toEqual([
+      {
+        channel: 'email',
+        key: 'invoice.reminder',
+        subject: 'Overdue {{number}}',
+        body: 'Hi {{customer}}. {{link}}',
+      },
+      { channel: 'email', key: 'invoice.reminder', reset: true },
+    ]);
+  });
 });
