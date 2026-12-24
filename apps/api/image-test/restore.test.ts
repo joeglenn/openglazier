@@ -201,7 +201,7 @@ describe('backups and restore', () => {
       'POSTGRES_PASSWORD=og',
       '-e',
       'POSTGRES_DB=og',
-      'postgres:16-alpine',
+      'postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93',
     );
     for (
       let i = 0;

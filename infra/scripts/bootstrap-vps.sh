@@ -7,9 +7,11 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 export DEBIAN_FRONTEND=noninteractive
 
+# Keep local config files on upgrade instead of asking (there is no terminal to answer).
+apt_get() { apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
 apt-get update
-apt-get -y upgrade
-apt-get -y install docker.io ufw fail2ban unattended-upgrades curl
+apt_get upgrade
+apt_get install docker.io ufw fail2ban unattended-upgrades curl
 
 # Docker: rotated local logs, so a chatty container can never fill the disk.
 daemon='{"log-driver":"local","log-opts":{"max-size":"20m","max-file":"5"}}'

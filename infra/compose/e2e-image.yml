@@ -14,11 +14,11 @@ services:
 
   # Catches the app's real SMTP; its API (:8025) is how phase9.spec.ts reads what was sent.
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
     tmpfs: [/data]
 
   playwright:
-    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
     profiles: [test]
     ipc: host
     user: '${OG_UID:?}:${OG_GID:?}'

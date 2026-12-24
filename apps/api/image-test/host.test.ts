@@ -14,6 +14,7 @@ import {
   must,
   owner,
   PREFIX,
+  REPO,
   volume,
   type Owner,
 } from './harness.js';
@@ -45,14 +46,14 @@ beforeAll(async () => {
     '1000:1000',
     '/repo',
   );
-  await must('tag', IMAGE, `og-it-${String(process.pid)}:a`);
+  await must('tag', IMAGE, `${REPO}:a`);
   await derivedImage('b', ['9998_it_expand']);
   await derivedImage('c', ['9998_it_expand', '9999_it_rename_contract']);
   env = {
     OG_ETC: etc,
     OG_NAME: NAME,
     OG_VOLUME: await volume(),
-    OG_REPO: `og-it-${String(process.pid)}`,
+    OG_REPO: REPO,
     OG_PUBLISH: '127.0.0.1:18650:80',
     OG_DRILL_PORT: '18651',
     OG_MEMORY: '3g',
@@ -88,7 +89,7 @@ describe('og-host.sh', () => {
     expect([await tag('current'), await tag('previous')]).toEqual(['b', 'a']);
     const back = await host('rollback');
     expect(back.code, back.err).toBe(0);
-    expect(await runningImage()).toBe(`og-it-${String(process.pid)}:a`);
+    expect(await runningImage()).toBe(`${REPO}:a`);
     expect((await docker('logs', NAME)).out).toContain(
       'this image does not know (expand only): starting',
     );
@@ -110,7 +111,7 @@ describe('og-host.sh', () => {
     expect(back.out).toMatch(
       /refuses the newer schema; restoring \/data\/backups\/pre-it-c-\S+\.dump/,
     );
-    expect(await runningImage()).toBe(`og-it-${String(process.pid)}:a`);
+    expect(await runningImage()).toBe(`${REPO}:a`);
     const names = await (
       await (await o.login(await attach(NAME))).api('GET', '/api/customers')
     ).text();
