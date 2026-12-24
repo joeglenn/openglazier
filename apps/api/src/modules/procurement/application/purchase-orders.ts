@@ -40,6 +40,7 @@ import {
   selfCheckComplete,
   selfCheckIncomplete,
   stalePo,
+  stockMoves,
 } from '../domain/purchase-order.js';
 import {
   guard,
@@ -52,6 +53,7 @@ import {
   toSummary,
   type PoRow,
 } from '../infrastructure/po.repo.js';
+import { addToStock } from './stock.js';
 
 export interface PurchaseOrderDeps {
   readonly prisma: PrismaClient;
@@ -283,13 +285,21 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
     if (!ok) throw fieldError('jobItemId', 'Choose an item of this purchase order’s job');
   }
 
-  const typed = ({ kind, description, qty, unitCost, jobItemId }: PoLineWrite) => ({
+  const typed = ({ kind, description, qty, unitCost, jobItemId, sku }: PoLineWrite) => ({
     kind,
     description,
     qty,
     unitCostCents: BigInt(unitCost.cents),
     jobItemId,
+    ...(sku === undefined ? {} : { sku }),
   });
+
+  async function checkSku(tx: Tx, { kind, sku }: PoLineWrite): Promise<void> {
+    if (sku === undefined || sku === null) return;
+    if (kind !== 'hardware' || (await tx.hardwareItem.count({ where: { sku } })) === 0) {
+      throw fieldError('sku', 'Choose a hardware SKU from the catalogue');
+    }
+  }
 
   return {
     async createFromJob(jobId, { supplierId, from, kinds }, actorId) {
@@ -334,6 +344,7 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
       if (po === null) throw new NotFoundError('Purchase order', poId);
       await checkJobItem(po.jobId, body.jobItemId);
       return write(poId, body.version, async (tx) => {
+        await checkSku(tx, body);
         const sort = await tx.poLine.count({ where: { poId } });
         await tx.poLine.create({ data: { ...typed(body), poId, sort } });
       });
@@ -342,9 +353,10 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
     async updateLine(lineId, body) {
       const l = await lineOf(lineId);
       await checkJobItem(l.po.jobId, body.jobItemId);
-      return write(l.poId, body.version, (tx) =>
-        tx.poLine.update({ where: { id: lineId }, data: typed(body) }),
-      );
+      return write(l.poId, body.version, async (tx) => {
+        await checkSku(tx, body);
+        await tx.poLine.update({ where: { id: lineId }, data: typed(body) });
+      });
     },
 
     async removeLine(lineId, version) {
@@ -468,6 +480,7 @@ export function createPurchaseOrderService(deps: PurchaseOrderDeps): PurchaseOrd
         for (const { id: lineId, ...data } of changed) {
           await tx.poLine.update({ where: { id: lineId }, data });
         }
+        await addToStock(tx, stockMoves(po.lines, qty));
         const now = clock();
         await tx.purchaseOrder.update({
           where: { id },

@@ -86,3 +86,28 @@ export const isOverdue = (
   po: { readonly status: PoStatus; readonly expectedAt: string | null },
   today: string,
 ): boolean => OPEN_STATUSES.includes(po.status) && po.expectedAt !== null && po.expectedAt < today;
+
+export interface StockLine {
+  readonly id: string;
+  readonly kind: string;
+  readonly sku: string | null;
+  readonly lengthTicks: number | null;
+  readonly receivedQty: number;
+}
+/**
+ * Stock moves by the change in received quantity of hardware lines with a SKU and no cut length.
+ * A replay (same quantities) moves nothing. Sorted by SKU so two receives lock rows in one order.
+ */
+export function stockMoves(
+  lines: readonly StockLine[],
+  next: ReadonlyMap<string, number>,
+): { sku: string; delta: number }[] {
+  return lines
+    .flatMap((l) => {
+      const delta = (next.get(l.id) ?? l.receivedQty) - l.receivedQty;
+      return l.kind === 'hardware' && l.sku !== null && l.lengthTicks === null && delta !== 0
+        ? [{ sku: l.sku, delta }]
+        : [];
+    })
+    .sort((a, b) => a.sku.localeCompare(b.sku));
+}

@@ -6,6 +6,8 @@ import {
   isOverdue,
   PO_FLOW,
   selfCheckComplete,
+  stockMoves,
+  type StockLine,
 } from './purchase-order.js';
 
 describe('PO_FLOW', () => {
@@ -44,5 +46,41 @@ describe('rules', () => {
       'PO_APPROXIMATE_MEASURE',
       ['lines.0', 'lines.2'],
     ]);
+  });
+});
+
+describe('stockMoves', () => {
+  const line = (id: string, over: Partial<StockLine> = {}): StockLine => ({
+    id,
+    kind: 'hardware',
+    sku: `SYN-${id}`,
+    lengthTicks: null,
+    receivedQty: 1,
+    ...over,
+  });
+  it('only hardware lines with a SKU and no cut length move, by the change, sorted by SKU', () => {
+    const lines = [
+      line('b'),
+      line('a'),
+      line('g', { kind: 'glass' }),
+      line('n', { sku: null }),
+      line('l', { lengthTicks: 609_600 }),
+      line('r'),
+    ];
+    const next = new Map([
+      ['b', 4],
+      ['a', 0],
+      ['g', 2],
+      ['n', 2],
+      ['l', 2],
+      ['r', 1],
+    ]);
+    expect(stockMoves(lines, next)).toEqual([
+      { sku: 'SYN-a', delta: -1 },
+      { sku: 'SYN-b', delta: 3 },
+    ]);
+  });
+  it('a replay moves nothing', () => {
+    expect(stockMoves([line('a')], new Map([['a', 1]]))).toEqual([]);
   });
 });
