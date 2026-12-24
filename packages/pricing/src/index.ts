@@ -24,6 +24,16 @@ export { poLinesFromDesign, type PoLineDraft } from './po-lines.js';
 export { SAMPLE_BOOK } from './sample-book.js';
 export { priceSummary, snapshotOf, type CatalogueSnapshot } from './summary.js';
 export { applyStrategy, marginBp } from './strategies.js';
+export {
+  costSplit,
+  daysBetween,
+  labourCost,
+  lowerMedian,
+  pnlGroup,
+  ratioBp,
+  weekStart,
+  type PnlInput,
+} from './reports.js';
 export type {
   MinBillableArea,
   PriceBook,
