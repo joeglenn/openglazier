@@ -1,0 +1,39 @@
+# TEST ONLY: the real-API e2e against the all-in-one image (`OG_IMAGE=<tag> pnpm e2e:real`,
+# infra/scripts/e2e-real.sh). Postgres, the api and Caddy are the image's own; Playwright reaches it as a
+# LAN client over plain HTTP. The specs that run the CLI against the database skip themselves (E2E_IMAGE).
+services:
+  # Not `app`: that is a TLD on Chromium's HSTS preload list, so the browser would force HTTPS.
+  openglazier:
+    image: ${OG_IMAGE:?}
+    # SMTP_URL/MAIL_FROM, or nothing for the OG_NO_SMTP pass (an empty SMTP_URL fails config validation).
+    env_file: ${OG_APP_ENV:?}
+    # A volume, not a tmpfs: the no-SMTP pass recreates the container on the same data.
+    volumes: ['ogdata:/data']
+    depends_on:
+      mailpit: { condition: service_started }
+
+  # Catches the app's real SMTP; its API (:8025) is how phase9.spec.ts reads what was sent.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    tmpfs: [/data]
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    profiles: [test]
+    ipc: host
+    user: '${OG_UID:?}:${OG_GID:?}'
+    working_dir: /work/apps/web
+    volumes: ['../..:/work', '${OG_SHOTS:?}:${OG_SHOTS:?}']
+    environment:
+      HOME: /tmp
+      CI: ${CI:-}
+      OG_SHOTS: ${OG_SHOTS:?}
+      OG_SETUP_TOKEN: ${OG_SETUP_TOKEN:-}
+      OG_NO_SMTP: ${OG_NO_SMTP:-}
+      E2E_BASE_URL: http://openglazier
+      E2E_MAILPIT_URL: http://mailpit:8025
+      E2E_IMAGE: '1'
+    command: ./node_modules/.bin/playwright test -c playwright.real.config.ts
+
+volumes:
+  ogdata:

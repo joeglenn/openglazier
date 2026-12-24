@@ -279,6 +279,10 @@ test('Void issues a credit note for the full total: the invoice is Credited and 
 test('the reminder sweep mails one overdue reminder however often it runs and none to an opted-out customer; the job and aging show it overdue', async ({
   page,
 }) => {
+  test.skip(
+    Boolean(process.env['E2E_IMAGE']),
+    'sweep-reminders runs inside the image; pnpm e2e:real covers it',
+  );
   const { timezone, date } = await companyToday(page);
   // Sending hours around now, company time (they may wrap midnight), whenever the suite runs.
   const hour = Number(

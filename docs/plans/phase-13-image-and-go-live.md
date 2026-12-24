@@ -1556,6 +1556,13 @@ it('--memory 3g: 30 PDF renders + 30 design solves keep memory.peak < 2.5 GiB; i
 - [ ] **Step 4: Run** `pnpm e2e:real` (the compose stack, unchanged), then `OG_IMAGE=og-p13-plan-phase-13:dev pnpm e2e:real`. Expected: both green, apart from the one reported skip in the image run; the p95 is reported. Wait for `uptime` load < 8 first, as `og-merge.sh` does.
 - [ ] **Step 5: Commit:** `git add infra apps/web/e2e-real && git commit -m "test(e2e): the real-stack suite against the image; design save p95 (Task 11)"`
 
+**Deviations (as built):**
+
+- The spec is `apps/web/e2e-real/phase13-perf.spec.ts`, not `perf.spec.ts`. The real specs run in file order on one instance, and `perf` sorts before `phase1.spec.ts`, which saves `OWNER_STATE`.
+- `e2e-image.yml` keeps `/data` in a compose volume (`ogdata`), not a tmpfs. The no-SMTP pass recreates the container, and a tmpfs would come back as an unconfigured instance. `down -v` removes the volume.
+- In image mode `e2e-real.sh` builds only `./packages/**` (the specs import `@openglazier/core` and `@openglazier/contracts` from `dist`), instead of skipping the build. The no-SMTP pass empties `OG_APP_ENV`, which makes compose recreate the container without `SMTP_URL`. In both modes the first `up` names `openglazier caddy`, and compose starts `postgres` as their dependency.
+- Results on the dev box: `OG_IMAGE=og-p13-lanec:dev pnpm e2e:real` gave 20 passed and 2 skipped: `sweep-reminders` (E2E_IMAGE) and the Stripe test-mode spec, which was already skipped as `TODO(real-data)`. The no-SMTP pass gave 1 passed. **Design save p95 37.8 ms** (median 18.7 ms, max 39.6 ms) over 50 saves. The compose stack (`pnpm e2e:real`) is green with the same spec.
+
 ---
 
 ### Task 14: Phase exit on the dev box
