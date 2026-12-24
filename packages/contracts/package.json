@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@openglazier/tsconfig": "workspace:*",
+    "fast-check": "catalog:",
     "typescript": "catalog:"
   }
 }
