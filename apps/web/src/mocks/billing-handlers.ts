@@ -696,6 +696,8 @@ export const billingHandlers: HttpHandler[] = [
         if (inv.kind === 'credit')
           return problem(422, 'CREDIT_NOTE', 'A credit note takes no payments.');
         if (b.data.receivedOn > today()) return invalid('receivedOn', 'Not after today');
+        if (inv.issuedOn !== null && b.data.receivedOn < inv.issuedOn)
+          return invalid('receivedOn', `Not before the invoice date (${inv.issuedOn})`);
         const p: StoredPayment = {
           ...b.data,
           id: crypto.randomUUID(),

@@ -66,11 +66,12 @@ async function lockedInvoice(tx: Tx, invoiceId: string) {
       kind: string;
       number: string | null;
       issued_at: Date | null;
+      issued_on: Date | null;
       job_id: string;
       customer_id: string;
       total_cents: bigint;
     }[]
-  >`SELECT kind, number, issued_at, job_id, customer_id, total_cents FROM invoices WHERE id = ${invoiceId}::uuid FOR UPDATE`;
+  >`SELECT kind, number, issued_at, issued_on, job_id, customer_id, total_cents FROM invoices WHERE id = ${invoiceId}::uuid FOR UPDATE`;
   if (row === undefined) return null;
   const b = (await balances(tx, [invoiceId])).get(invoiceId) ?? { paid: 0n, credited: 0n };
   return { ...row, balance: row.total_cents - b.paid - b.credited };
@@ -393,6 +394,10 @@ export function createPaymentService(deps: PaymentDeps) {
           if (inv.issued_at === null) throw notIssued();
           if (body.receivedOn > (await companyToday(tx, clock())))
             throw fieldError('receivedOn', 'Not after today');
+          const issuedOn = inv.issued_on === null ? null : dateOnly(inv.issued_on);
+          // Keeps the accountant export's roll-forward exact: no payment before its invoice exists.
+          if (issuedOn !== null && body.receivedOn < issuedOn)
+            throw fieldError('receivedOn', `Not before the invoice date (${issuedOn})`);
           const amount = BigInt(body.amount.cents);
           if (amount > inv.balance)
             throw fieldError('amount', `At most the balance, ${Money.cents(inv.balance).format()}`);

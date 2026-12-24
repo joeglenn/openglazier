@@ -1,4 +1,5 @@
 import type { Invoice, Payment, PaymentPreview, PortalInvoice } from '@openglazier/contracts';
+import { addDays } from '@openglazier/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
@@ -369,6 +370,28 @@ describe('manual payments and the owner routes', () => {
     expect(await payments()).toHaveLength(1);
     const list = await api.get<Payment[]>(`/api/invoices/${invoice.id}/payments`);
     expect(list.map((p) => p.reference)).toEqual(['#102']);
+  });
+
+  it('a manual payment dated before the invoice was issued is 400 receivedOn and writes nothing (Phase 11 Review Focus 6)', async () => {
+    const { invoice: inv } = await issueNew(api, (await acceptedJob(t, api)).job.id, {
+      kind: 'deposit',
+      percentBp: 5000,
+    });
+    const before = await t.deps.prisma.payment.count();
+    const pay = (receivedOn: string) =>
+      api.raw(
+        'POST',
+        `/api/invoices/${inv.id}/payments`,
+        { method: 'cheque', amount: { cents: '100' }, receivedOn, reference: '' },
+        { 'idempotency-key': randomUUID() },
+      );
+    const r = await pay(addDays(inv.issuedOn ?? '', -1));
+    expect([r.statusCode, r.json<{ errors: { path: string }[] }>().errors[0]?.path]).toEqual([
+      400,
+      'receivedOn',
+    ]);
+    expect(await t.deps.prisma.payment.count()).toBe(before);
+    expect((await pay(inv.issuedOn ?? '')).statusCode).toBe(201);
   });
 
   it('more than the balance or a future date is 400; a credit note is 422 CREDIT_NOTE; a manual refund reverses it', async () => {

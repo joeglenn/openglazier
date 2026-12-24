@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { billingApi, invoicePortalApi } from '../features/billing/api.js';
 import { messagesApi } from '../features/messages/api.js';
 import { acceptedJob, companyToday, integrations, surchargeOn } from '../test/billing.js';
-import { BILLING_DEFAULTS } from '@openglazier/contracts';
+import { addDays, BILLING_DEFAULTS } from '@openglazier/contracts';
 import { apiFetch } from '../api/client.js';
 
 const rejected = (p: Promise<unknown>) =>
@@ -100,6 +100,15 @@ describe('billing and comms mocks refuse what the api refuses', () => {
     expect(
       await rejected(apiFetch(`/invoices/${invoice.id}/payments`, { method: 'POST', body })),
     ).toMatchObject({ status: 400, code: 'IDEMPOTENCY_KEY_REQUIRED' });
+    expect(
+      await rejected(
+        billingApi.recordPayment(
+          invoice.id,
+          { ...body, receivedOn: addDays(invoice.issuedOn ?? '', -1) },
+          crypto.randomUUID(),
+        ),
+      ),
+    ).toMatchObject({ status: 400, errors: [{ path: 'receivedOn' }] });
     const key = crypto.randomUUID();
     const paid = await billingApi.recordPayment(invoice.id, body, key);
     // The same dialog submitted twice is one payment.
