@@ -1,11 +1,11 @@
-// Fails the build if any MSW code or the mock service worker reached dist/.
+// Fails the build if any MSW code, the mock service worker or the SYNTHETIC report fixture reached dist/.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { URL, fileURLToPath } from 'node:url';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
-const MARKERS = ['mockServiceWorker', 'msw/', '[MSW]', 'og-mock-db', 'mock-setup-token'];
+const MARKERS = ['mockServiceWorker', 'msw/', '[MSW]', 'og-mock-db', 'mock-setup-token', 'SYN-J1'];
 
 const files = readdirSync(DIST, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())

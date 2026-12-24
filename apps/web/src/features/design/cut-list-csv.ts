@@ -1,3 +1,4 @@
+import { toCsv, type CsvColumn } from '@openglazier/contracts';
 import type { DesignResult } from '@openglazier/core/design-engine';
 import { formatCut, type UnitSystem } from '@openglazier/core/units';
 
@@ -12,25 +13,20 @@ export function mmOf(ticks: number): string {
   return frac ? `${String(whole)}.${frac}` : String(whole);
 }
 
-/** RFC 4180: a field with a comma, quote or line break is quoted, its quotes doubled. */
-const field = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
-
 /** The finished glass sizes as the cut list shows them (rounded down), plus exact millimetres. */
 export function cutListCsv(r: Pick<DesignResult, 'panels'>, units: UnitSystem): string {
   const cut = (t: number) => formatCut(t, 16, units);
-  const rows = [
-    ['Panel', 'Role', 'Width', 'Height', 'Width (mm)', 'Height (mm)', 'Glass'],
-    ...r.panels.map((p) => [
-      p.id,
-      p.role,
-      cut(p.cutSize.widthTicks),
-      cut(p.cutSize.heightTicks),
-      mmOf(p.cutSize.widthTicks),
-      mmOf(p.cutSize.heightTicks),
-      `${p.glass.type} ${cut(p.glass.thicknessTicks)}`,
-    ]),
+  type Panel = DesignResult['panels'][number];
+  const columns: CsvColumn<Panel>[] = [
+    { header: 'Panel', value: (p) => p.id },
+    { header: 'Role', value: (p) => p.role },
+    { header: 'Width', value: (p) => cut(p.cutSize.widthTicks) },
+    { header: 'Height', value: (p) => cut(p.cutSize.heightTicks) },
+    { header: 'Width (mm)', value: (p) => mmOf(p.cutSize.widthTicks) },
+    { header: 'Height (mm)', value: (p) => mmOf(p.cutSize.heightTicks) },
+    { header: 'Glass', value: (p) => `${p.glass.type} ${cut(p.glass.thicknessTicks)}` },
   ];
-  return rows.map((row) => `${row.map(field).join(',')}\r\n`).join('');
+  return toCsv(columns, r.panels);
 }
 
 /** Saves `csv` through the browser's download. */

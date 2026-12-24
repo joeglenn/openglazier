@@ -11,6 +11,7 @@ import { scheduleHandlers } from '../mocks/schedule-handlers.js';
 import { fieldHandlers } from '../mocks/field-handlers.js';
 import { billingHandlers } from '../mocks/billing-handlers.js';
 import { commsHandlers } from '../mocks/comms-handlers.js';
+import { reportingHandlers } from '../mocks/reporting-handlers.js';
 import { handlers } from '../mocks/handlers.js';
 
 export const server = setupServer(
@@ -25,6 +26,7 @@ export const server = setupServer(
   ...fieldHandlers,
   ...billingHandlers,
   ...commsHandlers,
+  ...reportingHandlers,
   ...diaryHandlers,
   ...handlers,
 );

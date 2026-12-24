@@ -107,6 +107,6 @@ test('save as template: it joins the picker; the cut list exports as CSV', async
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export glass sizes (CSV)' }).click();
   const csv = await readFile(await (await download).path(), 'utf8');
-  expect(csv.split('\r\n')[0]).toBe('Panel,Role,Width,Height,Width (mm),Height (mm),Glass');
+  expect(csv.split('\r\n')[0]).toBe('\uFEFFPanel,Role,Width,Height,Width (mm),Height (mm),Glass');
   expect(csv).toContain('d1,door,"24""","71 1/2""",609.6,1816.1');
 });

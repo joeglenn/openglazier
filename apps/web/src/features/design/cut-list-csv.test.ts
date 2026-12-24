@@ -18,7 +18,7 @@ const result = solveById(
 describe('cutListCsv', () => {
   it('RFC 4180: header, CRLF rows, inch marks quoted and doubled, exact raw mm', () => {
     expect(cutListCsv(result, 'imperial')).toBe(
-      'Panel,Role,Width,Height,Width (mm),Height (mm),Glass\r\n' +
+      '\uFEFFPanel,Role,Width,Height,Width (mm),Height (mm),Glass\r\n' +
         // 24" = 609.6 mm; 71 1/2" = 1816.1 mm; 35 1/4" = 895.35 mm; 71 3/4" = 1822.45 mm.
         'd1,door,"24""","71 1/2""",609.6,1816.1,"clear 3/8"""\r\n' +
         'p1,fixed,"35 1/4""","71 3/4""",895.35,1822.45,"clear 3/8"""\r\n',
