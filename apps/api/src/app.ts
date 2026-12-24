@@ -50,7 +50,9 @@ import {
   billingRoutes,
   createInvoicePortal,
   createInvoiceService,
+  createPaymentService,
   invoicePortalRoutes,
+  webhookRoutes,
   type PaymentGateway,
 } from './modules/billing/index.js';
 import {
@@ -281,9 +283,16 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   // ── billing (Phase 9 lane C)
   const invoices = createInvoiceService({ prisma, jobs: deps.jobs, pdf: deps.pdf, storage, clock });
-  void app.register(billingRoutes, { invoices, config });
   const gateway = deps.gateway ?? null;
+  const payments = createPaymentService({ prisma, jobs: deps.jobs, gateway, clock });
+  void app.register(billingRoutes, {
+    invoices,
+    payments,
+    receipts: { prisma, storage, pdf: deps.pdf },
+    config,
+  });
   const invoicePortal = createInvoicePortal({ prisma, storage, pdf: deps.pdf, gateway, clock });
-  void app.register(invoicePortalRoutes, { portal: invoicePortal, config });
+  void app.register(invoicePortalRoutes, { portal: invoicePortal, payments, config });
+  void app.register(webhookRoutes, { payments });
   return app;
 }

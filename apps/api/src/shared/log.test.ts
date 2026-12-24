@@ -54,6 +54,11 @@ describe('createLogger', () => {
     const lines: string[] = [];
     const log = createLogger('info', { write: (l: string) => void lines.push(l) });
     log.info({ body: { password: 'hunter2' } }, 'x');
-    expect(lines.join('')).not.toContain('hunter2');
+    log.info(
+      { body: { confirmationTokenId: 'ctoken_abc' }, pay: { clientSecret: 'pi_1_secret_s' } },
+      'y',
+    );
+    log.info({ intent: { client_secret: 'pi_2_secret_t' } }, 'z');
+    expect(lines.join('')).not.toMatch(/hunter2|ctoken_abc|secret_s|secret_t/);
   });
 });

@@ -9,3 +9,6 @@ export { billingRoutes } from './interface/routes.js';
 export { createInvoicePortal, receiptPdf, type InvoicePortal } from './application/portal.js';
 export type { PaymentGateway } from './domain/payment-gateway.js';
 export { invoicePortalRoutes } from './interface/portal.routes.js';
+export { applyPayment, createPaymentService, type PaymentService } from './application/payments.js';
+export { createStripeGateway } from './infrastructure/stripe-gateway.js';
+export { webhookRoutes } from './interface/webhook.routes.js';

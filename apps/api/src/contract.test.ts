@@ -158,6 +158,11 @@ import {
   IssueResultSchema,
   IssueSchema,
   PortalInvoiceSchema,
+  ManualPaymentSchema,
+  PaymentSchema,
+  PayInputSchema,
+  PaymentPreviewInputSchema,
+  RefundCreateSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -2883,6 +2888,110 @@ describe('auth-setup contract v1.3', () => {
       });
       expect((await call(receipt(p.id))).statusCode).toBe(200);
       await problem(receipt(noBillId), 404, 'NOT_FOUND');
+    });
+
+    it('payments, refunds, receipts, card payments and the Stripe webhook', async () => {
+      const { token, invoiceId } = billCtx;
+      const list = (id: string) => ({
+        url: `/api/invoices/${id}/payments`,
+        route: '/api/invoices/:id/payments',
+        auth,
+      });
+      const [p] = await ok(list(invoiceId), 200, z.array(PaymentSchema));
+      await problem(list(noBillId), 404, 'NOT_FOUND');
+      const manual = (id: string, key?: string) => ({
+        ...list(id),
+        method: 'POST' as const,
+        payload: ManualPaymentSchema.parse({
+          method: 'cash',
+          amount: { cents: '100' },
+          receivedOn: '2026-01-01',
+        }),
+        ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }),
+      });
+      await problem(manual(invoiceId), 400, 'IDEMPOTENCY_KEY_REQUIRED');
+      await problem(manual(noBillId, randomUUID()), 404, 'NOT_FOUND');
+      const job = await ok(
+        {
+          method: 'POST',
+          url: '/api/jobs',
+          payload: {
+            customerId: (await db.prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } }))
+              .customerId,
+            title: 'Bill 2',
+          },
+          auth,
+        },
+        201,
+        JobSchema,
+      );
+      const open = await ok(
+        {
+          method: 'POST',
+          url: `/api/jobs/${job.id}/invoices`,
+          route: '/api/jobs/:id/invoices',
+          payload: { kind: 'final' },
+          auth,
+        },
+        201,
+        InvoiceSchema,
+      );
+      await problem(manual(open.id, randomUUID()), 422, 'NOT_ISSUED');
+      const refund = (id: string, cents: string) => ({
+        method: 'POST' as const,
+        url: `/api/payments/${id}/refunds`,
+        route: '/api/payments/:id/refunds',
+        payload: RefundCreateSchema.parse({ amount: { cents } }),
+        auth,
+      });
+      await problem(refund(p?.id ?? noBillId, '2'), 422, 'REFUND_EXCEEDS_PAYMENT');
+      await ok(refund(p?.id ?? noBillId, '1'), 201, PaymentSchema);
+      await problem(refund(noBillId, '1'), 404, 'NOT_FOUND');
+      const receipt = (id: string) => ({
+        url: `/api/payments/${id}/receipt.pdf`,
+        route: '/api/payments/:id/receipt.pdf',
+        auth,
+      });
+      expect((await call(receipt(p?.id ?? noBillId))).headers['content-type']).toBe(
+        'application/pdf',
+      );
+      await problem(receipt(noBillId), 404, 'NOT_FOUND');
+      const card = (path: string, payload: unknown) => ({
+        method: 'POST' as const,
+        url: `/api/customer-invoices/${token}/${path}`,
+        route: `/api/customer-invoices/:token/${path}`,
+        payload,
+      });
+      const input = PaymentPreviewInputSchema.parse({
+        confirmationTokenId: 'ctoken_x',
+        amount: { cents: '100' },
+      });
+      await problem(card('payment-preview', input), 422, 'PAYMENTS_OFF');
+      await problem(
+        card('payment-preview', { ...input, confirmationTokenId: 'pm_x' }),
+        400,
+        'VALIDATION_FAILED',
+      );
+      await problem(
+        card('pay', PayInputSchema.parse({ ...input, surcharge: { cents: '0' } })),
+        422,
+        'PAYMENTS_OFF',
+      );
+      await problem(
+        { ...card('pay', input), url: '/api/customer-invoices/nope/pay' },
+        400,
+        'VALIDATION_FAILED',
+      );
+      await problem(
+        {
+          method: 'POST',
+          url: '/api/webhooks/stripe',
+          payload: '{}',
+          headers: { 'content-type': 'application/json', 'stripe-signature': 't=1,v1=x' },
+        },
+        400,
+        'BAD_SIGNATURE',
+      );
     });
   });
 

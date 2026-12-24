@@ -13,6 +13,8 @@ const manual = (description: string, qty: number, cents: string) => ({
   unitPrice: { cents },
 });
 
+let acceptances = 0;
+
 /**
  * SYNTHETIC: Phase 5's Option A (1 × $1,234.50 + 2 × $100.00, GST 5% → $1,506.23), sent and
  * accepted online. `customer` overrides the seeded customer's columns.
@@ -42,7 +44,8 @@ export async function acceptedJob(
     method: 'POST',
     url: `/api/portal/${token}/accept`,
     payload: { optionId, name: 'Jo Smith' },
-    headers: { 'x-forwarded-for': '203.0.113.200' },
+    // Its own client per acceptance, so the portal's per-IP write limit never trips.
+    headers: { 'x-forwarded-for': `2001:db8::${(acceptances += 1).toString(16)}` },
   });
   if (res.statusCode !== 200) throw new Error(`accept failed: ${res.body}`);
   return { job, quote: sent.quote, customerId: c.id };

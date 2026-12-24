@@ -170,4 +170,30 @@ describe('customer invoice page', () => {
     expect((await page(a.token, `/receipts/${theirs.id}/pdf`)).statusCode).toBe(404);
     expect((await page(a.token, '/receipts/nope/pdf')).statusCode).toBe(404);
   });
+
+  it('without a gateway: preview and pay are 422 PAYMENTS_OFF and every webhook is 400 BAD_SIGNATURE', async () => {
+    const { job } = await acceptedJob(t, api);
+    const { token } = await issueNew(api, job.id, { kind: 'deposit', percentBp: 5000 });
+    const body = {
+      confirmationTokenId: 'ctoken_x',
+      amount: { cents: '100' },
+      surcharge: { cents: '0' },
+    };
+    for (const path of ['/payment-preview', '/pay']) {
+      const res = await t.app.inject({
+        method: 'POST',
+        url: `/api/customer-invoices/${token}${path}`,
+        payload: body,
+        headers: { 'x-forwarded-for': client },
+      });
+      expect([res.statusCode, codeOf(res)]).toEqual([422, 'PAYMENTS_OFF']);
+    }
+    const hook = await t.app.inject({
+      method: 'POST',
+      url: '/api/webhooks/stripe',
+      payload: '{}',
+      headers: { 'content-type': 'application/json', 'stripe-signature': 't=1,v1=x' },
+    });
+    expect([hook.statusCode, codeOf(hook)]).toEqual([400, 'BAD_SIGNATURE']);
+  });
 });

@@ -7,6 +7,7 @@ import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { createSendHandlers, sweepReminders } from './modules/comms/index.js';
+import { createStripeGateway } from './modules/billing/index.js';
 import { expireQuotes } from './modules/sales/index.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
@@ -65,6 +66,7 @@ const app = parts.http
       jobs,
       pdf,
       mail,
+      gateway: config.stripe && createStripeGateway(config.stripe),
     })
   : undefined;
 if (parts.http) {

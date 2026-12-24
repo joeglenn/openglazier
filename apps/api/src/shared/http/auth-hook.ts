@@ -72,6 +72,10 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/customer-invoices/:token',
   'GET /api/customer-invoices/:token/pdf',
   'GET /api/customer-invoices/:token/receipts/:paymentId/pdf',
+  'POST /api/customer-invoices/:token/payment-preview',
+  'POST /api/customer-invoices/:token/pay',
+  // Trusted only after its signature check (billing.md, webhooks).
+  'POST /api/webhooks/stripe',
 ]);
 
 export interface AuthDeps {

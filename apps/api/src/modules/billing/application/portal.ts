@@ -137,6 +137,12 @@ export function createInvoicePortal(deps: InvoicePortalDeps) {
       addDays(sc.noticeGivenOn, SURCHARGE_NOTICE_DAYS) <= today &&
       row.customer.province.trim().toUpperCase() !== 'QC';
     const company = p?.name ?? 'us';
+    const payable = gateway !== null && row.kind !== 'credit' && balance > 0n;
+    // Saved cards need a Stripe customer, made on the first payment; Stripe being down only hides them.
+    const customerSessionClientSecret =
+      payable && row.customer.stripeCustomerId
+        ? await gateway.customerSession(row.customer.stripeCustomerId).catch(() => null)
+        : null;
     return PortalInvoiceSchema.parse({
       company: {
         name: p?.name ?? null,
@@ -161,20 +167,19 @@ export function createInvoicePortal(deps: InvoicePortalDeps) {
         url: storage.signedUrl(a.objectKey, SIGNED_URL_S),
         tag: a.tags.includes('before') ? 'before' : a.tags.includes('after') ? 'after' : 'other',
       })),
-      pay:
-        gateway === null || row.kind === 'credit' || balance <= 0n
-          ? null
-          : {
-              publishableKey: gateway.publishableKey,
-              minAmount: { cents: (balance < MIN_PAYMENT ? balance : MIN_PAYMENT).toString() },
-              customerSessionClientSecret: null,
-              surcharge: surchargeOn
-                ? {
-                    rateBp: sc.rateBp,
-                    notice: `We add a ${pct(sc.rateBp)} surcharge to credit card payments. It is not greater than our cost of acceptance, is charged by ${company}, not by Visa or Mastercard, and does not apply to debit or prepaid cards or Quebec addresses.`,
-                  }
-                : null,
-            },
+      pay: !payable
+        ? null
+        : {
+            publishableKey: gateway.publishableKey,
+            minAmount: { cents: (balance < MIN_PAYMENT ? balance : MIN_PAYMENT).toString() },
+            customerSessionClientSecret,
+            surcharge: surchargeOn
+              ? {
+                  rateBp: sc.rateBp,
+                  notice: `We add a ${pct(sc.rateBp)} surcharge to credit card payments. It is not greater than our cost of acceptance, is charged by ${company}, not by Visa or Mastercard, and does not apply to debit or prepaid cards or Quebec addresses.`,
+                }
+              : null,
+          },
     });
   }
 

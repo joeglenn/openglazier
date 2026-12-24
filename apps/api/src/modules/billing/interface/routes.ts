@@ -5,6 +5,8 @@ import {
   InvoiceListQuerySchema,
   InvoiceUpdateSchema,
   IssueSchema,
+  ManualPaymentSchema,
+  RefundCreateSchema,
 } from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -13,6 +15,11 @@ import type { Config } from '../../../config.js';
 import { actorOf } from '../../../shared/http/auth-hook.js';
 import { originOf, sendPdf } from '../../sales/index.js';
 import type { InvoiceService } from '../application/invoices.js';
+import type { PaymentService } from '../application/payments.js';
+import { receiptPdf } from '../application/portal.js';
+import type { PdfRenderer } from '../../../shared/pdf/pdf-renderer.js';
+import type { ObjectStorage } from '../../../shared/storage/object-storage.js';
+import type { PrismaClient } from '@prisma/client';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
@@ -20,7 +27,17 @@ const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() }
 /** docs/contracts/billing.md v1: the owner's routes. */
 export function billingRoutes(
   app: FastifyInstance,
-  { invoices, config }: { invoices: InvoiceService; config: Config },
+  {
+    invoices,
+    payments,
+    receipts,
+    config,
+  }: {
+    invoices: InvoiceService;
+    payments: PaymentService;
+    receipts: { prisma: PrismaClient; storage: ObjectStorage; pdf: PdfRenderer };
+    config: Config;
+  },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -64,4 +81,37 @@ export function billingRoutes(
   r.put('/api/settings/billing', { schema: { body: BillingSettingsSchema } }, (req) =>
     invoices.settings.put(req.body, actorOf(req, config)),
   );
+
+  r.get('/api/invoices/:id/payments', { schema: { params } }, (req) =>
+    payments.list(req.params.id),
+  );
+  r.post(
+    '/api/invoices/:id/payments',
+    { schema: { params, body: ManualPaymentSchema } },
+    async (req, reply) => {
+      const key = req.headers['idempotency-key'];
+      const res = await payments.recordManual(
+        req.params.id,
+        req.body,
+        typeof key === 'string' ? key : undefined,
+        actorOf(req, config),
+      );
+      return reply.code(res.status).send(res.body);
+    },
+  );
+  r.post(
+    '/api/payments/:id/refunds',
+    { schema: { params, body: RefundCreateSchema } },
+    async (req, reply) =>
+      reply.code(201).send(await payments.refund(req.params.id, req.body, actorOf(req, config))),
+  );
+  r.get('/api/payments/:id/receipt.pdf', { schema: { params } }, async (req, reply) => {
+    const { bytes, filename } = await receiptPdf(
+      receipts.prisma,
+      receipts.storage,
+      receipts.pdf,
+      req.params.id,
+    );
+    return sendPdf(reply, bytes, filename);
+  });
 }

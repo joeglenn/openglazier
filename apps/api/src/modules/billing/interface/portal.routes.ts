@@ -1,8 +1,10 @@
+import { PayInputSchema, PaymentPreviewInputSchema } from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Config } from '../../../config.js';
 import { originOf, sendPdf } from '../../sales/index.js';
+import type { PaymentService } from '../application/payments.js';
 import type { InvoicePortal } from '../application/portal.js';
 
 // Plain strings: a pattern here would make a malformed token a 400 instead of the same 404.
@@ -15,7 +17,7 @@ const writes = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 /** docs/contracts/billing.md v1, public routes: keyed by the invoice link's token, limited per client IP. */
 export function invoicePortalRoutes(
   app: FastifyInstance,
-  { portal, config }: { portal: InvoicePortal; config: Config },
+  { portal, payments, config }: { portal: InvoicePortal; payments: PaymentService; config: Config },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.get('/api/customer-invoices/:token', { config: reads, schema: { params } }, (req) =>
@@ -36,5 +38,15 @@ export function invoicePortalRoutes(
       const { bytes, filename } = await portal.receipt(req.params.token, req.params.paymentId);
       return sendPdf(reply, bytes, filename);
     },
+  );
+  r.post(
+    '/api/customer-invoices/:token/payment-preview',
+    { config: writes, schema: { params, body: PaymentPreviewInputSchema } },
+    (req) => payments.preview(req.params.token, req.body),
+  );
+  r.post(
+    '/api/customer-invoices/:token/pay',
+    { config: writes, schema: { params, body: PayInputSchema } },
+    (req) => payments.pay(req.params.token, req.body, originOf(req, config)),
   );
 }
