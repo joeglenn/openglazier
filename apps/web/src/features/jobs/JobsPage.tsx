@@ -1,13 +1,26 @@
-import { JOB_AUTO_STATUSES, type JobAutoStatus } from '@openglazier/contracts';
+import {
+  JOB_AUTO_STATUSES,
+  type CsvColumn,
+  type Job,
+  type JobAutoStatus,
+} from '@openglazier/contracts';
 import { Button, Group, Modal, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { applyFieldErrors } from '../../api/client.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { customerQuery, customersQuery } from '../crm/api.js';
 import { jobsApi, jobsQuery } from './api.js';
 import { AUTO_LABEL, StatusBadge } from './StatusBadge.js';
+
+const CSV: readonly CsvColumn<Job>[] = [
+  { header: 'Number', value: (j) => j.number },
+  { header: 'Customer', value: (j) => j.customerName },
+  { header: 'Title', value: (j) => j.title },
+  { header: 'Status', value: (j) => j.status.auto },
+];
 
 /** A new job for a customer (picked here when not given); opens the job. */
 export function NewJobModal({ customerId, onClose }: { customerId?: string; onClose: () => void }) {
@@ -120,6 +133,7 @@ export function JobsPage() {
           }}
           maw={200}
         />
+        <ExportCsvButton filename="jobs.csv" columns={CSV} rows={jobs} />
       </Group>
       {jobs.length === 0 ? (
         <Text c="dimmed">No jobs yet.</Text>

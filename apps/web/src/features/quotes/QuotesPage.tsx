@@ -1,16 +1,28 @@
 import {
   QuoteFlagSchema,
   QuoteStatusSchema,
+  type CsvColumn,
   type QuoteFlag,
   type QuoteStatus,
+  type QuoteSummary,
 } from '@openglazier/contracts';
 import { Group, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { formatMoney } from '../catalog/format.js';
 import { quotesQuery } from './api.js';
 import { QuoteBadges } from './badges.js';
+
+const CSV: readonly CsvColumn<QuoteSummary>[] = [
+  { header: 'Number', value: (q) => q.number },
+  { header: 'Customer', value: (q) => q.customerName },
+  { header: 'Job', value: (q) => q.jobTitle },
+  { header: 'Status', value: (q) => q.status },
+  { header: 'Flags', value: (q) => q.flags.join(' ') },
+  { header: 'Total', value: (q) => q.total },
+];
 
 export function QuotesPage() {
   const [status, setStatus] = useState<QuoteStatus | null>(null);
@@ -19,7 +31,7 @@ export function QuotesPage() {
   return (
     <Stack>
       <Title order={2}>Quotes</Title>
-      <Group>
+      <Group align="end">
         <Select
           label="Status"
           placeholder="Any"
@@ -45,6 +57,7 @@ export function QuotesPage() {
           }}
           w={220}
         />
+        <ExportCsvButton filename="quotes.csv" columns={CSV} rows={quotes} />
       </Group>
       {quotes.length === 0 ? (
         <Text c="dimmed">No quotes. Start one from a job.</Text>

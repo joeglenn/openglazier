@@ -1508,6 +1508,12 @@ Each page gets one `ExportCsvButton` beside its filters, with a column list mirr
 - [ ] **Step 4: Run it and see it pass.**
 - [ ] **Step 5: Gate, commit, push.** `feat(web): CSV export on every list (Task 13)`.
 
+#### Deviations (lane D, Tasks 11–13)
+
+- Task 11: `ReportTable` takes an optional `filename` and renders its own Export CSV button, and a column may carry `cell` (what the table shows) beside `value` (what the CSV gets), so links and `25.94%` show on screen while the CSV keeps raw values. Rate columns (`pctColumn`) hand the CSV `{ cents: bp }`, which `toCsv` prints as a plain decimal (`25.94`, `-0.05`), because a negative percentage as text would get the formula `'` prefix. `ExportCsvButton` takes an optional `name` (accessible name `Export CSV: <name>`) to tell several buttons on one page apart. The MSW mock answers the fixture for every `dateBy` (marked `shortcut:`), the customers report always (it has no period), and `assert-no-msw.mjs` also fails the build on `SYN-J1`, so the SYNTHETIC fixture can never reach `dist/`. The test files are `reporting-handlers.test.ts` (4) and `reports-csv.test.tsx` (3).
+- Task 12: the filter row sits inside each tab (above its tables), so the tab's own query error shows under the field it names; the default period is computed from the company's today (`companyQuery` time zone), not stored in the URL; `tab` is optional in the search so a plain `/reports` link needs none. Period presets live in `features/reports/period.ts` (+ test, 2). Table cells do not wrap (the table scrolls inside its container instead). `app.test.tsx` loses the "reports is coming in phase 10" case (no section reaches the placeholder now). `e2e/shower-extras.spec.ts` expects the BOM on the cut-list CSV. `reports.test.tsx` (4), `e2e/reports.spec.ts` (2 × desktop + phone) with MOCK screenshots of all six tabs.
+- Task 13: the book lines live in `PriceBooksPage.tsx` (its "Prices" table), so `RowsTable.tsx` is unchanged. `price-books.csv` exports every book (supplier, version, status, effective from, prices) and the aging export is the strip's five bucket totals. `list-exports.test.tsx` (9).
+
 ---
 
 ## Task 14: End-to-end on the real stack and the phase exit check

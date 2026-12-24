@@ -1,12 +1,28 @@
-import { PO_STATUSES, type PoStatus } from '@openglazier/contracts';
+import {
+  PO_STATUSES,
+  type CsvColumn,
+  type PoStatus,
+  type PurchaseOrderSummary,
+} from '@openglazier/contracts';
 import { Badge, Checkbox, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { suppliersQuery } from '../catalog/api.js';
 import { formatMoney } from '../catalog/format.js';
 import { purchaseOrdersQuery } from './api.js';
 import { PO_COLOR } from './PurchaseOrderPage.js';
+
+const CSV: readonly CsvColumn<PurchaseOrderSummary>[] = [
+  { header: 'Number', value: (p) => p.number },
+  { header: 'Supplier', value: (p) => p.supplierName },
+  { header: 'Job', value: (p) => p.jobNumber },
+  { header: 'Status', value: (p) => p.status },
+  { header: 'Overdue', value: (p) => p.overdue },
+  { header: 'Expected', value: (p) => p.expectedAt },
+  { header: 'Total', value: (p) => p.total },
+];
 
 export function PurchaseOrdersPage() {
   const [status, setStatus] = useState<PoStatus | null>(null);
@@ -46,6 +62,7 @@ export function PurchaseOrdersPage() {
             setOverdue(e.currentTarget.checked);
           }}
         />
+        <ExportCsvButton filename="purchase-orders.csv" columns={CSV} rows={pos} />
       </Group>
       {pos.length === 0 ? (
         <Text c="dimmed">No purchase orders. Start one from a job.</Text>

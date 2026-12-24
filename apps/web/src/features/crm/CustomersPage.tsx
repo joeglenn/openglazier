@@ -3,6 +3,7 @@ import {
   CustomerTypeSchema,
   ProvinceSchema,
   type Customer,
+  type CsvColumn,
 } from '@openglazier/contracts';
 import {
   Button,
@@ -23,9 +24,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { applyFieldErrors } from '../../api/client.js';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { crmApi, customersQuery, type CustomerBody } from './api.js';
 
 const TYPES = { residential: 'Residential', commercial: 'Commercial', builder: 'Builder' };
+const CSV: readonly CsvColumn<Customer>[] = [
+  { header: 'Name', value: (c) => c.name },
+  { header: 'Type', value: (c) => c.type },
+  { header: 'Phone', value: (c) => c.phone },
+  { header: 'Email', value: (c) => c.email },
+];
 
 /** Text inputs for nullable fields: '' is null. */
 export function nullable<T extends Record<string, unknown>>(
@@ -164,16 +172,25 @@ export function CustomersPage() {
           New customer
         </Button>
       </Group>
-      <TextInput
-        aria-label="Search customers"
-        placeholder="Search by name, email or phone"
-        data-hotkey-search
-        value={q}
-        onChange={(e) => {
-          setQ(e.currentTarget.value);
-        }}
-        maw={420}
-      />
+      <Group align="start">
+        <TextInput
+          aria-label="Search customers"
+          placeholder="Search by name, email or phone"
+          data-hotkey-search
+          value={q}
+          onChange={(e) => {
+            setQ(e.currentTarget.value);
+          }}
+          w={420}
+          maw="100%"
+        />
+        <Stack gap={4}>
+          <ExportCsvButton filename="customers.csv" columns={CSV} rows={customers} />
+          <Text size="xs" c="dimmed">
+            Shows up to 50; the Customers report exports all.
+          </Text>
+        </Stack>
+      </Group>
       {customers.length === 0 ? (
         <Text c="dimmed">No customers yet.</Text>
       ) : (

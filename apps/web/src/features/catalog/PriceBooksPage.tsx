@@ -11,11 +11,26 @@ import {
   Title,
 } from '@mantine/core';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import type { CsvColumn, PriceBookLineDto, PriceBookSummary } from '@openglazier/contracts';
 import { useState } from 'react';
 import { errorMessage } from '../../api/client.js';
 import { catalogApi, priceBookQuery, priceBooksQuery, suppliersQuery } from './api.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { lineLabel, priceLabel } from './format.js';
 import { useCatalogMutation } from './RowsTable.js';
+
+const LINES_CSV: readonly CsvColumn<PriceBookLineDto>[] = [
+  { header: 'Kind', value: (l) => l.targetKind },
+  { header: 'Key', value: (l) => l.targetKey },
+  { header: 'Item', value: (l) => lineLabel(l.targetKind, l.targetKey) },
+  { header: 'Cost', value: (l) => l.cost },
+  { header: 'Unit', value: (l) => l.unit },
+];
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 /** One supplier's price-book versions and the lines of the one picked (the active one first). */
 export function PriceBooksPage() {
@@ -31,6 +46,14 @@ export function PriceBooksPage() {
     versions[0]?.id;
   const book = useQuery({ ...priceBookQuery(bookId ?? ''), enabled: bookId !== undefined });
   const action = book.data?.status === 'active' ? 'retire' : 'restore';
+  const supplierName = (id: string) => suppliers.find((s) => s.id === id)?.name ?? '';
+  const booksCsv: readonly CsvColumn<PriceBookSummary>[] = [
+    { header: 'Supplier', value: (b) => supplierName(b.supplierId) },
+    { header: 'Version', value: (b) => b.version },
+    { header: 'Status', value: (b) => b.status },
+    { header: 'Effective from', value: (b) => b.effectiveFrom },
+    { header: 'Prices', value: (b) => b.lineCount },
+  ];
   // Fixed when the dialog opens, so the refetch after the change cannot flip its wording.
   const [confirm, setConfirm] = useState<typeof action | null>(null);
   const setBook = useCatalogMutation(
@@ -45,6 +68,14 @@ export function PriceBooksPage() {
   }
   return (
     <Stack>
+      <Group>
+        <ExportCsvButton
+          filename="price-books.csv"
+          columns={booksCsv}
+          rows={books}
+          name="Price books"
+        />
+      </Group>
       <Select
         label="Supplier"
         data={withBooks.map((s) => ({ value: s.id, label: s.name }))}
@@ -125,6 +156,14 @@ export function PriceBooksPage() {
               rounded {book.data.minBillable.roundUpToQuarter ? 'up' : 'to the nearest'} ¼ sq ft.
             </Text>
           )}
+          <Group>
+            <ExportCsvButton
+              filename={`price-book-${slug(supplierName(book.data.supplierId))}-v${String(book.data.version)}.csv`}
+              columns={LINES_CSV}
+              rows={book.data.lines}
+              name="Prices"
+            />
+          </Group>
           <Table.ScrollContainer minWidth={420}>
             <Table striped aria-label="Prices">
               <Table.Thead>

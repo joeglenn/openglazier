@@ -1,9 +1,11 @@
+import type { CsvColumn, DesignSummary } from '@openglazier/contracts';
 import { DESIGN_MODULES } from '@openglazier/core/design-modules';
 import { Money } from '@openglazier/core/units';
 import { Anchor, Button, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { designTemplatesQuery, designsQuery } from './api.js';
 
 /** Every module with a designer page, and its templates. */
@@ -28,6 +30,12 @@ const MODULE_NAMES = {
   'test-panel': 'Test panel',
 } as const;
 const updated = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+const CSV: readonly CsvColumn<DesignSummary>[] = [
+  { header: 'Name', value: (d) => d.name },
+  { header: 'Module', value: (d) => d.moduleId },
+  { header: 'Updated', value: (d) => d.updatedAt },
+  { header: 'Price', value: (d) => d.sell },
+];
 
 /** Saved designs, newest first, and a new design from a template. */
 export function DesignsPage() {
@@ -67,6 +75,7 @@ export function DesignsPage() {
         <Button component={Link} to="/designs/import-dxf" variant="default">
           Import a DXF
         </Button>
+        <ExportCsvButton filename="designs.csv" columns={CSV} rows={designs} />
       </Group>
       {designs.length === 0 ? (
         <Text c="dimmed">No saved designs yet.</Text>

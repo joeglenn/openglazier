@@ -1,11 +1,26 @@
-import { DiaryKindSchema, type DiaryKind } from '@openglazier/contracts';
+import {
+  DiaryKindSchema,
+  type CsvColumn,
+  type DiaryEntry,
+  type DiaryKind,
+} from '@openglazier/contracts';
 import { Group, List, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RouterAnchor } from '../../RouterAnchor.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { diarySearchQuery } from './api.js';
 import { Entry } from './Diary.js';
+
+const CSV: readonly CsvColumn<DiaryEntry>[] = [
+  { header: 'Job', value: (e) => e.jobNumber },
+  { header: 'Kind', value: (e) => e.kind },
+  { header: 'Created', value: (e) => e.createdAt },
+  { header: 'Body', value: (e) => e.body },
+  { header: 'Pinned', value: (e) => e.pinned },
+  { header: 'Tags', value: (e) => e.tags.join(' ') },
+];
 
 /** Searches every job's diary; each result links to its job. */
 export function DiarySearchPage() {
@@ -40,6 +55,7 @@ export function DiarySearchPage() {
           }}
           w={180}
         />
+        <ExportCsvButton filename="diary-search.csv" columns={CSV} rows={results} />
       </Group>
       {results.length === 0 ? (
         <Text c="dimmed">No matching entries.</Text>

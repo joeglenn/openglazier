@@ -3,6 +3,8 @@ import {
   INVOICE_KINDS,
   INVOICE_STATUSES,
   type AgingBucket,
+  type CsvColumn,
+  type Invoice,
   type InvoiceKind,
   type InvoiceStatus,
 } from '@openglazier/contracts';
@@ -23,6 +25,7 @@ import { useState } from 'react';
 import { RouterAnchor } from '../../RouterAnchor.js';
 import { STICKY_FIRST } from '../../sticky.js';
 import { formatMoney } from '../catalog/format.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { agingQuery, invoicesQuery } from './api.js';
 import { InvoiceBadges, KIND_LABEL, shortDate } from './InvoiceDocument.js';
 
@@ -33,6 +36,22 @@ const BUCKET: Readonly<Record<AgingBucket, string>> = {
   '61-90': '61–90 days',
   '91+': '91+ days',
 };
+
+const CSV: readonly CsvColumn<Invoice>[] = [
+  { header: 'Number', value: (i) => i.number },
+  { header: 'Kind', value: (i) => i.kind },
+  { header: 'Job', value: (i) => i.jobNumber },
+  { header: 'Customer', value: (i) => i.customerName },
+  { header: 'Status', value: (i) => i.status },
+  { header: 'Overdue', value: (i) => i.overdue },
+  { header: 'Due', value: (i) => i.dueOn },
+  { header: 'Total', value: (i) => i.totals.total },
+  { header: 'Balance', value: (i) => (i.kind === 'credit' ? null : i.balance) },
+];
+const AGING_CSV: readonly CsvColumn<readonly [AgingBucket, { cents: string }]>[] = [
+  { header: 'Bucket', value: ([b]) => b },
+  { header: 'Total', value: ([, total]) => total },
+];
 
 /** Receivables by days past due; a bucket is a toggle that filters the list. */
 function AgingSummary({
@@ -45,29 +64,39 @@ function AgingSummary({
   const { data: aging } = useQuery(agingQuery);
   if (!aging) return null;
   return (
-    <SimpleGrid cols={{ base: 2, sm: 5 }} spacing="xs" aria-label="Aging">
-      {AGING_BUCKETS.map((b) => (
-        <UnstyledButton
-          key={b}
-          aria-pressed={value === b}
-          onClick={() => {
-            onChange(value === b ? null : b);
-          }}
-          p="xs"
-          mih={44}
-          style={{
-            border: '1px solid var(--mantine-color-default-border)',
-            borderRadius: 'var(--mantine-radius-sm)',
-            background: value === b ? 'var(--mantine-color-default-hover)' : undefined,
-          }}
-        >
-          <Text size="sm" c="dimmed">
-            {BUCKET[b]}
-          </Text>
-          <Text fw={700}>{formatMoney(aging.totals[b])}</Text>
-        </UnstyledButton>
-      ))}
-    </SimpleGrid>
+    <>
+      <Group>
+        <ExportCsvButton
+          filename={`aging-${aging.asOf}.csv`}
+          columns={AGING_CSV}
+          rows={AGING_BUCKETS.map((b) => [b, aging.totals[b]] as const)}
+          name="Aging"
+        />
+      </Group>
+      <SimpleGrid cols={{ base: 2, sm: 5 }} spacing="xs" aria-label="Aging">
+        {AGING_BUCKETS.map((b) => (
+          <UnstyledButton
+            key={b}
+            aria-pressed={value === b}
+            onClick={() => {
+              onChange(value === b ? null : b);
+            }}
+            p="xs"
+            mih={44}
+            style={{
+              border: '1px solid var(--mantine-color-default-border)',
+              borderRadius: 'var(--mantine-radius-sm)',
+              background: value === b ? 'var(--mantine-color-default-hover)' : undefined,
+            }}
+          >
+            <Text size="sm" c="dimmed">
+              {BUCKET[b]}
+            </Text>
+            <Text fw={700}>{formatMoney(aging.totals[b])}</Text>
+          </UnstyledButton>
+        ))}
+      </SimpleGrid>
+    </>
   );
 }
 
@@ -125,6 +154,7 @@ export function InvoicesPage() {
             setKind(e.currentTarget.value as InvoiceKind | '');
           }}
         />
+        <ExportCsvButton filename="invoices.csv" columns={CSV} rows={shown} name="Invoices" />
       </Group>
       {bucket !== null && (
         <Button

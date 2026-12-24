@@ -1,6 +1,7 @@
 import {
   LeadInputSchema,
   LeadStatusSchema,
+  type CsvColumn,
   type Lead,
   type LeadStatus,
 } from '@openglazier/contracts';
@@ -23,11 +24,23 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { applyFieldErrors } from '../../api/client.js';
+import { ExportCsvButton } from '../reports/ExportCsvButton.js';
 import { crmApi, customersQuery, leadsQuery, type LeadBody } from './api.js';
 import { nullable } from './CustomersPage.js';
 
 const SOURCES = { walk_in: 'Walk-in', phone: 'Phone', email: 'Email', web_form: 'Web form' };
 const day = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium' });
+const CSV: readonly CsvColumn<Lead>[] = [
+  { header: 'Name', value: (l) => l.name },
+  { header: 'Phone', value: (l) => l.phone },
+  { header: 'Email', value: (l) => l.email },
+  { header: 'Job type', value: (l) => l.jobType },
+  { header: 'Rough size', value: (l) => l.roughSize },
+  { header: 'Photos', value: (l) => l.photos.length },
+  { header: 'Source', value: (l) => l.source },
+  { header: 'Received', value: (l) => l.createdAt },
+  { header: 'Status', value: (l) => l.status },
+];
 
 function NewLeadModal({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -178,6 +191,9 @@ export function LeadsPage() {
         ]}
         maw={480}
       />
+      <Group>
+        <ExportCsvButton filename="leads.csv" columns={CSV} rows={leads} />
+      </Group>
       {leads.length === 0 ? (
         <Text c="dimmed">No leads.</Text>
       ) : (
