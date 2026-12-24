@@ -119,7 +119,6 @@ jobs:
           sc -s bash infra/scripts/*.sh
 
       - name: Image tests
-        if: hashFiles('apps/api/vitest.image.config.ts') != ''
         run: pnpm --filter @openglazier/api test:image
         env:
           OG_IMAGE: og:ci

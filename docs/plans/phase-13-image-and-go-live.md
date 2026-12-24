@@ -1513,6 +1513,18 @@ it('--memory 3g: 30 PDF renders + 30 design solves keep memory.peak < 2.5 GiB; i
 - [ ] **Step 4: Run** the same command and the gate. Expected: PASS (IPv6 may be a reported skip). Record memory and size under Deviations. Then `docker ps -a --filter name=og-it- -q` and `docker volume ls --filter name=og-it- -q` are both empty.
 - [ ] **Step 5: Commit:** `git add apps/api && git commit -m "test(image): first boot, recreate, secrets, lock, HTTPS, upgrade/rollback, restore, import, size, memory (Task 10)"`
 
+**Deviations (as built):**
+
+- The harness, the fixtures, `vitest.image.config.ts` and `test:image` came with Task 13 (`host.test.ts` needs them). The config is a plain object, so `apps/api` declares no `vitest`/`vite` dependency (dependency-cruiser's `no-undeclared-deps`). It lists vite's default conditions next to `@openglazier/source`.
+- Harness interface additions: `Instance.exitCode` (null while it runs; the status once it stopped by itself), `attach(name)`, `waitFor(name)`, `volume()`, `onVolume(vol, script)` (a root shell in the image itself, so no `debian:trixie-slim` pull), `sql(i, q)`, `exec`/`must`, `cleanup()` (removes everything named `og-it-<pid>-…` and the `og-it-<pid>:*` images), and `REPO`/`PREFIX`. `owner()` returns `{ email, password, totpSecret, session, login(on?) }`, so the same owner logs in on a restored copy. Its TOTP codes wait for a step nobody used, because a code is accepted only once.
+- Instances publish `127.0.0.1::80` (and `::443`) on ports Docker picks, not fixed `186xx` ports, so parallel runs on the shared daemon cannot collide. They run with `--health-interval 2s`.
+- The image prints nothing at initdb. So the crash test kills the container when `docker exec … test -d /data/pgdata.init` first succeeds, asserts that the kill left `pgdata.init/` and no `pgdata/`, and then boots again.
+- `https.test.ts` joins the instance to the public-range network only while a stranger's request runs. Docker republishes the ports on `network connect`, and the host's requests then arrive from that network's public gateway, which would turn the loopback checks into 308s. HTTPS from the host uses `curl --resolve`; the public client is `node` in the image itself. IPv6 ran on the dev box (no skip).
+- RF 5's failed dump uses a 64 KiB tmpfs over `/data/backups` (a full disk). A read-only mount would make `init-data` fail first, before `og-migrate` runs.
+- The memory burst prices 30 SAMPLE shower designs (`seed-sample`): 30 `POST /api/designs/:id/solve` plus 30 `GET /api/designs/:id/install-sheet.pdf`, all at once.
+- **Measured on the dev box** (`OG_IMAGE=og-p13-lanec:dev`, all 25 tests in about 400 s, nothing `og-it-*` left afterwards): size **848 MB** (budget 900); under `--memory 3g`, **memory.peak 548–552 MiB** after the burst (budget 2.5 GiB; the 60 requests took about 0.36 s); **idle memory.current 402 MiB** 60 s later (budget 1 GiB); the app's `oom_score_adj` is 500.
+- No product code needed a fix beyond Task 13's Caddyfile `Cache-Control` line.
+
 ### Task 11: The e2e-real suite against the image, and the save p95
 
 **Files:**
