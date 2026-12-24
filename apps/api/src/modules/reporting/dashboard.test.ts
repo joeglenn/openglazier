@@ -139,4 +139,28 @@ describe('dashboard', () => {
     const s = await api.get<DashboardSettings>('/api/settings/dashboard');
     expect([s.order[0], s.order.length, s.hidden]).toEqual(['tasks-due', 8, []]);
   });
+
+  it('low stock lists items at or below their reorder point, worst first; never one without a point (Review Focus 9)', async () => {
+    // SYNTHETIC counts.
+    const mk = (sku: string, onHand: number, reorderPoint: number | null) =>
+      db.prisma.hardwareItem.create({
+        data: { sku, name: 'SYNTHETIC part', onHand, reorderPoint },
+      });
+    await mk('SYN-L1', 1, 2);
+    await mk('SYN-L2', 2, 2);
+    await mk('SYN-L3', -1, 0);
+    await mk('SYN-L4', 3, 2);
+    await mk('SYN-L5', 0, null);
+    const low = await card('low-stock');
+    expect(low.items.map((i) => [i.kind, i.label, i.sub, i.since, i.href])).toEqual([
+      ['hardware', 'SYN-L1 · SYNTHETIC part', 'On hand 1 · reorder at 2', null, '/catalog'],
+      ['hardware', 'SYN-L3 · SYNTHETIC part', 'On hand -1 · reorder at 0', null, '/catalog'],
+      ['hardware', 'SYN-L2 · SYNTHETIC part', 'On hand 2 · reorder at 2', null, '/catalog'],
+    ]);
+    expect([low.title, low.count]).toEqual(['Low stock', 3]);
+    await api.put('/api/settings/dashboard', { order: [], hidden: ['low-stock'] });
+    expect(
+      (await api.get<Dashboard>('/api/dashboard')).cards.some((c) => c.id === 'low-stock'),
+    ).toBe(false);
+  });
 });

@@ -10,7 +10,7 @@ import {
   type JobProgress,
 } from '@openglazier/contracts';
 import type { PrismaClient } from '@prisma/client';
-import { overduePurchaseOrders } from '../procurement/index.js';
+import { lowStock, overduePurchaseOrders } from '../procurement/index.js';
 import { companyToday } from '../../shared/today.js';
 import { dueTasks, jobProgress, type QuoteService } from '../sales/index.js';
 
@@ -125,11 +125,12 @@ export function createDashboardService({
     async get() {
       const { order, hidden } = await settings();
       const today = await companyToday(prisma, clock());
-      const [jobs, quoteItems, pos, tasks] = await Promise.all([
+      const [jobs, quoteItems, pos, tasks, low] = await Promise.all([
         jobCards(),
         followUps(),
         overduePurchaseOrders(prisma, today),
         dueTasks(prisma, today),
+        lowStock(prisma),
       ]);
       const jobNumbers = new Map(
         (
@@ -160,8 +161,15 @@ export function createDashboardService({
           sub: jobNumbers.get(x.jobId) ?? '',
           since: x.dueOn,
           href: `/jobs/${x.jobId}`,
-        })), // TODO(Task 9)
-        'low-stock': [],
+        })),
+        'low-stock': low.map((h) => ({
+          kind: 'hardware',
+          id: h.id,
+          label: `${h.sku} · ${h.name}`,
+          sub: `On hand ${String(h.onHand)} · reorder at ${String(h.reorderPoint ?? 0)}`,
+          since: null,
+          href: '/catalog',
+        })),
       };
       const groups = new Map<string, number>();
       for (const p of pos) groups.set(p.supplierName, (groups.get(p.supplierName) ?? 0) + 1);
@@ -172,7 +180,11 @@ export function createDashboardService({
             id,
             title: TITLES[id],
             count: items[id].length,
-            items: items[id].toSorted(bySince).slice(0, MAX_ITEMS),
+            // Low stock keeps its worst-first order.
+            items: (id === 'low-stock' ? items[id] : items[id].toSorted(bySince)).slice(
+              0,
+              MAX_ITEMS,
+            ),
             ...(id === 'overdue-pos'
               ? { groups: [...groups].map(([label, count]) => ({ label, count })) }
               : {}),

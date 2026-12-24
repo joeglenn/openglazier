@@ -8,7 +8,7 @@ export {
   type PurchaseOrderService,
 } from './application/purchase-orders.js';
 export { createReworkService, type ReworkService } from './application/reworks.js';
-export { createStockService, type StockService } from './application/stock.js';
+export { createStockService, lowStock, type StockService } from './application/stock.js';
 export { procurementRoutes } from './interface/routes.js';
 
 /** Sent, not fully received, expected before `today` (`YYYY-MM-DD`, the company's date). */

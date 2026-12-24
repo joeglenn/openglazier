@@ -64,3 +64,16 @@ export function createStockService({
       ),
   };
 }
+
+/** Items at or below their reorder point (a null point never), fewest-above-reorder first. */
+export async function lowStock(db: Tx | PrismaClient) {
+  const rows = await db.hardwareItem.findMany({
+    where: { onHand: { lte: db.hardwareItem.fields.reorderPoint } },
+    select: { id: true, sku: true, name: true, onHand: true, reorderPoint: true },
+  });
+  return rows.toSorted(
+    (a, b) =>
+      a.onHand - (a.reorderPoint ?? 0) - (b.onHand - (b.reorderPoint ?? 0)) ||
+      a.sku.localeCompare(b.sku),
+  );
+}
