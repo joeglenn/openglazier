@@ -1,5 +1,6 @@
+import { Money } from '@openglazier/core/units';
 import { describe, expect, it } from 'vitest';
-import { accountantCsv } from './accountant.js';
+import { accountantCsv, accountantHtml } from './accountant.js';
 import { Q1_EXPORT } from './accountant.fixture.test-support.js';
 
 const lines = (s: string) =>
@@ -67,5 +68,52 @@ describe('accountantCsv (SYNTHETIC Q1 2027)', () => {
     expect(lines(accountantCsv(owing, 'aging.csv'))[1]).toBe(
       'INV-000001,SYNTHETIC Customer A,2026-12-15,2026-12-15,Credit owing,-5.00',
     );
+  });
+});
+
+const BRAND = {
+  name: 'SYNTHETIC Glass Co',
+  address: null,
+  phone: null,
+  email: null,
+  gstNumber: '123456789RT0001',
+  logoDataUrl: null,
+  timezone: 'America/Regina',
+};
+
+describe('accountantHtml', () => {
+  it('prints every section, the suggested lines and the ties', () => {
+    const html = accountantHtml(BRAND, Q1_EXPORT);
+    for (const h of [
+      'GST/HST summary',
+      'Ties to the ledger',
+      'Invoices',
+      'Credit notes',
+      'Payments and refunds',
+      'Receivables aging on',
+      'Suggested line 101',
+      'have your accountant confirm',
+    ])
+      expect(html).toContain(h);
+    for (const n of [150623n, -85811n, 62812n, 7173n, 4086n, 3087n, 49625n])
+      expect(html).toContain(Money.cents(n).format());
+    expect(html).toContain(
+      'Opening receivables $753.11 + documents $648.12 − payments $904.98 = closing receivables $496.25',
+    );
+    expect(html).not.toContain('DOES NOT TIE');
+    expect(html).toContain('=HYPERLINK(&quot;http://example.com&quot;)');
+    expect(html).not.toContain('<script');
+  });
+
+  it('says so when a tie fails, and shows the roll-forward as unequal', () => {
+    const bad = { ...Q1_EXPORT, ties: { ...Q1_EXPORT.ties, rollForward: false } };
+    const html = accountantHtml(BRAND, bad);
+    expect(html).toContain('DOES NOT TIE: do not file from this export');
+    expect(html).toContain('≠ closing receivables');
+  });
+
+  it('an empty list says so', () => {
+    const none = { ...Q1_EXPORT, creditNotes: { ...Q1_EXPORT.creditNotes, rows: [] } };
+    expect(accountantHtml(BRAND, none)).toContain('None in this period.');
   });
 });

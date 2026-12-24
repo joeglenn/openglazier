@@ -1,4 +1,4 @@
-export { accountantCsv } from './accountant.js';
+export { accountantCsv, accountantHtml } from './accountant.js';
 export { esc } from './escape.js';
 export { installSheetHtml } from './install-sheet.js';
 export { invoiceHtml } from './invoice.js';
