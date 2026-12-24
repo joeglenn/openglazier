@@ -31,9 +31,10 @@ const SOURCE: Readonly<Record<string, string>> = {
   phone: 'Phone',
   email: 'Email',
   web_form: 'Web form',
-  none: 'None recorded',
+  none: 'None',
 };
-const title = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replaceAll('_', ' ');
+const title = (code: string) =>
+  code.charAt(0).toUpperCase() + code.slice(1).toLowerCase().replaceAll('_', ' ');
 const num = <T,>(header: string, value: (r: T) => CsvValue): ReportColumn<T> => ({
   header,
   numeric: true,

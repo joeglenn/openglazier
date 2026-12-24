@@ -153,9 +153,9 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 - **Scope:** Q16, S10, O8, P1, P2, P4, P5, P6, P7 (CSV export), P8 (report filters).
 - **Plan:** [`plans/phase-10-reporting.md`](plans/phase-10-reporting.md) (5 h): six read-only reports on one Reports page (job profit estimated vs actual by job, type, customer and source; quotes win/loss, turnaround, forecast and seasonality; a 13-week cash-flow forecast; customers; suppliers with reworks; visit time and reschedules), report filters by period and status date, and CSV export of every report and list through one shared `toCsv` with a formula-injection guard. Migration `0011_reporting` (report views + `visits.reschedule_count`).
 - **Exit criteria:**
-  - A seeded dataset gives the known numbers in every view (the SYNTHETIC Q1 2025 dataset with hand-computed answers in the plan).
-  - Every report and list exports to CSV.
-  - Gate green.
+  - ✅ A seeded dataset gives the known numbers in every view (the SYNTHETIC Q1 2025 dataset with hand-computed answers in the plan): `reporting/reports.test.ts` (each report equals `SYNTHETIC_REPORTS` in `America/Regina`) and `e2e-real/phase10.spec.ts` (`seed-report-fixture` run twice, the same answers through Caddy on an `America/Edmonton` instance, local-day period edges, the numbers on every tab, no sideways scroll at 390 px).
+  - ✅ Every report and list exports to CSV: `reports-csv.test.tsx`, `list-exports.test.tsx` (every list page), `e2e/reports.spec.ts`; on the real stack the Jobs, Quotes, Months, Cash flow, Suppliers and Visits files match their tables, the Quotes file defuses SYN-Q4's formula, and the customers list file has its BOM and header (`e2e-real/phase10.spec.ts`).
+  - ✅ Gate green (Task 14: gate, `test:pdf`, `e2e:docker` incl. dark mode on every Reports tab, `e2e:real`).
 
 ## Phase 11: Accountant export and stock
 

@@ -21,7 +21,7 @@ export default defineConfig({
       : [
           {
             name: 'desktop',
-            testIgnore: ['phase8.spec.ts', 'phase9-no-smtp.spec.ts'],
+            testIgnore: ['phase8.spec.ts', 'phase9-no-smtp.spec.ts', 'phase10.spec.ts'],
             use: desktop,
           },
           {
@@ -41,5 +41,7 @@ export default defineConfig({
               },
             },
           },
+          // Last: the SYNTHETIC report fixture would show in the earlier specs' dashboards and aging.
+          { name: 'reports', testMatch: 'phase10.spec.ts', dependencies: ['phone'], use: desktop },
         ],
 });

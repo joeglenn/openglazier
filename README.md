@@ -18,7 +18,7 @@ send quotes the customer accepts online, order the glass, and run the job — on
 </div>
 
 > [!WARNING]
-> **Early development — not ready for real jobs yet.** Phases 0–9 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone, and **card payments have never run against Stripe**: no Stripe keys exist yet, so they are tested only against a fake gateway); reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+> **Early development — not ready for real jobs yet.** Phases 0–10 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone, and **card payments have never run against Stripe**: no Stripe keys exist yet, so they are tested only against a fake gateway); the accountant export is still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
 
 ---
 
@@ -95,9 +95,15 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 - ✅ Real email through any SMTP provider (tested against a local SMTP catcher): quotes, invoices, receipts, reminders and appointments, each logged on the job; failures are pinned in the diary, and with no SMTP set up nothing is sent and the app says so. Optional Twilio SMS and "On my way" texts (tested against a fake; never sent through Twilio).
 - ✅ Quote follow-ups and payment reminders from one sweep that sends each reminder **once**, even after a database restore; customers can opt out.
 
+### 📊 Reports and CSV export
+
+- ✅ Job profit, quoted vs actual (glass, hardware, labour, other), by job, job type, customer and lead source, for any period by accepted, installed, invoiced or paid date.
+- ✅ Quote win/loss, turnaround, a revenue forecast and month-by-month seasonality; a 13-week cash-flow forecast; customer lifetime value and payment habits; supplier on-time rate, lead times and reworks; booked vs logged visit time and reschedules.
+- ✅ Every report and list exports to CSV that opens safely in a spreadsheet (text that looks like a formula is defused).
+
 ### 🚧 Still to come
 
-Reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
+Accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
 
 ## Screenshots
 
@@ -139,7 +145,7 @@ packages/
 ## Quality
 
 - TypeScript strict everywhere, `typescript-eslint` strictTypeChecked, layering enforced by dependency-cruiser.
-- **~2,050 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
+- **~2,230 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
 - **Browser e2e** against a mock API and a **real-stack e2e** (Postgres + api + Caddy + Chromium + a local SMTP catcher) — both in CI on every push.
 - Pinned golden hashes for every design template, checked in Chromium, Firefox and WebKit.
 

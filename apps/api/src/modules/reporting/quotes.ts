@@ -62,6 +62,9 @@ export function createQuoteReport({ prisma }: { prisma: PrismaClient }) {
         prisma.$queryRaw<{ on: Date; amount_cents: bigint; surcharge_cents: bigint }[]>`
           SELECT "on", amount_cents, surcharge_cents FROM v_billing_payments
           WHERE "on" BETWEEN ${q.from}::date AND ${q.to}::date`,
+        // shortcut: backlog and pipeline use today's billing and statuses cut at the period's end, so a
+        // past period's forecast moves once its jobs are invoiced or its quotes settle; exact for a
+        // period ending today (the default). Upgrade with as-of subqueries if past forecasts matter.
         prisma.$queryRaw<{ quoted_sell_cents: bigint; billed_subtotal_cents: bigint }[]>`
           SELECT quoted_sell_cents, billed_subtotal_cents FROM v_report_jobs
           WHERE accepted_at < ${p.end} AND closed_at IS NULL`,

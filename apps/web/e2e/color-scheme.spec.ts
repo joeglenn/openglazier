@@ -139,6 +139,14 @@ for (const scheme of ['dark', 'light'] as const) {
       await expectScheme(page, scheme, 'shower-plan');
     });
 
+    test('the Reports page, every tab', async ({ page }) => {
+      for (const tab of ['jobs', 'quotes', 'cash-flow', 'customers', 'suppliers', 'visits']) {
+        await page.goto(`/reports?tab=${tab}&from=2025-01-01&to=2025-03-31&asOf=2025-03-31`);
+        await expect(page.getByRole('tabpanel')).toContainText('SYN');
+        await expectScheme(page, scheme, `reports-${tab}`);
+      }
+    });
+
     test('quote editor and the customer portal', async ({ page, context }) => {
       await page.goto('/');
       await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible(); // the mock worker is up

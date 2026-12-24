@@ -1529,6 +1529,15 @@ Each page gets one `ExportCsvButton` beside its filters, with a column list mirr
 - [ ] **Step 4: Tick the roadmap's Phase 10 exit criteria** with the test names, update the README (Reports ✅, CSV export ✅, test counts), run `ponytail:ponytail-audit` on `modules/reporting`, `packages/pricing/src/reports.ts` and `features/reports`, and fix its Must/Should findings.
 - [ ] **Step 5: Commit, push.** `test(e2e): phase 10 on the real stack (Task 14)`.
 
+#### Deviations (Task 14)
+
+- The api and the mock agreed: on the real stack every report equals `SYNTHETIC_REPORTS` as written (`America/Edmonton` instance), so no expected value and no mock answer changed. The period edges were also queried directly: `jobs?from=2025-01-01&to=2025-01-10` is SYN-J1 only, SYN-Q4 is in January's quotes and not February's.
+- `phase10.spec.ts` runs in its own Playwright project `reports`, after `phone`, so the fixture (an overdue SYN-INV4, opted-out customers) never shows in the earlier specs' dashboards and aging. The 390 px check sets the viewport in that project instead of adding a phone project.
+- The CSV check is generic: for Jobs, Quotes, Months, Cash flow, Suppliers and Visits, the downloaded file has the table's header and row count, and every numeric cell equals the screen's once `$`, `,`, `%` are dropped, `—` is empty and the screen's minus sign `−` is `-`.
+- Fixed (Task 12): the Type and Kind columns showed lowercase codes (`commercial`, `prospect`, `install`) because `title()` only lowercased the tail; it now capitalises the first letter. Jobs and Quotes rows said `None recorded` for a job without a lead while the By source rows (from the api) said `None`; both say `None` now.
+- Dark mode on the Reports page (lane D had not checked it): `e2e/color-scheme.spec.ts` runs its AA contrast and light-box audit on all six tabs, dark and light, desktop and phone. It passed with no change.
+- Audit (Step 4): the forecast's backlog and pipeline read today's billing and quote statuses cut at the period's end, so a past period's forecast moves once its jobs are invoiced or its quotes settle. Exact for a period ending today (the page's default); marked `shortcut:` in `reporting/quotes.ts` rather than adding as-of subqueries.
+
 ## Phase exit
 
 - A seeded dataset gives the known numbers in every view: `reporting/reports.test.ts` (each report `toEqual(SYNTHETIC_REPORTS.*)` on Testcontainers Postgres in `America/Regina`), `e2e-real/phase10.spec.ts` (the same answers through Caddy on an `America/Edmonton` instance), `phase10.test.ts` (the hand totals add up).
