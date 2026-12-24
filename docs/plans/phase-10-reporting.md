@@ -1432,6 +1432,15 @@ describe('GET /reports/visits', () => {
 - [ ] **Step 4: Run it and see it pass** (2 tests).
 - [ ] **Step 5: Gate, commit, push.** `feat(reporting): supplier and visit reports (Task 10)`.
 
+#### Deviations (lanes B and C, Tasks 6–10)
+
+- Every report equals `SYNTHETIC_REPORTS` as written: no expected value changed.
+- Task 6: the split is taken from `designLine`'s one `compareVendors` costing, which already merges the glass supplier's book with the hardware books, so `costByKind.hardware` is the hardware books' price. The reschedule test lives in `scheduling/visits.test.ts` (it has the booking helpers; one test, counts `0, 0, 1, 2`), so `freeze.test.ts` has the other two. `routes.ts` gained its `reports` deps in Task 7, when the first report needed it. `reporting/fixture.ts` now imports `daysBetween` from `@openglazier/pricing` instead of its own copy.
+- Task 7: the source label for `none` is `None` (as `SYNTHETIC_REPORTS` and the Task 2 deviation say), not `None recorded`. A job's row counts toward `marginJobs` exactly when its own `actual.marginBp` is set (something received or logged, and invoiced > 0). `createJobReport` and `createQuoteReport` take `{ prisma }` only (they need no clock). Report rows share `reporting/rows.ts` (`$`, `bp`, `localDate`, `ymd`, `groupBy`, `SOURCE_LABELS`).
+- Task 8: a sent quote whose status went back to `DRAFT` (being revised) counts as open. The months' `won` reads quotes with status `ACCEPTED` whose acceptance falls in the period. The open pipeline is every sent or viewed quote sent before the period's end, not only those sent in the period.
+- Task 9: an accepted item's quote number comes from the latest acceptance on an `ACCEPTED` quote (the same order as `v_report_jobs`); its remainder subtracts the job's issued non-credit invoices read from `invoices` by job id rather than `v_billing_documents` by job number. A customer's paid invoices count only invoices with at least one payment (one cleared by credit notes alone has no payment date to judge); one with no due date is never on time.
+- Task 10: on-time rate's denominator is the received POs that have an expected date.
+
 ---
 
 ## Lane D: web

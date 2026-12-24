@@ -114,7 +114,7 @@ export function createQuoteReport({ prisma }: { prisma: PrismaClient }) {
         };
       };
       const groups = (key: (r: Row) => string, label: (r: Row) => string) =>
-        [...groupBy(rows, key, label)].map(([k, g]) => outcome(k, g.label, g.rows)).sort(byLabel);
+        [...groupBy(rows, key, label)].map(([k, g]) => outcome(k, g.head, g.rows)).sort(byLabel);
       const summary = outcome('total', 'Total', rows);
 
       const months: string[] = [];

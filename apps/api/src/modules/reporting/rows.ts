@@ -19,15 +19,15 @@ export const SOURCE_LABELS: Record<LeadSource | 'none', string> = {
   none: 'None',
 };
 
-/** Rows grouped by `key`, in first-seen order, each group labelled by its first row. */
-export function groupBy<T>(
+/** Rows grouped by `key`, in first-seen order, each with `head` taken from its first row. */
+export function groupBy<T, H>(
   rows: readonly T[],
   key: (r: T) => string,
-  label: (r: T) => string,
-): Map<string, { label: string; rows: T[] }> {
-  const out = new Map<string, { label: string; rows: T[] }>();
+  head: (r: T) => H,
+): Map<string, { head: H; rows: T[] }> {
+  const out = new Map<string, { head: H; rows: T[] }>();
   for (const r of rows) {
-    const g = out.get(key(r)) ?? { label: label(r), rows: [] };
+    const g = out.get(key(r)) ?? { head: head(r), rows: [] };
     g.rows.push(r);
     out.set(key(r), g);
   }

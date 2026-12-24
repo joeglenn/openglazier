@@ -2,7 +2,7 @@ import type { CustomerReport, CustomerType } from '@openglazier/contracts';
 import { daysBetween, lowerMedian, ratioBp } from '@openglazier/pricing';
 import type { PrismaClient } from '@prisma/client';
 import { companyZone } from '../scheduling/index.js';
-import { $, bp, localDate, ymd } from './rows.js';
+import { $, bp, groupBy, localDate, ymd } from './rows.js';
 
 interface CustomerRow {
   customer_id: string;
@@ -58,8 +58,13 @@ export function createCustomerReport({
           WHERE b.issued_at IS NOT NULL`,
       ]);
 
+      const byCustomer = groupBy(
+        invoices,
+        (i) => i.customer_id,
+        () => null,
+      );
       const rows = customers.map((c) => {
-        const mine = invoices.filter((i) => i.customer_id === c.customer_id);
+        const mine = byCustomer.get(c.customer_id)?.rows ?? [];
         const bills = mine.filter((i) => i.kind !== 'credit');
         const balanceOf = (i: InvoiceRow) => i.total - i.paid - i.credited;
         const overdue = bills.filter(

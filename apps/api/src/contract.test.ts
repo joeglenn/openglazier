@@ -168,6 +168,8 @@ import {
   QuoteReportSchema,
   CashFlowSchema,
   CustomerReportSchema,
+  SupplierReportSchema,
+  VisitReportSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -3067,6 +3069,22 @@ describe('auth-setup contract v1.3', () => {
       );
       const cr = await ok({ url: '/api/reports/customers', auth }, 200, CustomerReportSchema);
       expect(cr.customers.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('suppliers and visits', async () => {
+      const s = await ok(
+        { url: `/api/reports/suppliers?${period}`, auth },
+        200,
+        SupplierReportSchema,
+      );
+      expect(s.suppliers.map((x) => x.name)).toEqual([
+        'SYNTHETIC Glass Co',
+        'SYNTHETIC Hardware Supply',
+      ]);
+      await problem({ url: '/api/reports/suppliers?from=x&to=y', auth }, 400, 'VALIDATION_FAILED');
+      const v = await ok({ url: `/api/reports/visits?${period}`, auth }, 200, VisitReportSchema);
+      expect(v.totals.visits).toBe(2);
+      await problem({ url: '/api/reports/visits', auth }, 400, 'VALIDATION_FAILED');
     });
   });
 

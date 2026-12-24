@@ -5,6 +5,8 @@ import {
   type CustomerReport,
   type JobReport,
   type QuoteReport,
+  type SupplierReport,
+  type VisitReport,
 } from '@openglazier/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
@@ -119,5 +121,24 @@ describe('GET /reports/customers', () => {
   it('gives the known rows (exit criterion)', async () => {
     const r = await api.get<CustomerReport>('/api/reports/customers');
     expect(r.customers.filter((c) => c.name.startsWith('SYNTHETIC '))).toEqual(X.customers);
+  });
+});
+
+describe('GET /reports/suppliers', () => {
+  it('gives the known rows; the 23:30 receipt is on time (exit criterion, Review Focus 1)', async () => {
+    expect(await api.get<SupplierReport>(`/api/reports/suppliers?${period}`)).toEqual(X.suppliers);
+  });
+});
+
+describe('GET /reports/visits', () => {
+  it('gives the known numbers; the cancelled visit is absent (exit criterion)', async () => {
+    expect(await api.get<VisitReport>(`/api/reports/visits?${period}`)).toEqual(X.visits);
+  });
+
+  it('400 on a malformed date names that field (Review Focus 10)', async () => {
+    expect(await errorPaths('/api/reports/visits?from=2025-01-01&to=2025-13-01')).toEqual([
+      400,
+      ['to'],
+    ]);
   });
 });

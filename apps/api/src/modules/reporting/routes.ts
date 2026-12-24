@@ -10,6 +10,8 @@ import type { createCashFlowReport } from './cash-flow.js';
 import type { createCustomerReport } from './customers.js';
 import type { createJobReport } from './jobs.js';
 import type { createQuoteReport } from './quotes.js';
+import type { createSupplierReport } from './suppliers.js';
+import type { createVisitReport } from './visits.js';
 import type { DashboardService } from './service.js';
 
 /** The Phase 10 reports (reporting.md v1.1), one read-only service each. */
@@ -18,6 +20,8 @@ export interface ReportServices {
   quotes: ReturnType<typeof createQuoteReport>;
   cashFlow: ReturnType<typeof createCashFlowReport>;
   customers: ReturnType<typeof createCustomerReport>;
+  suppliers: ReturnType<typeof createSupplierReport>;
+  visits: ReturnType<typeof createVisitReport>;
 }
 
 /** docs/contracts/reporting.md v1.2. */
@@ -42,4 +46,10 @@ export function reportingRoutes(
     reports.cashFlow.get(req.query),
   );
   r.get('/api/reports/customers', () => reports.customers.get());
+  r.get('/api/reports/suppliers', { schema: { querystring: ReportPeriodSchema } }, (req) =>
+    reports.suppliers.get(req.query),
+  );
+  r.get('/api/reports/visits', { schema: { querystring: ReportPeriodSchema } }, (req) =>
+    reports.visits.get(req.query),
+  );
 }

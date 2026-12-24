@@ -145,7 +145,7 @@ export function createJobReport({ prisma }: { prisma: PrismaClient }) {
             (j) => label(j.r),
           ),
         ]
-          .map(([k, g]) => group(k, g.label, g.rows))
+          .map(([k, g]) => group(k, g.head, g.rows))
           .sort(byLabel);
 
       return {
