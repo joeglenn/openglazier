@@ -35,6 +35,9 @@ describe('maskRepository', () => {
       's3:https://s3.example.com/bucket',
     );
     expect(maskRepository('/srv/restic-repo')).toBe('/srv/restic-repo');
+    expect(maskRepository('rest:https://u:pa/ss@backup.example.com/r')).toBe(
+      'rest:https://***@backup.example.com/r',
+    );
   });
 });
 

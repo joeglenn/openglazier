@@ -11,7 +11,7 @@ const FOUR_HOURS_MS = 4 * 3600 * 1000;
 
 /** `s3:https://key:secret@host/b` → `s3:https://***@host/b` (docs/contracts/ops.md). */
 export function maskRepository(repo: string): string {
-  return repo.replace(/\/\/[^/@\s]+@/, '//***@');
+  return repo.replace(/\/\/[^@]+@/, '//***@'); // up to the first @, so an unescaped / in a password stays hidden
 }
 
 const iso = (s: string | undefined): string | null => {

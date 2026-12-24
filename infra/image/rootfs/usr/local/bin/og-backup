@@ -16,7 +16,7 @@ echo "og-backup: dumped $(basename "$f")"
 # shellcheck disable=SC2012 # the names are ours: nightly-<UTC>.dump, no spaces
 ls -1t "$BACKUP_DIR"/nightly-*.dump | tail -n +8 | xargs -r rm -f
 if [ -n "${RESTIC_REPOSITORY:-}" ]; then
-  restic cat config >/dev/null 2>&1 || restic init >/dev/null || fail "restic init failed"
+  restic cat config >/dev/null 2>&1 || restic init >/dev/null || fail "restic could not open or create the repository: check RESTIC_* in the env file"
   restic backup --quiet --tag openglazier --exclude "$BACKUP_DIR/*.tmp" --exclude "$BACKUP_DIR/.backup.lock" \
     "$BACKUP_DIR" /data/files /data/config || fail "restic backup failed"
   restic forget --quiet --tag openglazier --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune >/dev/null || fail "restic forget failed"
