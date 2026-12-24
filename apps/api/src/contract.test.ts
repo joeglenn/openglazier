@@ -164,6 +164,7 @@ import {
   PaymentPreviewInputSchema,
   RefundCreateSchema,
   AgingSchema,
+  JobReportSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -176,6 +177,7 @@ import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
 import { createDeviceService } from './modules/field/index.js';
 import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
+import { seedReportFixture } from './modules/reporting/fixture.js';
 import { startTestDb, type TestDb } from './shared/db/test-db.js';
 import { OWNER, authOf, buildDbTestApp, type Auth, type DbTestApp } from './test-app.js';
 
@@ -3025,6 +3027,17 @@ describe('auth-setup contract v1.3', () => {
         400,
         'VALIDATION_FAILED',
       );
+    });
+  });
+
+  describe('reporting contract v1.1: reports', () => {
+    const period = 'from=2025-01-01&to=2025-03-31';
+    beforeAll(() => seedReportFixture(db.prisma));
+
+    it('jobs', async () => {
+      const r = await ok({ url: `/api/reports/jobs?${period}`, auth }, 200, JobReportSchema);
+      expect(r.jobs.map((j) => j.number)).toEqual(['SYN-J1', 'SYN-J2', 'SYN-J3']);
+      await problem({ url: '/api/reports/jobs?from=2025-01-01', auth }, 400, 'VALIDATION_FAILED');
     });
   });
 
