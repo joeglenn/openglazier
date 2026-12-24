@@ -25,6 +25,12 @@ import {
 } from './modules/catalog/import.service.js';
 import { seedSampleCatalog } from './modules/catalog/sample-catalog.js';
 import { sweepReminders } from './modules/comms/index.js';
+import {
+  SKIP_REASONS,
+  commitCustomerImport,
+  createCrmService,
+  planCustomerImport,
+} from './modules/crm/index.js';
 import { loadHardwareProfile } from './modules/design/index.js';
 import { seedReportFixture } from './modules/reporting/fixture.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
@@ -50,7 +56,7 @@ export interface CliIo {
 }
 
 const USAGE =
-  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier seed-report-fixture | openglazier sweep-reminders | openglazier verify-key | openglazier load-hardware-profile < profile.json | openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file>';
+  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier seed-report-fixture | openglazier sweep-reminders | openglazier verify-key | openglazier load-hardware-profile < profile.json | openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file> | openglazier import-customers [--commit] [<file.csv>] (default stdin)';
 
 async function resetPassword(email: string | undefined, io: CliIo): Promise<number> {
   const user =
@@ -154,6 +160,41 @@ async function importPriceSheet(args: readonly string[], io: CliIo): Promise<num
   return 0;
 }
 
+const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? '' : 's'}`;
+
+/** A dry-run report first; `--commit` imports only a file with no errors (docs/ops/README.md). */
+async function importCustomers(args: readonly string[], io: CliIo): Promise<number> {
+  const commit = args[0] === '--commit';
+  const rest = commit ? args.slice(1) : args;
+  if (rest.length > 1 || rest[0]?.startsWith('-')) {
+    io.print(USAGE);
+    return 2;
+  }
+  const [path] = rest;
+  const csv = path === undefined ? await io.readStdin() : await readFile(path, 'utf8');
+  const plan = await planCustomerImport(io.prisma, csv);
+  const by = SKIP_REASONS.map(
+    (r) => `${r} ${String(plan.skip.filter((s) => s.reason === r).length)}`,
+  ).join(', ');
+  io.print(
+    `${plural(plan.rows, 'row')}: ${String(plan.add.length)} to add, ${String(plan.skip.length)} skipped (${by}), ${plural(plan.errors.length, 'error')}.`,
+  );
+  for (const e of plan.errors.slice(0, 20)) {
+    io.print(`${e.row === 0 ? 'file' : `row ${String(e.row)}`}: ${e.message}`);
+  }
+  if (!commit) {
+    io.print('Dry run; add --commit to import.');
+    return 0;
+  }
+  if (plan.errors.length > 0) {
+    io.print(`Fix the ${plural(plan.errors.length, 'error')} first; nothing imported.`);
+    return 1;
+  }
+  const n = await commitCustomerImport(createCrmService(io.prisma, io.clock), plan);
+  io.print(`Imported ${String(n)} customers.`);
+  return 0;
+}
+
 /** After a restore: does the configured key open what the database holds sealed? */
 async function verifyKey(key: Buffer, io: CliIo): Promise<number> {
   const sealed = await io.prisma.user.findMany({
@@ -192,6 +233,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     }
   }
   if (command === 'reset-password') return resetPassword(arg, io);
+  if (command === 'import-customers') return importCustomers(argv.slice(1), io);
   if (command === 'setup-token') {
     const setup = createSetupService(io.prisma, createSessionStore(io.prisma), io.clock);
     const token = await setup.ensureSetupToken();

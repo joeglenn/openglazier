@@ -21,3 +21,29 @@ docker exec openglazier openglazier import-price-sheet \
 3. Running it again with the same file and profile changes nothing and makes no new version.
 
 Afterwards, delete the copies in `/data/private` that you no longer need. The app keeps its own copy of the sheet in its file store, addressed by its hash.
+
+## Importing customers from a CSV file
+
+`openglazier import-customers` reads a CSV with this header (any column order; an unknown column is an error; every row needs `name` and `type`):
+
+| Column            | Value                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `name`            | the customer's name                                                                                     |
+| `type`            | `residential`, `commercial` or `builder`                                                                |
+| `email`           | optional                                                                                                |
+| `phone`           | optional; `+1…`, or a 10-digit North American number such as `(403) 555-0100`, stored as `+14035550100` |
+| `billing_address` | optional                                                                                                |
+| `province`        | two letters, default `AB`                                                                               |
+| `terms_days`      | payment terms in days, default `0`                                                                      |
+| `notes`           | optional                                                                                                |
+| `site_address`    | optional; becomes the customer's first site                                                             |
+
+```sh
+docker exec -i openglazier openglazier import-customers < customers.csv            # dry run: a report, nothing written
+docker exec -i openglazier openglazier import-customers --commit < customers.csv   # import
+```
+
+1. The dry run prints the counts and every error by row (`row 6: email: Invalid email address`). Fix the file until it shows `0 errors`: `--commit` refuses a file with any error and imports nothing.
+2. A row whose email or phone matches an existing customer (or an earlier row) is skipped with its reason; a row with neither is matched by name. Existing customers are never changed, so running the same file again imports nothing new.
+
+`TODO(real-data)`: map the columns of the owner's real export when it arrives.

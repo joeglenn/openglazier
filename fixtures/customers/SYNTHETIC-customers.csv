@@ -1,0 +1,7 @@
+name,type,email,phone,billing_address,province,terms_days,notes,site_address
+Prairie Homes Ltd,commercial,office@prairie-homes.example.com,(403) 555-0101,"1 Example St, Calgary AB",AB,30,SYNTHETIC test row,"100 Example Ave SW, Calgary AB"
+Jane Sample,residential,jane@example.com,403-555-0102,,ab,,SYNTHETIC test row,"22 Sample Cres, Calgary AB"
+Example Builders Inc,builder,build@example.org,,,BC,15,SYNTHETIC test row,
+Jane Sample (again),residential,JANE@example.com,,,AB,,SYNTHETIC: same email as row 2,
+Phone Match Co,residential,new@example.net,(403) 555-0199,,AB,,SYNTHETIC: phone of an existing customer,
+Bad Email,residential,not-an-email,,,AB,,SYNTHETIC: invalid email,

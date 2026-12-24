@@ -1210,6 +1210,14 @@ it('an unknown header column is an error naming it', async () => {});
 - [ ] **Step 4: Run** the tests and the gate. Expected: PASS.
 - [ ] **Step 5: Commit:** `git add apps/api fixtures/customers docs/ops/README.md && git commit -m "feat(crm): openglazier import-customers with a dry-run report (Task 8)"`
 
+**Deviations (as built):**
+
+- A fourth skip reason, `name-exists`: a row with neither email nor phone is matched by name (any case), or a re-run would add it again. The report line lists it: `(email-exists 0, phone-exists 1, name-exists 0, duplicate-in-file 1)`.
+- A row is checked on its email and its phone, so a new email with a known phone is `phone-exists`; `province` is upper-cased before validation.
+- Without a file argument the CSV is read from stdin, so the owner can run `docker exec -i openglazier openglazier import-customers < customers.csv` without copying the file into the volume.
+- `CustomerImportPlan` also carries `rows` (the data row count) for the report; a header error is reported as `file: unknown column(s): …`.
+- `commitCustomerImport` creates customers one by one, as the plan's interface does (no shared transaction): after a crash a re-run skips the customers already made (`shortcut:` comment).
+
 ### Task 9: Settings → Backups (web)
 
 **Files:**
