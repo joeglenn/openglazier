@@ -52,6 +52,7 @@ const blank: Required<CustomerBody> = {
   creditLimit: null,
   priceLevelBp: null,
   notes: '',
+  remindersOptOut: false,
 };
 
 /** Create (no customer) or edit a customer; a bad phone or email shows on its field. */

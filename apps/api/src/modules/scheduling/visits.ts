@@ -422,6 +422,18 @@ export function createVisitService(deps: VisitDeps): VisitService {
         await diary(tx, v.workOrder.jobId, line('Visit moved', v.workOrder, startsAt, tz));
         // Only a new start needs a new reminder: the queued one still matches otherwise.
         if (startsAt.getTime() !== v.startsAt.getTime()) await reminder(tx, { id, startsAt });
+        // S7: a customer who was sent an appointment link hears about every new start.
+        const linked = await tx.portalToken.count({
+          where: { subjectKind: 'visit', subjectId: id, revokedAt: null },
+        });
+        if (linked > 0 && startsAt.getTime() !== v.startsAt.getTime()) {
+          await deps.jobs.send(
+            tx,
+            'email.send',
+            { template: 'visit.changed', visitId: id },
+            { singletonKey: `visit.changed:${id}:${startsAt.toISOString()}` },
+          );
+        }
       });
       return one(id);
     },

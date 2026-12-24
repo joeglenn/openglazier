@@ -66,6 +66,8 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/appointments/:token/request-change',
   // Read-only calendar feed (scheduling.md, calendar feed).
   'GET /api/calendar/:token',
+  // Twilio inbound SMS: trusted only after its signature check (comms.md).
+  'POST /api/webhooks/twilio/sms',
 ]);
 
 export interface AuthDeps {

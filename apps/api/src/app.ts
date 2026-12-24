@@ -38,6 +38,7 @@ import {
   crmRoutes,
   leadsRoutes,
 } from './modules/crm/index.js';
+import { commsRoutes, createMessageService } from './modules/comms/index.js';
 import { createDiaryService, diaryRoutes } from './modules/diary/index.js';
 import {
   createPurchaseOrderService,
@@ -74,6 +75,7 @@ import { registerAuth } from './shared/http/auth-hook.js';
 import { registerErrorHandler } from './shared/http/error-handler.js';
 import { registerRateLimit } from './shared/http/rate-limit.js';
 import type { JobQueue } from './shared/jobs/job-queue.js';
+import { createLlmDrafter, type LlmDrafter } from './shared/llm/llm-drafter.js';
 import type { PdfRenderer } from './shared/pdf/pdf-renderer.js';
 import { filesRoutes } from './shared/storage/files.routes.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
@@ -90,6 +92,8 @@ export interface AppDeps {
   readonly pdf: PdfRenderer;
   /** Tests pass a fake; otherwise built from config (OpenRouteService or straight line). */
   readonly routing?: RoutingService;
+  /** Tests pass a fake; otherwise built from config (null: no AI drafts). */
+  readonly llm?: LlmDrafter | null;
 }
 
 /** Fastify with zod schemas and problem+json errors, but no routes and no auth. */
@@ -242,6 +246,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     storage,
     config,
     clock,
+  });
+  // ── comms (Phase 9 lane B)
+  void app.register(commsRoutes, {
+    messages: createMessageService({
+      prisma,
+      jobs: deps.jobs,
+      smsConfigured: config.twilio !== null,
+      routing,
+      llm: deps.llm === undefined ? config.llm && createLlmDrafter(config.llm) : deps.llm,
+      clock,
+    }),
+    prisma,
+    config,
+    log: deps.log,
   });
   return app;
 }

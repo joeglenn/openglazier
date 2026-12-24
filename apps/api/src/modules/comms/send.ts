@@ -59,7 +59,7 @@ export interface Outgoing {
   readonly text: string;
   /** The document to print and attach (email only). */
   readonly pdf: { readonly filename: string; readonly html: string } | null;
-  /** Also queue the same payload by SMS (invoice.issued, when SMS is on and there is a phone). */
+  /** Also queue the same payload by SMS (invoice.issued, visit.changed; when SMS is on and there is a phone). */
   readonly smsTwin: boolean;
 }
 
@@ -327,7 +327,7 @@ export async function buildOutgoing(
     owner,
     smsTwin:
       channel === 'email' &&
-      data.template === 'invoice.issued' &&
+      (data.template === 'invoice.issued' || data.template === 'visit.changed') &&
       deps.sms !== null &&
       s.customer.phoneE164 !== null,
   };

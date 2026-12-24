@@ -50,6 +50,7 @@ describe('crm customers, contacts and sites', () => {
       priceLevelBp: '-1000',
       creditLimit: { cents: '500000' },
       province: 'AB',
+      remindersOptOut: false,
     });
     await post('/api/customers', { name: 'Jones', type: 'residential', email: 'j@example.com' });
     expect((await get('/api/customers?q=smith')).map((x) => x.name)).toEqual(['Smith & Sons']);

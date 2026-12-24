@@ -137,6 +137,11 @@ import {
   TimeLogEditSchema,
   VisitFieldReportSchema,
   zonedParts,
+  DraftRequestSchema,
+  MessageCreateSchema,
+  MessageSchema,
+  OnMyWayResultSchema,
+  OnMyWaySchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -2524,6 +2529,83 @@ describe('auth-setup contract v1.3', () => {
       await noContent(del(paired?.id ?? noFieldId));
       await problem(del(noFieldId), 404, 'NOT_FOUND');
       await problem({ url: '/api/field/me', auth: device }, 401, 'UNAUTHENTICATED');
+    });
+  });
+
+  describe('comms contract v1', () => {
+    const noCommsId = '01900000-0000-7000-8000-000000000000';
+    it('job messages, drafts, On my way and the Twilio webhook', async () => {
+      const customer = await db.prisma.customer.create({
+        data: { name: 'Comms Co', type: 'commercial', email: 'comms@example.com' },
+      });
+      const job = await db.prisma.job.create({
+        data: { number: 'J-COMMS', customerId: customer.id, title: 'Mirror' },
+      });
+      const msgs = { url: `/api/jobs/${job.id}/messages`, route: '/api/jobs/:id/messages', auth };
+      const post = (payload: unknown, url = msgs.url) => ({
+        ...msgs,
+        url,
+        method: 'POST' as const,
+        payload,
+      });
+      const m = await ok(
+        post(MessageCreateSchema.parse({ channel: 'email', subject: 'Hello', body: 'Hi there' })),
+        201,
+        MessageSchema,
+      );
+      expect(m.status).toBe('queued');
+      expect(await ok(msgs, 200, z.array(MessageSchema))).toEqual([m]);
+      await problem({ ...msgs, url: `/api/jobs/${noCommsId}/messages` }, 404, 'NOT_FOUND');
+      await problem(post({ channel: 'email', subject: null, body: 'x' }), 400, 'VALIDATION_FAILED');
+      await problem(post({ channel: 'sms', subject: null, body: 'x' }), 422, 'SMS_NOT_CONFIGURED');
+      const drafts = {
+        method: 'POST' as const,
+        url: `/api/jobs/${job.id}/message-drafts`,
+        route: '/api/jobs/:id/message-drafts',
+        payload: DraftRequestSchema.parse({ channel: 'email', intent: 'thanks' }),
+        auth,
+      };
+      await problem(drafts, 404, 'NOT_FOUND'); // no LLM configured
+
+      const wo = await db.prisma.workOrder.create({
+        data: { jobId: job.id, number: 'WO-COMMS', kind: 'install', status: 'ISSUED' },
+      });
+      const visit = await db.prisma.visit.create({
+        data: {
+          workOrderId: wo.id,
+          startsAt: new Date(),
+          endsAt: new Date(Date.now() + 3_600_000),
+        },
+      });
+      const omw = (id: string) => ({
+        method: 'POST' as const,
+        url: `/api/visits/${id}/on-my-way`,
+        route: '/api/visits/:id/on-my-way',
+        payload: OnMyWaySchema.parse({}),
+        auth,
+      });
+      await problem(omw(visit.id), 422, 'NO_PHONE');
+      await db.prisma.customer.update({
+        where: { id: customer.id },
+        data: { phoneE164: '+15550100001' },
+      });
+      expect((await ok(omw(visit.id), 200, OnMyWayResultSchema)).sent).toBe(false);
+      await problem(omw(noCommsId), 404, 'NOT_FOUND');
+
+      // No Twilio configured: nothing is trusted.
+      await problem(
+        {
+          method: 'POST',
+          url: '/api/webhooks/twilio/sms',
+          payload: 'From=%2B15550100001&Body=Hi',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            'x-twilio-signature': 'x',
+          },
+        },
+        403,
+        'FORBIDDEN',
+      );
     });
   });
 

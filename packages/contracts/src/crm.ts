@@ -50,6 +50,8 @@ export const CustomerInputSchema = z.object({
     .nullable()
     .default(null),
   notes: z.string().default(''),
+  /** No reminders (quote follow-ups, payment reminders); also set by an SMS STOP (comms.md). */
+  remindersOptOut: z.boolean().default(false),
 });
 export const CustomerSchema = withRow(CustomerInputSchema);
 

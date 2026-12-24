@@ -74,7 +74,7 @@ The appointment link is `<base>/a/<token>` and the feed `<base>/api/calendar/<to
 
 ## Email templates
 
-The `email.send` queue (sent through `MailTransport` since Phase 9, comms.md) gains `visit.appointment` (the link, to the customer), `visit.confirmed` and `visit.change-requested` (to the owner), each `{ template, visitId }`, and `visit.reminder` (to the customer) `{ template, visitId, startsAt }`.
+The `email.send` queue (log-only until Phase 9) gains `visit.appointment` (the link, to the customer), `visit.confirmed` and `visit.change-requested` (to the owner), each `{ template, visitId }`, and `visit.reminder` (to the customer) `{ template, visitId, startsAt }`.
 
 ## Changelog
 
