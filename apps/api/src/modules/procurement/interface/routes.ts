@@ -7,6 +7,8 @@ import {
   ReworkInputSchema,
   PurchaseOrderUpdateSchema,
   SelfCheckWriteSchema,
+  IDEMPOTENCY_HEADER,
+  StockUseSchema,
   VersionSchema,
 } from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
@@ -16,6 +18,7 @@ import type { Config } from '../../../config.js';
 import { actorOf, requireSession } from '../../../shared/http/auth-hook.js';
 import type { PurchaseOrderService } from '../application/purchase-orders.js';
 import type { ReworkService } from '../application/reworks.js';
+import type { StockService } from '../application/stock.js';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
@@ -23,9 +26,28 @@ const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() }
 /** docs/contracts/procurement.md v1. */
 export function procurementRoutes(
   app: FastifyInstance,
-  { pos, reworks, config }: { pos: PurchaseOrderService; reworks: ReworkService; config: Config },
+  {
+    pos,
+    reworks,
+    stock,
+    config,
+  }: { pos: PurchaseOrderService; reworks: ReworkService; stock: StockService; config: Config },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.post(
+    '/api/jobs/:id/stock-uses',
+    { schema: { params, body: StockUseSchema } },
+    async (req, reply) => {
+      const key = req.headers[IDEMPOTENCY_HEADER];
+      const res = await stock.use(
+        req.params.id,
+        req.body,
+        typeof key === 'string' ? key : undefined,
+      );
+      return reply.code(res.status).send(res.body);
+    },
+  );
 
   r.get(
     '/api/purchase-orders',

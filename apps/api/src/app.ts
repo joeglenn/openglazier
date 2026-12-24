@@ -43,6 +43,7 @@ import { createDiaryService, diaryRoutes } from './modules/diary/index.js';
 import {
   createPurchaseOrderService,
   createReworkService,
+  createStockService,
   procurementRoutes,
 } from './modules/procurement/index.js';
 import { reportingRoutes } from './modules/reporting/routes.js';
@@ -232,7 +233,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     storage,
     pdf: deps.pdf,
   });
-  void app.register(procurementRoutes, { pos, reworks: createReworkService(prisma), config });
+  void app.register(procurementRoutes, {
+    pos,
+    reworks: createReworkService(prisma),
+    stock: createStockService({ prisma, clock }),
+    config,
+  });
   // ── reporting (Phase 6 lane B)
   void app.register(reportingRoutes, {
     dashboard: createDashboardService({ prisma, quotes, clock }),

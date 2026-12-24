@@ -1830,6 +1830,23 @@ describe('auth-setup contract v1.3', () => {
       await ok({ ...costing, url: `/api/jobs/${job.id}/costing` }, 200, JobCostingSchema);
       await problem({ ...costing, url: `/api/jobs/${line.id}/costing` }, 404, 'NOT_FOUND');
     });
+
+    it('use from stock (v1.4)', async () => {
+      const job = await db.prisma.job.findFirstOrThrow({ where: { number: 'J-PO1' } });
+      const item = await db.prisma.hardwareItem.create({
+        data: { sku: 'SYN-CONTRACT', name: 'SYNTHETIC hinge', onHand: 3 },
+      });
+      const stockUse = (key?: string) => ({
+        method: 'POST' as const,
+        url: `/api/jobs/${job.id}/stock-uses`,
+        route: '/api/jobs/:id/stock-uses',
+        payload: { hardwareItemId: item.id, qty: 1 },
+        auth,
+        ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }),
+      });
+      expect((await ok(stockUse(randomUUID()), 201, HardwareItemSchema)).onHand).toBe(2);
+      await problem(stockUse(), 400, 'IDEMPOTENCY_KEY_REQUIRED');
+    });
   });
 
   describe('reporting contract v1', () => {
