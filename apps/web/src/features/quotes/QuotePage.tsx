@@ -540,6 +540,7 @@ export function QuotePage() {
       {share && (
         <SendDialog
           quoteId={id}
+          jobId={q.jobId}
           number={q.number}
           url={share.url}
           onClose={() => {

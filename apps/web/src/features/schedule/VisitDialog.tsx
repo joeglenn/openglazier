@@ -42,6 +42,7 @@ import {
 } from './api.js';
 import { dayLabel, nextWeekday } from './layout.js';
 import { KIND } from './TimeGrid.js';
+import { OnMyWayButton } from '../messages/MessagesPanel.js';
 
 const MIN = 60_000;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
@@ -329,6 +330,7 @@ function VisitForm({
                   Send appointment link
                 </Button>
               )}
+              {!done && <OnMyWayButton visitId={v.id} />}
               {v.directionsUrl && (
                 <Button
                   component="a"

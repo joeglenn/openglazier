@@ -43,6 +43,22 @@ const TABS = {
       })),
     ),
   },
+  billing: {
+    label: 'Billing',
+    panel: lazy(() =>
+      import('../features/billing/BillingSettings.js').then((m) => ({
+        default: m.BillingSettingsPanel,
+      })),
+    ),
+  },
+  messages: {
+    label: 'Messages',
+    panel: lazy(() =>
+      import('../features/messages/MessageSettings.js').then((m) => ({
+        default: m.MessagesSettingsPanel,
+      })),
+    ),
+  },
 } as const;
 export type SettingsTab = keyof typeof TABS;
 

@@ -14,7 +14,7 @@ import {
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { invoicePortalApi, invoicePortalQuery } from '../billing/api.js';
 import { InvoiceDocument, KIND_LABEL, longDate } from '../billing/InvoiceDocument.js';
 import { formatMoney } from '../catalog/format.js';
@@ -78,15 +78,24 @@ export function InvoicePortalPage() {
   useNoIndex();
   const { token = '' } = useParams({ strict: false });
   // After a payment the page polls until the webhook (or the pay route) has recorded it.
-  const [waiting, setWaiting] = useState<{ count: number; since: number } | null>(null);
+  /** Payments seen when Pay was pressed; null until then. */
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (waiting === null) return;
+    const t = setTimeout(() => {
+      setTimedOut(true);
+    }, POLL_FOR_MS);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [waiting]);
   const { data: p, error } = useQuery({
     ...invoicePortalQuery(token),
     retry: false,
     refetchOnWindowFocus: false,
     refetchInterval: (q) =>
-      waiting &&
-      Date.now() - waiting.since < POLL_FOR_MS &&
-      (q.state.data?.payments.length ?? 0) <= waiting.count
+      waiting !== null && !timedOut && (q.state.data?.payments.length ?? 0) <= waiting
         ? POLL_MS
         : false,
   });
@@ -94,7 +103,7 @@ export function InvoicePortalPage() {
   if (!p) return null;
   const inv = p.invoice;
   const credit = inv.kind === 'credit';
-  const received = waiting !== null && p.payments.length > waiting.count;
+  const received = waiting !== null && p.payments.length > waiting;
   const owing = BigInt(p.balance.cents);
   return (
     <Container size="md" py="md" px="sm">
@@ -121,8 +130,12 @@ export function InvoicePortalPage() {
             Your payment was received. A receipt is on its way by email.
           </Alert>
         )}
-        {waiting && !received && Date.now() - waiting.since < POLL_FOR_MS && (
-          <Alert color="blue">Confirming your payment…</Alert>
+        {waiting !== null && !received && (
+          <Alert color="blue">
+            {timedOut
+              ? 'Your payment is still being confirmed. It will show here soon; reload the page to check.'
+              : 'Confirming your payment…'}
+          </Alert>
         )}
         {!credit && (
           <Paper withBorder p="md">
@@ -143,7 +156,7 @@ export function InvoicePortalPage() {
             p={p}
             token={token}
             onPaid={() => {
-              setWaiting({ count: p.payments.length, since: Date.now() });
+              setWaiting(p.payments.length);
             }}
           />
         )}

@@ -24,7 +24,7 @@ import { RouterAnchor } from '../../RouterAnchor.js';
 import { STICKY_FIRST } from '../../sticky.js';
 import { formatMoney } from '../catalog/format.js';
 import { agingQuery, invoicesQuery } from './api.js';
-import { InvoiceBadges, KIND_LABEL, longDate } from './InvoiceDocument.js';
+import { InvoiceBadges, KIND_LABEL, shortDate } from './InvoiceDocument.js';
 
 const BUCKET: Readonly<Record<AgingBucket, string>> = {
   current: 'Current',
@@ -141,7 +141,7 @@ export function InvoicesPage() {
       {shown.length === 0 ? (
         <Text c="dimmed">No invoices match.</Text>
       ) : (
-        <Table.ScrollContainer minWidth={560} scrollAreaProps={{ type: 'auto' }}>
+        <Table.ScrollContainer minWidth={760} scrollAreaProps={{ type: 'auto' }}>
           <Table aria-label="Invoices list" highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -168,7 +168,7 @@ export function InvoicesPage() {
                   <Table.Td>
                     <InvoiceBadges i={i} />
                   </Table.Td>
-                  <Table.Td>{i.dueOn ? longDate(i.dueOn) : '—'}</Table.Td>
+                  <Table.Td>{i.dueOn ? shortDate(i.dueOn) : '—'}</Table.Td>
                   <Table.Td ta="right">{formatMoney(i.totals.total)}</Table.Td>
                   <Table.Td ta="right">
                     {i.kind === 'credit' ? '—' : formatMoney(i.balance)}

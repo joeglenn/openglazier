@@ -13,7 +13,7 @@ import {
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ApiError, errorMessage } from '../../api/client.js';
 import { companyQuery } from '../../api/endpoints.js';
 import { formatMoney } from '../catalog/format.js';
@@ -249,11 +249,13 @@ export function CreditNoteDialog({ invoice, onClose }: { invoice: Invoice; onClo
 export function VoidDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
   const queryClient = useQueryClient();
   const amount = formatMoney(remaining(invoice));
+  // A retry after a failed issue reuses the draft credit note instead of making a second one.
+  const draft = useRef<Invoice | null>(null);
   const voidIt = useMutation({
     meta: { inlineErrors: true },
     mutationFn: async () => {
-      const cn = await billingApi.creditNote(invoice.id, { mode: 'full' });
-      return billingApi.issue(cn.id, cn.version, false);
+      draft.current ??= await billingApi.creditNote(invoice.id, { mode: 'full' });
+      return billingApi.issue(draft.current.id, draft.current.version, false);
     },
     onSuccess: async () => {
       await invalidateBilling(queryClient);

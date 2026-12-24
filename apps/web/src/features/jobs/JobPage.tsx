@@ -23,6 +23,7 @@ import { RouterAnchor } from '../../RouterAnchor.js';
 import { STICKY_FIRST } from '../../sticky.js';
 import { InvoicesPanel } from '../billing/InvoicesPanel.js';
 import { formatMoney } from '../catalog/format.js';
+import { MessagesPanel } from '../messages/MessagesPanel.js';
 import { designsQuery } from '../design/api.js';
 import { QuoteBadges } from '../quotes/badges.js';
 import { itemCategoriesQuery } from '../quotes/api.js';
@@ -351,6 +352,7 @@ export function JobPage() {
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack>
             <TasksPanel jobId={id} />
+            <MessagesPanel jobId={id} />
             <Diary jobId={id} />
           </Stack>
         </Grid.Col>

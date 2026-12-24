@@ -133,11 +133,17 @@ export function PayCard({
       }
       onPaid();
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'SURCHARGE_CHANGED') {
-        // Nothing was charged: show the new breakdown and ask again.
+      if (!(e instanceof ApiError && e.code === 'SURCHARGE_CHANGED')) {
+        setError(e instanceof Error ? e.message : errorMessage(e));
+        return;
+      }
+      // Nothing was charged: show the new breakdown and ask again.
+      try {
         setReview({ ...review, preview: await invoicePortalApi.preview(token, body) });
         setChanged(true);
-      } else setError(e instanceof Error ? e.message : errorMessage(e));
+      } catch (again) {
+        setError(errorMessage(again));
+      }
     } finally {
       setBusy(false);
     }
@@ -204,6 +210,9 @@ export function PayCard({
               {...TOUCH}
               variant="subtle"
               disabled={busy}
+              h="auto"
+              mih={44}
+              styles={{ label: { whiteSpace: 'normal', textAlign: 'center' } }}
               onClick={() => {
                 setReview(null);
               }}

@@ -6,6 +6,7 @@ import {
 } from '@openglazier/contracts';
 import {
   Button,
+  Checkbox,
   Group,
   Modal,
   NumberInput,
@@ -132,6 +133,11 @@ export function CustomerModal({
             }}
           />
           <Textarea label="Notes" autosize {...form.getInputProps('notes')} />
+          <Checkbox
+            label="No reminders"
+            description="No quote follow-ups or payment reminders. Invoices and quotes you send still go."
+            {...form.getInputProps('remindersOptOut', { type: 'checkbox' })}
+          />
           <Button type="submit" loading={save.isPending}>
             Save customer
           </Button>

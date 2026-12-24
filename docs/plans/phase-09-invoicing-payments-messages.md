@@ -1792,6 +1792,18 @@ it('On my way without Twilio opens the sms: link with the ETA text', async () =>
 - [ ] **Step 4: Run** the same command, then the gate → PASS.
 - [ ] **Step 5: Commit and push** — `git commit -m "feat(web): billing and surcharge settings, message templates and reminders, job messages, on my way"`
 
+**Deviations (Lane D, as built):**
+
+- The mock's ConfirmationTokens are `ctoken_mockcredit`, `ctoken_mockdebit`, `ctoken_mockqc` and `ctoken_mockdeclined` (402 `CARD_DECLINED`): `PaymentPreviewInputSchema` allows only `ctoken_[A-Za-z0-9]+`, so the planned `ctoken_mock_credit` names are refused by the contract itself.
+- The Payment Element is faked by `mocks/stripe-mock.ts` (a native picker of those cards). `PayCard` imports it only when `import.meta.env.DEV && VITE_API_MOCK === '1'` (build-time constants, as `main.ts` does for MSW), else `@stripe/stripe-js/pure`, whose script loads on the first `loadStripe` call; unit tests mock `@stripe/stripe-js/pure` with the same fake. `assert-lazy-three.mjs` also fails the build if `js.stripe.com` reaches the initial bundle.
+- With no Stripe keys (`pay: null`) the customer page says online card payment isn't available and how to pay the company instead; that line also shows under the Pay card. A `409 SURCHARGE_CHANGED` re-runs `payment-preview` for the new breakdown rather than reading it from the problem body.
+- `apiFetch` takes optional `headers` (the manual-payment `Idempotency-Key`); `field-handlers.ts`'s replay rules moved into an exported `replayable()` that the billing mock reuses.
+- Mock-only shortcuts (header of `billing-handlers.ts`, `comms-handlers.ts`): no PDFs (503); messages stay `queued`; placeholder default template wording; a phone position gives a fixed 25-minute ETA; a `full` credit note after a partial one is refused.
+- Files: the payment/refund/credit-note/void dialogs share `features/billing/dialogs.tsx`; the aging strip lives in `InvoicesPage.tsx`; message templates, reminders and integrations share `features/messages/MessageSettings.tsx`; "On my way" is `OnMyWayButton` in `MessagesPanel.tsx`; `InvoiceDocument.tsx` renders an invoice for both the owner and the customer page; `PortalPage.tsx` exports its `CompanyHeader` and `LinkError` for the invoice page.
+- The quote Send dialog's "Email the customer" posts through `POST /jobs/:id/messages` (sales.md v1.2 has no email flag on send).
+- The customer form's "No reminders" box edits `remindersOptOut` with the same `crm.ts` line as Lane B, so the two merge cleanly.
+- `e2e/billing.spec.ts` (mock, desktop + phone) takes the lane's screenshots; `e2e-real/phase9.spec.ts` is a skipped `TODO(Task 17)` placeholder.
+
 ---
 
 ### Task 17: End-to-end (mock, real with Mailpit, Stripe test mode) and the phase exit check

@@ -20,12 +20,15 @@ const STATUS: Readonly<Record<Invoice['status'], [string, string]>> = {
 const day = new Intl.DateTimeFormat('en-CA', { dateStyle: 'long', timeZone: 'UTC' });
 /** A company-local `YYYY-MM-DD` as "March 31, 2027" (no timezone shift: it is a date, not an instant). */
 export const longDate = (d: string) => day.format(new Date(`${d}T12:00:00Z`));
+const medium = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' });
+/** "Dec 23, 2026", for table cells on a phone. */
+export const shortDate = (d: string) => medium.format(new Date(`${d}T12:00:00Z`));
 
 export function InvoiceBadges({ i }: { i: Pick<Invoice, 'status' | 'overdue' | 'daysOverdue'> }) {
   const [label, color] = STATUS[i.status];
   return (
     <Group gap={4} wrap="nowrap">
-      <Badge color={color} variant="light">
+      <Badge color={color} variant="light" style={{ flexShrink: 0 }}>
         {label}
       </Badge>
       {i.overdue && (

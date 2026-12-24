@@ -35,7 +35,13 @@ import {
   parseSigned,
   plain,
 } from './dialogs.js';
-import { InvoiceBadges, InvoiceDocument, KIND_LABEL, longDate } from './InvoiceDocument.js';
+import {
+  InvoiceBadges,
+  InvoiceDocument,
+  KIND_LABEL,
+  longDate,
+  shortDate,
+} from './InvoiceDocument.js';
 import { LinesEditor, type LineRow } from './LinesEditor.js';
 
 const taxCodesQuery = { queryKey: ['settings', 'tax-codes'], queryFn: quotesApi.taxCodes };
@@ -296,7 +302,7 @@ function Payments({ invoice: i }: { invoice: Invoice }) {
               const left = Money.fromJSON(p.amount).sub(Money.fromJSON(p.refunded));
               return (
                 <Table.Tr key={p.id}>
-                  <Table.Td>{longDate(p.receivedOn)}</Table.Td>
+                  <Table.Td>{shortDate(p.receivedOn)}</Table.Td>
                   <Table.Td>
                     {p.cardLast4
                       ? `${p.cardBrand ?? 'Card'} •••• ${p.cardLast4}`

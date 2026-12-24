@@ -2,19 +2,22 @@ import { Button, CopyButton, Group, Modal, Stack, Text, TextInput } from '@manti
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../../api/client.js';
+import { messagesApi } from '../messages/api.js';
 import { quotesApi } from './api.js';
 
 /**
- * The portal link of a sent quote: copy, email (mailto: until Phase 9 mail), text, a new link or
- * revoke them all. shortcut: mailto/sms open the owner's apps, upgrade to MailTransport in Phase 9.
+ * The portal link of a sent quote: email it to the customer (Phase 9 mail), copy it, open the
+ * owner's own mail or messages app with it, make a new link or revoke them all.
  */
 export function SendDialog({
   quoteId,
+  jobId,
   number,
   url: first,
   onClose,
 }: {
   quoteId: string;
+  jobId: string;
   number: string;
   url: string | null;
   onClose: () => void;
@@ -36,7 +39,11 @@ export function SendDialog({
   });
   const subject = `Quote ${number}`;
   const message = url === null ? '' : `Your quote ${number} is ready to view and accept: ${url}`;
-  const error = mint.error ?? revoke.error;
+  const email = useMutation({
+    meta: { inlineErrors: true },
+    mutationFn: () => messagesApi.send(jobId, { channel: 'email', subject, body: message }),
+  });
+  const error = mint.error ?? revoke.error ?? email.error;
   return (
     <Modal opened onClose={onClose} title={`Send ${number}`}>
       <Stack gap="sm">
@@ -52,6 +59,15 @@ export function SendDialog({
                 e.currentTarget.select();
               }}
             />
+            <Button
+              loading={email.isPending}
+              disabled={email.isSuccess}
+              onClick={() => {
+                email.mutate();
+              }}
+            >
+              {email.isSuccess ? 'Email queued' : 'Email the customer'}
+            </Button>
             <Group gap="xs">
               <CopyButton value={url}>
                 {({ copied, copy }) => (
