@@ -2,7 +2,7 @@
 
 **Spec:** [`spec.md`](spec.md). Row ids (D1, Q6b …) are the feature-inventory rows in spec §1.
 
-**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–9. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
+**How phases run:** Phases run in the order below, one at a time. Each phase gets its own plan in [`plans/`](plans/), in superpowers:writing-plans format, written **just in time**: right before the phase starts, so its Interfaces match the code that exists then. Plans exist today for Phases 1–10. Each phase ends with a green gate on the dev box and a ponytail-audit. The VPS comes last (Phase 13). Before that, "deployable" means it runs on the dev box's stack: the compose Postgres, the app under `node` and the SPA under Vite. Production is one all-in-one container (ADR-012), built in Phase 13.
 
 **Estimates** are agent-hours of build, test and debug time, reviews included. They are not human developer-weeks.
 
@@ -18,12 +18,12 @@
 | 7     | Scheduling and railing designer                                | 8       | [`plans/phase-07-scheduling-and-railing.md`](plans/phase-07-scheduling-and-railing.md)                           |
 | 8     | Field PWA                                                      | 7       | [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md)                                                     |
 | 9     | Invoicing, payments, messages, reminders                       | 8       | [`plans/phase-09-invoicing-payments-messages.md`](plans/phase-09-invoicing-payments-messages.md)                 |
-| 10    | Reporting                                                      | 3       | just in time                                                                                                     |
+| 10    | Reporting                                                      | 5       | [`plans/phase-10-reporting.md`](plans/phase-10-reporting.md)                                                     |
 | 11    | Accountant export and stock                                    | 3       | just in time                                                                                                     |
 | 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                                     |
-|       | **Subtotal to go-live**                                        | **89**  |                                                                                                                  |
+|       | **Subtotal to go-live**                                        | **91**  |                                                                                                                  |
 | 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                                                     |
-|       | **Total**                                                      | **93**  |                                                                                                                  |
+|       | **Total**                                                      | **95**  |                                                                                                                  |
 | 12    | Deferred, only on request                                      | —       | not estimated                                                                                                    |
 
 Phase 12 keeps its number so older references stay valid. It is a bucket, not a step in the order. All four designers (shower, flat-glass, entrance, railing) and the DXF importer ship before go-live, each designer with interactive 3D (spec §0.4).
@@ -151,8 +151,9 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 
 - **Goal:** the owner sees margins, pipeline, cash flow and vendor performance, and can export any list.
 - **Scope:** Q16, S10, O8, P1, P2, P4, P5, P6, P7 (CSV export), P8 (report filters).
+- **Plan:** [`plans/phase-10-reporting.md`](plans/phase-10-reporting.md) (5 h): six read-only reports on one Reports page (job profit estimated vs actual by job, type, customer and source; quotes win/loss, turnaround, forecast and seasonality; a 13-week cash-flow forecast; customers; suppliers with reworks; visit time and reschedules), report filters by period and status date, and CSV export of every report and list through one shared `toCsv` with a formula-injection guard. Migration `0011_reporting` (report views + `visits.reschedule_count`).
 - **Exit criteria:**
-  - A seeded dataset gives the known numbers in every view.
+  - A seeded dataset gives the known numbers in every view (the SYNTHETIC Q1 2025 dataset with hand-computed answers in the plan).
   - Every report and list exports to CSV.
   - Gate green.
 
