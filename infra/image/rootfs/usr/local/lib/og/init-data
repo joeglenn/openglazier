@@ -5,9 +5,9 @@ set -eu
 die() { echo "openglazier: $2" >&2; exit "$1"; }
 mountpoint -q /data || echo "openglazier: WARNING /data is not a volume; data is lost when this container is removed" >&2
 install -d -o og -g og -m 0755 /data
+# Held until this script exits, so two containers started at once never both run initdb.
 exec 9>/data/.lock
 flock -n 9 || die 75 "Another OpenGlazier container is using this volume. Stop it first: docker stop openglazier"
-exec 9>&-
 install -d -o og -g og -m 0700 /data/config /data/backups /data/backups/.status
 install -d -o og -g og -m 0750 /data/files
 install -d -o caddy -g caddy -m 0700 /data/caddy
