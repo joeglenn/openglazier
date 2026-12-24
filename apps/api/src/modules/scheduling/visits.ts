@@ -410,6 +410,9 @@ export function createVisitService(deps: VisitDeps): VisitService {
             startsAt,
             endsAt,
             version: { increment: 1 },
+            ...(startsAt.getTime() !== v.startsAt.getTime() && {
+              rescheduleCount: { increment: 1 },
+            }),
             // A new time asks the customer again (scheduling.md, VisitStatus).
             ...(moved
               ? { status, confirmedAt: null, changeRequest: null, changeRequestedAt: null }

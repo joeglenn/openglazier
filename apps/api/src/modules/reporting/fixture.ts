@@ -11,7 +11,7 @@ import {
   type LeadSource,
 } from '@openglazier/contracts';
 import { Money } from '@openglazier/core/units';
-import { marginBp } from '@openglazier/pricing';
+import { daysBetween, marginBp } from '@openglazier/pricing';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { Tx } from '../../shared/db/prisma.js';
 import { companyZone } from '../scheduling/index.js';
@@ -276,7 +276,6 @@ const json = (v: object) => v as Prisma.InputJsonObject;
 const m = (c: bigint) => Money.cents(c).toJSON();
 /** A Postgres `date` column. */
 const day = (d: string) => new Date(`${d}T00:00:00Z`);
-const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
 function pick<T>(xs: readonly T[], i: number): T {
   const x = xs[i];
   if (x === undefined) throw new Error(`report fixture: no row ${String(i)}`);

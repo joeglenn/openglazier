@@ -17,7 +17,7 @@ import {
   type SendResult,
 } from '@openglazier/contracts';
 import { Money } from '@openglazier/core/units';
-import { compareVendors, usesSample, type PriceBook } from '@openglazier/pricing';
+import { compareVendors, costSplit, usesSample, type PriceBook } from '@openglazier/pricing';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { audit, type Actor } from '../../../shared/audit.js';
 import type { Tx } from '../../../shared/db/prisma.js';
@@ -233,6 +233,19 @@ async function guard(tx: Tx, id: string, version: number): Promise<void> {
 const glassKeyOf = (p: { glass: { type: string; thicknessTicks: number } }) =>
   `${p.glass.type}|${String(p.glass.thicknessTicks)}`;
 
+/** The line's frozen per-unit cost split for the reports (reporting.md, Quoted split). */
+function costSplitJson(c: Parameters<typeof costSplit>[0]) {
+  const s = costSplit(c);
+  return {
+    costByKind: {
+      glass: String(s.glass.cents),
+      hardware: String(s.hardware.cents),
+      labour: String(s.labour.cents),
+    },
+    labourMinutes: s.labourMinutes,
+  };
+}
+
 export function createQuoteService(deps: QuoteDeps): QuoteService {
   const { prisma, clock, storage } = deps;
   const units = async (db: Tx) => (await db.companyProfile.findFirst())?.units ?? 'imperial';
@@ -322,6 +335,7 @@ export function createQuoteService(deps: QuoteDeps): QuoteService {
             heightTicks: p.cutSize.heightTicks,
             glassKey: glassKeyOf(p),
           })),
+          ...costSplitJson(costing),
         },
         priceBookId: costing.priceBookId,
         priceBookVersion: costing.priceBookVersion,

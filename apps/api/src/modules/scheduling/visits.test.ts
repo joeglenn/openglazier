@@ -144,6 +144,27 @@ describe('visits', () => {
     expect([stale.statusCode, codeOf(stale)]).toEqual([409, 'CONFLICT']);
   });
 
+  it('only a new start counts a reschedule: notes 0, a later end 0, a new start 1, again 2', async () => {
+    const wo = await newWo('install');
+    let v = await booked(wo.id, {
+      startsAt: local('2027-01-19', '09:00'),
+      endsAt: local('2027-01-19', '10:00'),
+    });
+    const counts: number[] = [];
+    for (const change of [
+      { notes: 'Gate code 1234' },
+      { endsAt: local('2027-01-19', '11:00') },
+      { startsAt: local('2027-01-19', '09:30') },
+      { startsAt: local('2027-01-20', '09:30'), endsAt: local('2027-01-20', '11:00') },
+    ]) {
+      v = await api.put<Visit>(`/api/visits/${v.id}`, { ...v, ...change });
+      counts.push(
+        (await db.prisma.visit.findUniqueOrThrow({ where: { id: v.id } })).rescheduleCount,
+      );
+    }
+    expect(counts).toEqual([0, 0, 1, 2]);
+  });
+
   it('rescheduling a CONFIRMED visit returns it to SCHEDULED; a crew-only edit keeps CONFIRMED', async () => {
     const wo = await newWo('measure');
     const v = await booked(wo.id, {
