@@ -1,0 +1,65 @@
+name: Nightly
+
+# ZAP's baseline scan against a freshly built image (signed out, as a stranger sees it), and Trivy on the
+# published `:latest`. Runs on GitHub, never on the dev box.
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  scan:
+    name: ZAP baseline, Trivy on :latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build the image
+        run: docker build -f infra/image/Dockerfile --build-arg OG_VERSION="nightly-$GITHUB_SHA" -t og:nightly .
+
+      - name: Start it and wait until healthy
+        run: |
+          docker run -d --name og-nightly -p 127.0.0.1:18640:80 og:nightly
+          for _ in $(seq 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' og-nightly)" = healthy ] && exit 0
+            sleep 5
+          done
+          docker logs og-nightly
+          exit 1
+
+      - name: Finish setup through the API
+        run: |
+          token=$(docker exec og-nightly openglazier setup-token)
+          password=$(openssl rand -hex 16)
+          curl -fsS -o /dev/null -X POST http://127.0.0.1:18640/api/setup -H 'content-type: application/json' \
+            -d "{\"setupToken\":\"$token\",\"owner\":{\"email\":\"owner@example.com\",\"password\":\"$password\"},\"company\":{},\"currency\":\"CAD\"}"
+
+      - name: ZAP baseline
+        run: >-
+          docker run --rm --network host
+          ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+          zap-baseline.py -t http://127.0.0.1:18640 -I
+
+      - name: Trivy on the published image
+        run: |
+          # The GHCR package is private until the owner makes it public, and empty before the first release.
+          if ! docker manifest inspect ghcr.io/joeglenn/openglazier:latest >/dev/null 2>&1; then
+            echo "SKIP: ghcr.io/joeglenn/openglazier:latest is not published (or not public) yet"
+            exit 0
+          fi
+          docker run --rm -v "$PWD/.trivyignore:/.trivyignore:ro" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore --exit-code 1 \
+            ghcr.io/joeglenn/openglazier:latest
+
+      - name: Logs
+        if: always()
+        run: docker logs og-nightly 2>&1 | tail -200 || true

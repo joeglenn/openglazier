@@ -1,0 +1,15 @@
+# Trivy findings accepted on purpose (read by ci.yml, release.yml and nightly.yml).
+# Every entry needs a reason and a review date: the reason on the line above, the date as `exp:` (Trivy
+# reports the finding again from that day on).
+
+# caddy v2.11.9 (Go 1.27.3) and restic 0.20.0 (Go 1.27.4) are the newest upstream releases on 2026-12-23,
+# and their official images are what infra/image/Dockerfile copies. Fixed by Go 1.27.5 / x/net 0.64.0 /
+# klauspost/compress 1.20.2: bump the CADDY_IMAGE and RESTIC_IMAGE digests when a rebuilt release ships,
+# then delete these lines. Review by 2027-01-31.
+CVE-2026-97044 exp:2027-01-31
+CVE-2026-97048 exp:2027-01-31
+CVE-2026-97049 exp:2027-01-31
+CVE-2026-97050 exp:2027-01-31
+CVE-2026-97053 exp:2027-01-31
+CVE-2026-78661 exp:2027-01-31
+CVE-2026-116591 exp:2027-01-31

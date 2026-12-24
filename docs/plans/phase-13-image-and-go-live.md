@@ -1309,6 +1309,15 @@ it('Back up now → POST, then the started message; a 409 shows the problem deta
 - [ ] **Step 4: Run** `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color` (pinned) and the gate, then push. Expected: actionlint is clean, and `gh run list -R joeglenn/openglazier -L 1` (from the integrator's machine) shows `ci` green, including `image`.
 - [ ] **Step 5: Commit:** `git add .github .trivyignore && git commit -m "ci: image build, size, Trivy, audit; GHCR release on tags; nightly ZAP (Task 12)"`
 
+**Deviations (as built):**
+
+- `pnpm audit --prod --audit-level high` works with pnpm 12.30 ("No known vulnerabilities found"), so no OSV-Scanner fallback.
+- Trivy reads `.trivyignore` through a bind mount and `--ignorefile` (the container's working directory is not the repo).
+- Trivy found 8 HIGH findings, all in the Go binaries copied from the official `caddy:2.11-alpine` (v2.11.9, Go 1.27.3) and `restic/restic:0.20.0` (Go 1.27.4) images; both are the newest upstream releases, so there is no fixed image to pin. They are accepted in `.trivyignore` with `exp:2027-01-31` (Trivy reports them again on that day) and the reason above them; every other package is clean.
+- shellcheck runs with `-S warning`: `-s sh` for the image scripts (it does not recognise `#!/command/with-contenv sh`), `-s bash` for `infra/scripts/*.sh`; `db-ensure.sql` is not a script. The pre-existing `infra/scripts/dev.sh` got a `# shellcheck source=/dev/null` line for its env file.
+- A tag with any `-` is a prerelease (no `:latest`, `--prerelease`), not only `-rc` ones.
+- Local proof: actionlint 1.7.7 (digest-pinned) clean; `size.sh … 100` exits 1 and `… 900` exits 0 (848 MB); Trivy exits 0 with the ignore file. Not proven here: the workflows on GitHub. `ci.yml` runs on pushes to main and on pull requests, so pushing this branch runs nothing; ZAP was not run on the dev box (nightly only).
+
 ### Task 13: Host scripts and the operator's runbook
 
 **Files:**

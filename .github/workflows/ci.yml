@@ -30,6 +30,9 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Audit (production dependencies)
+        run: pnpm audit --prod --audit-level high
+
       - name: Lint
         run: pnpm -w lint
 
@@ -77,3 +80,46 @@ jobs:
 
       - name: Real-API e2e
         run: pnpm e2e:real
+
+  image:
+    name: image (build, size, Trivy, shellcheck, image tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the image
+        run: docker build -f infra/image/Dockerfile --build-arg OG_VERSION=ci-${{ github.sha }} -t og:ci .
+
+      - name: Size (900 MB budget)
+        run: sh infra/image/size.sh og:ci 900
+
+      - name: Trivy (HIGH and CRITICAL with a fix)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro"
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore --exit-code 1 og:ci
+
+      - name: Shellcheck
+        run: |
+          sc() { docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d -S warning "$@"; }
+          # The image's scripts are POSIX sh (with-contenv shebangs included); host scripts are bash.
+          sc -s sh infra/image/*.sh infra/image/rootfs/usr/local/bin/* infra/image/rootfs/usr/local/lib/og/env.sh \
+            infra/image/rootfs/usr/local/lib/og/init-data infra/image/rootfs/usr/local/lib/og/migrate
+          sc -s bash infra/scripts/*.sh
+
+      - name: Image tests
+        if: hashFiles('apps/api/vitest.image.config.ts') != ''
+        run: pnpm --filter @openglazier/api test:image
+        env:
+          OG_IMAGE: og:ci

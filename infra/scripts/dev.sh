@@ -21,6 +21,7 @@ if [ ! -f "$env_file" ]; then
   echo "Wrote $env_file with fresh secrets."
 fi
 set -a
+# shellcheck source=/dev/null
 . "./$env_file"
 set +a
 export DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@127.0.0.1:${POSTGRES_PORT:-5432}/$POSTGRES_DB"
