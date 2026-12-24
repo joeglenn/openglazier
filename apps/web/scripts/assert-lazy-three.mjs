@@ -1,4 +1,4 @@
-// Fails the build if three.js reached the initial bundle: index.html's scripts and their static imports.
+// Fails the build if three.js or Stripe.js reached the initial bundle: index.html's scripts and their static imports.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -32,6 +32,14 @@ if (withThree.length === 0)
 const leaked = [...initial].filter((f) => withThree.includes(f.replace(/^assets\//, '')));
 if (leaked.length > 0) {
   process.stderr.write(`three.js is in the initial bundle:\n${leaked.join('\n')}\n`);
+  process.exit(1);
+}
+// Stripe.js loads only on the customer's pay page (plan Phase 9 Task 15).
+const withStripe = [...initial].filter((f) =>
+  readFileSync(join(DIST, f), 'utf8').includes('js.stripe.com'),
+);
+if (withStripe.length > 0) {
+  process.stderr.write(`Stripe.js is in the initial bundle:\n${withStripe.join('\n')}\n`);
   process.exit(1);
 }
 const kb = (files) =>

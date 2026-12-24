@@ -366,6 +366,14 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
     path: 'p/$token',
     component: lazyRouteComponent(() => import('./features/portal/PortalPage.js'), 'PortalPage'),
   });
+  const invoicePortalRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: 'i/$token',
+    component: lazyRouteComponent(
+      () => import('./features/portal/InvoicePortalPage.js'),
+      'InvoicePortalPage',
+    ),
+  });
   const appointmentRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: 'a/$token',
@@ -410,6 +418,7 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
     loginRoute,
     enquireRoute,
     portalRoute,
+    invoicePortalRoute,
     appointmentRoute,
     fieldRoute.addChildren([...fieldRoutes]),
     pairRoute,

@@ -246,6 +246,51 @@ function Question({ token, onClose }: { token: string; onClose: () => void }) {
   );
 }
 
+/** A bad, expired or revoked link (every one is the same 404), or another failure. */
+export function LinkError({ error }: { error: unknown }) {
+  const gone = error instanceof ApiError && error.status === 404;
+  return (
+    <Container size="sm" py="xl">
+      <Alert color="gray" title={gone ? 'Link not valid' : 'Something went wrong'}>
+        {gone
+          ? 'This link has expired or is no longer valid. Contact the company that sent it for a new one.'
+          : errorMessage(error)}
+      </Alert>
+    </Container>
+  );
+}
+
+/** The sender's name, contact details and GST number, with the document's PDF. */
+export function CompanyHeader({
+  company: co,
+  pdfUrl,
+}: {
+  company: PortalQuote['company'];
+  pdfUrl: string;
+}) {
+  return (
+    <Group justify="space-between" align="flex-start">
+      <Group gap="sm" align="center">
+        {co.logoUrl && <Image src={co.logoUrl} alt="" h={48} w="auto" />}
+        <div>
+          {co.name && (
+            <Title order={1} size="h3">
+              {co.name}
+            </Title>
+          )}
+          <Text size="sm" c="dimmed">
+            {[co.phone, co.email, co.address].filter(Boolean).join(' · ')}
+          </Text>
+          {co.gstNumber && <Text size="xs" c="dimmed">{`GST ${co.gstNumber}`}</Text>}
+        </div>
+      </Group>
+      <Button component="a" variant="default" href={pdfUrl} target="_blank" rel="noreferrer">
+        Download PDF
+      </Button>
+    </Group>
+  );
+}
+
 /** The customer's view of a sent quote through its tokenised link: no app chrome, phone first. */
 export function PortalPage() {
   useNoIndex();
@@ -269,48 +314,13 @@ export function PortalPage() {
     setDialog(null);
   };
 
-  if (error) {
-    const gone = error instanceof ApiError && error.status === 404;
-    return (
-      <Container size="sm" py="xl">
-        <Alert color="gray" title={gone ? 'Link not valid' : 'Something went wrong'}>
-          {gone
-            ? 'This link has expired or is no longer valid. Contact the company that sent it for a new one.'
-            : errorMessage(error)}
-        </Alert>
-      </Container>
-    );
-  }
+  if (error) return <LinkError error={error} />;
   if (!p) return null;
   const { company: co, quote: q } = p;
   return (
     <Container size="lg" py="md" px="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-start">
-          <Group gap="sm" align="center">
-            {co.logoUrl && <Image src={co.logoUrl} alt="" h={48} w="auto" />}
-            <div>
-              {co.name && (
-                <Title order={1} size="h3">
-                  {co.name}
-                </Title>
-              )}
-              <Text size="sm" c="dimmed">
-                {[co.phone, co.email, co.address].filter(Boolean).join(' · ')}
-              </Text>
-              {co.gstNumber && <Text size="xs" c="dimmed">{`GST ${co.gstNumber}`}</Text>}
-            </div>
-          </Group>
-          <Button
-            component="a"
-            variant="default"
-            href={portalApi.pdfUrl(token)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Download PDF
-          </Button>
-        </Group>
+        <CompanyHeader company={co} pdfUrl={portalApi.pdfUrl(token)} />
         <div>
           <Title order={2}>{`Quote ${q.number}`}</Title>
           <Text fw={500}>{q.customer.name}</Text>
