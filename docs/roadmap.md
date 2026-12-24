@@ -185,7 +185,7 @@ D10, G8, I8 (QuickBooks Online), I9, I12, F4 (geofence), S9 (Google two-way), A3
   - an image-size budget;
   - VPS bootstrap and the GHCR publish in CI.
 - **Plan:** [`plans/phase-13-image-and-go-live.md`](plans/phase-13-image-and-go-live.md) (9.5 h: 8.5 h built and proved on the dev box with Docker, plus a 1 h go-live session with the owner). It covers:
-  - a Debian-based image measured at about 850 MB;
+  - a Debian-based image measured at 846 MB;
   - socket-only Postgres;
   - a migration runner that dumps before it migrates and refuses rollbacks past a `_contract` migration;
   - restic backups that carry the encryption key;
@@ -194,18 +194,19 @@ D10, G8, I8 (QuickBooks Online), I9, I12, F4 (geofence), S9 (Google two-way), A3
 
   No migration.
 
-- **Exit criteria:**
-  - On a clean host, `docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.io/joeglenn/openglazier:latest` → the setup wizard → `/readyz` 200.
-  - Recreating the container on the same volume keeps the data and the login.
-  - The upgrade and rollback tests (expand and contract, spec §8.3) pass.
-  - The image is ≤ 900 MB uncompressed, with the size recorded in the release notes.
-  - On the VPS: the setup wizard runs, the domain is set, `/readyz` returns 200 over HTTPS on the domain, and `curl -I http://<domain>` from a public host returns 308 over **both IPv4 and IPv6** (the container runs with `--network host`; spec §6 item 3).
-  - The offsite restic backup succeeds and a restore drill passes.
-  - Uptime Kuma on its off-box machine alerts when the droplet is stopped.
-  - Trivy and `pnpm audit` show no high or critical issues; a nightly ZAP baseline runs in CI against the freshly built image.
-  - The owner's existing customers and price lists import through a dry-run report first, then commit.
-  - E2E flow 1 passes on the VPS with Stripe in test mode.
-  - Design save p95 is under 300 ms.
+- **Exit criteria** (dev box: Task 14; the ⏳ ones need the owner, the droplet, Stripe or GitHub's own runs, and are checked in the go-live session, Task 15):
+  - ✅ On the dev box, one `docker run` of the image on an empty volume → the setup wizard → `/readyz` 200 (`image-test/boot.test.ts`; `OG_IMAGE=<tag> pnpm e2e:real` runs the setup wizard and every real-stack spec against the image). ⏳ The same `docker run … ghcr.io/joeglenn/openglazier:latest` on a clean server, from the published package.
+  - ✅ Recreating the container on the same volume keeps the data, both secrets byte for byte, and the login with password and TOTP, with no second `initdb` and no new setup token (`image-test/boot.test.ts`).
+  - ✅ The upgrade and rollback tests (expand and contract, spec §8.3) pass on real images (`image-test/upgrade.test.ts`, `image-test/host.test.ts` through `og-host.sh`).
+  - ✅ The image is ≤ 900 MB uncompressed: **846 MB** (`infra/image/size.sh`). ⏳ Recorded in the release notes: `release.yml` does it on the first tag.
+  - ⏳ On the VPS: the setup wizard runs, the domain is set, `/readyz` returns 200 over HTTPS on the domain, and `curl -I http://<domain>` from a public host returns 308 over **both IPv4 and IPv6** (the container runs with `--network host`; spec §6 item 3). On the dev box the same rules pass with Caddy's internal issuer and a public-range test network (`image-test/https.test.ts`), and `smoke.sh` without a domain.
+  - ⏳ The offsite restic backup succeeds and a restore drill passes. On the dev box both pass against a local restic repository (`image-test/host.test.ts` drill, `image-test/restore.test.ts`); B2 is untried.
+  - ⏳ Uptime Kuma on its off-box machine alerts when the droplet is stopped.
+  - ✅ Trivy (HIGH and CRITICAL with a fix, an empty `.trivyignore`: Caddy and restic are rebuilt with Go 1.27.5) and `pnpm audit --prod --audit-level high` are clean on the dev box. ⏳ The nightly ZAP baseline is configured (`nightly.yml`) but has not run yet: it runs only on GitHub's schedule.
+  - ⏳ The owner's existing customers and price lists import through a dry-run report first, then commit. The dry run → commit path is proven with SYNTHETIC files (`crm/import.test.ts`; price sheets since Phase 2, and the SYNTHETIC PDF sheet through the image's CLI in `image-test/boot.test.ts`); the owner's real export is `TODO(real-data)`.
+  - ⏳ E2E flow 1 passes on the VPS with Stripe in test mode (no Stripe keys yet).
+  - ✅ Design save p95 is under 300 ms on the dev box: **36.6 ms** over 50 saves against the image (`e2e-real/phase13-perf.spec.ts`). ⏳ On the droplet.
+  - ✅ Gate green (Task 14: gate, `test:pdf`, `e2e:docker` three times in a row, `test:image`, and `e2e:real` on the compose stack and against the image).
 
 ## Phase 14: Web configurator and custom report builder (after go-live)
 

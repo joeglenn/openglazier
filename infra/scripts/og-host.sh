@@ -65,7 +65,8 @@ upgrade() {
   img=$(image "$tag")
   docker pull -q "$img" >/dev/null || docker image inspect "$img" >/dev/null 2>&1 || die "cannot pull $img"
   cur=$(tag_file current)
-  echo "$cur" >"$OG_ETC/previous-tag"
+  # The same tag only recreates the container (a changed env file): keep the tag a rollback goes back to.
+  [ "$cur" = "$tag" ] || echo "$cur" >"$OG_ETC/previous-tag"
   docker stop -t 35 "$OG_NAME" >/dev/null 2>&1 || true
   remove_current
   # Never rolls back by itself: a refused or failed migration needs the owner's decision.

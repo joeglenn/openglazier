@@ -8,6 +8,35 @@ OpenGlazier ships as one Docker image, `ghcr.io/joeglenn/openglazier:<version>`.
 
 Exit codes are `0` ok, `1` failed, `64` usage, `75` refused (restore first) and `78` configuration. A container that refuses to start stops with exit status 1, and `docker logs openglazier` shows the reason on a line starting with `openglazier:` or `og-migrate:`.
 
+## Go-live checklist (owner)
+
+Do these in order. Names in angle brackets are yours to choose; nothing here is a real address. The agent never types a secret: you type each one at a `read -rsp` prompt into `/etc/openglazier/env` (0600). The phase plan's Part B has the costs and the agent's checks for each step.
+
+Before the go-live session, gather:
+
+1. **A DigitalOcean account** with 2FA and a payment method.
+2. **The droplet:** `tor1`, Basic Regular, 8 GiB / 4 vCPU / 160 GiB, Ubuntu 24.04 or 26.04 LTS, IPv6 ticked, free monitoring on, your and the agent's SSH public keys, no root password.
+3. **A domain name** for the app (for example `glass.<your domain>`): an A and an AAAA record to the droplet, DNS only (no proxy), TTL 300.
+4. **Backblaze B2:** a private bucket, an application key limited to it, and a **restic password** you choose. Keep the password and a copy of the env file in your password manager and on paper: without the password no backup can be restored.
+5. **Email:** a transactional provider with SMTP on **port 2525** (Email on DigitalOcean), the sending domain verified (SPF, DKIM, then DMARC `p=none`), and the `SMTP_URL` and `MAIL_FROM` values.
+6. **Stripe test keys** (secret and publishable). The live keys wait until one real job has passed in test mode.
+7. **Uptime Kuma** on an always-on machine of yours: an HTTP keyword monitor on `https://<domain>/readyz` (`"db":"ok"`) with certificate-expiry alerts, and two push monitors (backup: 26 h heartbeat; drill: 32 days). Their push URLs become `BACKUP_PING_URL` and `DRILL_PING_URL`.
+8. Optional: **Twilio** (account SID, auth token, sending number) for SMS; your **customer list as CSV** (Importing customers from a CSV file) and your **supplier price sheets**.
+
+Then, in the session (about an hour, with you present):
+
+1. The integrator pushes the release tag (`v1.0.0-rc.<n>`) and its workflow publishes the image. **Make the GHCR package public** once: GitHub → Packages → openglazier → Package settings → Change visibility (GitHub has no API for this).
+2. **Bootstrap** the droplet from a checkout of that tag (Install on the droplet, step 1).
+3. **Write the env file:** `SERVER_PUBLIC_IPS`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `SMTP_URL`, `MAIL_FROM`, `BACKUP_PING_URL`, `DRILL_PING_URL` (and the Twilio values if you have them). Leave Stripe out for now: the app refuses to start with only some of the three Stripe values, and the webhook secret exists only after step 4. The agent checks it by printing names and value lengths only.
+4. **Test pass on a throwaway volume:** `OG_VOLUME=og-golive-test openglazier-host start <rc version>`, set up a test owner through the tunnel (First run before a domain), save the domain, then `smoke.sh https://<domain> <domain>` (308 over IPv4 and IPv6, HSTS, `/readyz` ok). Register the Stripe test webhook `https://<domain>/api/webhooks/stripe` in the Stripe dashboard, add `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` and its `whsec_…` as `STRIPE_WEBHOOK_SECRET` to the env file together, recreate the container (`OG_VOLUME=og-golive-test openglazier-host upgrade <rc version>`), and click through a test payment. Back up now (Settings → Backups shows a last offsite run), then `openglazier-host drill` (exit 0, the drill monitor turns green). Remove the test container and volume.
+5. **The real instance:** move the preview instance's data in (Moving the preview instance into the image), or `openglazier-host start <version>` on a fresh volume and run the setup wizard through the tunnel.
+6. **Domain:** Settings → Domain → the go-live name; for moved data, accept "regenerate links" for unsent documents. `smoke.sh` passes again.
+7. **Your data:** customers (Importing customers from a CSV file: dry run, then `--commit`), price sheets the preview did not have (Loading a real supplier price sheet privately), and a newer hardware profile if there is one (`docker exec -i openglazier openglazier load-hardware-profile < <profile>.json`). Delete the copies in `/data/private` afterwards.
+8. **Backups:** Back up now. The next morning, Settings → Backups shows the 03:30 run and the backup monitor is green.
+9. **Monitoring:** power the droplet off from the DigitalOcean console; Uptime Kuma alerts. Power it on; the container comes back healthy by itself.
+10. **Retire the preview:** stop it once your data checks out, and remove its DNS record.
+11. **Stripe live mode** later: after one real job has passed end to end in test mode, swap in the live keys and a live webhook secret, then `openglazier-host upgrade <current version>` to recreate the container.
+
 ## Install on the dev box
 
 ```sh

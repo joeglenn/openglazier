@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 5179;
+// Measures main-thread stalls, so it runs alone after every other project (4 workers of software WebGL beside it stall the page).
+const TIMING = /a long solve in the worker leaves the main thread free for input/;
+
+const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } };
+const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 
 /** e2e against the Vite dev server with the MSW mock api. */
 export default defineConfig({
@@ -19,11 +24,15 @@ export default defineConfig({
     },
   },
   projects: [
+    { name: 'desktop', grepInvert: TIMING, use: desktop },
+    { name: 'phone', grepInvert: TIMING, use: phone },
     {
-      name: 'desktop',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      name: 'desktop-timing',
+      grep: TIMING,
+      use: desktop,
+      dependencies: ['desktop', 'phone', 'firefox', 'webkit'],
     },
-    { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+    { name: 'phone-timing', grep: TIMING, use: phone, dependencies: ['desktop-timing'] },
     // Cross-engine resultHash parity only: the solve runs in each engine's worker, no screenshots.
     ...(['firefox', 'webkit'] as const).map((name) => ({
       name,

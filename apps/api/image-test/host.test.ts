@@ -87,6 +87,9 @@ describe('og-host.sh', () => {
     const up = await host('upgrade', 'b');
     expect(up.code, up.err).toBe(0);
     expect([await tag('current'), await tag('previous')]).toEqual(['b', 'a']);
+    // Recreating on the same tag (a changed env file, docs/ops/README.md) keeps the real previous tag.
+    expect((await host('upgrade', 'b')).code).toBe(0);
+    expect(await tag('previous')).toBe('a');
     const back = await host('rollback');
     expect(back.code, back.err).toBe(0);
     expect(await runningImage()).toBe(`${REPO}:a`);

@@ -3,8 +3,7 @@
 # Pin each image by digest when bumping it: docker buildx imagetools inspect <name:tag>.
 ARG NODE_IMAGE=node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298
 ARG PG_IMAGE=postgres:16-trixie@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
-ARG CADDY_IMAGE=caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-ARG RESTIC_IMAGE=restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+ARG GO_IMAGE=golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
 ARG BASE_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 FROM ${NODE_IMAGE} AS build
@@ -22,8 +21,35 @@ RUN --mount=type=cache,id=og-pnpm,target=/root/.local/share/pnpm/store \
  && cp -r /src/apps/web/dist /out/srv
 
 FROM ${PG_IMAGE} AS pg
-FROM ${CADDY_IMAGE} AS caddy
-FROM ${RESTIC_IMAGE} AS restic
+# Caddy and restic are rebuilt from their released module sources: the upstream binaries were built with
+# a Go and x/net (and Caddy's klauspost/compress) that carry HIGH CVEs (GO-2026-6860/6865/7037/7038/7039/
+# 7049/7051). The go command checks every module against sum.golang.org. Drop each bump (and go back to the
+# official images) once an upstream release is built with it.
+FROM ${GO_IMAGE} AS gobin
+ARG CADDY_VERSION=v2.11.9
+ARG RESTIC_VERSION=v0.20.0
+ENV CGO_ENABLED=0 GOFLAGS=-trimpath
+WORKDIR /caddy
+# Caddy's own cmd/caddy/main.go, built as a dependency (as xcaddy does) so `caddy version` names the release.
+# Build tags match the upstream binaries (restic's self-update command is left out: the image is updated as a whole).
+COPY <<EOF main.go
+package main
+
+import (
+	caddycmd "github.com/caddyserver/caddy/v2/cmd"
+	_ "github.com/caddyserver/caddy/v2/modules/standard"
+)
+
+func main() { caddycmd.Main() }
+EOF
+RUN --mount=type=cache,id=og-gomod,target=/go/pkg/mod --mount=type=cache,id=og-gobuild,target=/root/.cache/go-build \
+    go mod init caddy \
+ && go get github.com/caddyserver/caddy/v2@${CADDY_VERSION} golang.org/x/net@v0.64.0 github.com/klauspost/compress@v1.20.2 \
+ && go mod tidy && go build -tags nobadger,nomysql,nopgx -ldflags='-s -w' -o /out/caddy . \
+ && go mod download github.com/restic/restic@${RESTIC_VERSION} \
+ && cp -r /go/pkg/mod/github.com/restic/restic@${RESTIC_VERSION} /restic && chmod -R u+w /restic && cd /restic \
+ && go get golang.org/x/net@v0.64.0 \
+ && go build -tags disable_grpc_modules -ldflags='-s -w' -o /out/restic ./cmd/restic
 FROM ${NODE_IMAGE} AS node
 
 FROM ${BASE_IMAGE}
@@ -36,8 +62,7 @@ COPY --from=pg /usr/lib/postgresql/16 /usr/lib/postgresql/16
 COPY --from=pg /usr/share/postgresql/16 /usr/share/postgresql/16
 # Debian's postgresql.conf.sample in 16/ is a symlink to this one.
 COPY --from=pg /usr/share/postgresql/postgresql.conf.sample /usr/share/postgresql/postgresql.conf.sample
-COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
-COPY --from=restic /usr/bin/restic /usr/local/bin/restic
+COPY --from=gobin /out/caddy /out/restic /usr/local/bin/
 # shortcut: libgbm1 drags in Mesa's GPU stack (~200 MB of LLVM) that headless printing never loads; apt then sees libgbm1 as broken, and the image never runs apt again. Drop when Debian splits it out.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium-headless-shell fonts-liberation fonts-dejavu-core \

@@ -18,7 +18,7 @@ send quotes the customer accepts online, order the glass, and run the job — on
 </div>
 
 > [!WARNING]
-> **Early development — not ready for real jobs yet.** Phases 0–11 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone, and **card payments have never run against Stripe**: no Stripe keys exist yet, so they are tested only against a fake gateway); the single-image deploy (Phase 13) is still being finished. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+> **Early development — not ready for real jobs yet.** Phases 0–11 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone, and **card payments have never run against Stripe**: no Stripe keys exist yet, so they are tested only against a fake gateway); the single-image deploy (Phase 13) is built and proven on the dev box (install, upgrade, rollback, backups to a local restic repository, restore) but is **not live yet**: it has never run on a server, with a real domain, offsite backups or real email. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
 
 ---
 
@@ -106,9 +106,16 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 - ✅ **Accountant export** for any period: GST/HST collected by code with _suggested_ return lines (the accountant confirms them), invoices, credit notes, payments and refunds, and receivables aging, as five CSV files and a PDF. Four totals are checked against the ledger on every export; if one fails, the page and the PDF say **DOES NOT TIE**.
 - ✅ **Hardware stock:** receiving a purchase order adds to the catalogue count once (a repeated receive adds nothing), "Use from stock" on a job takes items off with a diary line, and a **Low stock** dashboard card lists items at or below their reorder point.
 
+### ✅ Install and operations
+
+- ✅ **One Docker image** with Postgres, the app and Caddy inside, and all data in one `/data` volume: secrets generated on first boot, the setup wizard reachable only from a private address until a domain is set, then automatic HTTPS.
+- ✅ Upgrades take a verified database dump before migrating; a rollback past a destructive migration is refused until that dump is restored, and the host script does it for you.
+- ✅ Nightly backups with restic (the encryption key travels with the data), "Back up now" in Settings, a monthly restore drill, and an email when backups go stale or the disk fills.
+- ✅ Customer import from CSV with a dry-run report first.
+
 ### 🚧 Still to come
 
-Single-image deploy.
+Go-live on a real server: the owner's droplet, domain, offsite backup bucket, email provider, Stripe keys and uptime monitor ([go-live checklist](docs/ops/README.md#go-live-checklist-owner)).
 
 ## Screenshots
 
@@ -153,6 +160,7 @@ packages/
 - **~2,250 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
 - **Browser e2e** against a mock API and a **real-stack e2e** (Postgres + api + Caddy + Chromium + a local SMTP catcher) — both in CI on every push.
 - Pinned golden hashes for every design template, checked in Chromium, Firefox and WebKit.
+- **Image tests** boot the real Docker image (first boot, recreate, two containers on one volume, upgrade and rollback, restore, HTTPS, memory under load), and Trivy scans it for fixable HIGH and CRITICAL CVEs with nothing ignored.
 
 ## Quick start (dev box)
 
@@ -181,12 +189,14 @@ End-to-end tests (Docker only, no browser libraries needed on the host):
 pnpm --filter @openglazier/web e2e:docker   # the UI against the MSW mock
 pnpm e2e:real                               # real api + Postgres + Chromium behind real Caddy, torn down after
 pnpm --filter @openglazier/api test:pdf     # real-Chromium PDF tests
+docker build -f infra/image/Dockerfile -t og:dev . && OG_IMAGE=og:dev pnpm --filter @openglazier/api test:image
 ```
 
-Production will be one container (Phase 13):
+Production is one container. On a server, `infra/scripts/bootstrap-vps.sh` prepares the host and `openglazier-host start <version>` runs it; [`docs/ops/README.md`](docs/ops/README.md) has the install, [the env file reference](docs/ops/README.md#the-env-file), upgrades, rollback, backups and restore. To try the image locally once a release is published:
 
 ```sh
-docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.io/joeglenn/openglazier:latest
+docker run -d --name openglazier -p 127.0.0.1:8640:80 -v openglazier:/data ghcr.io/joeglenn/openglazier:<version>
+docker logs openglazier 2>&1 | grep 'Setup token'   # then open http://localhost:8640
 ```
 
 ## Documents
@@ -196,7 +206,7 @@ docker run -d --name openglazier -p 80:80 -p 443:443 -v openglazier:/data ghcr.i
 - [`docs/plans/`](docs/plans/) — one implementation plan per phase, written just in time, each with a _Deviations_ section recording what was actually built.
 - [`docs/contracts/`](docs/contracts/) — versioned API contracts shared by api and web.
 - [`docs/adr/`](docs/adr/) — decisions that are expensive to reverse.
-- [`docs/ops/`](docs/ops/README.md) — operations: loading a private supplier price sheet into a running instance.
+- [`docs/ops/`](docs/ops/README.md) — operations: the go-live checklist, install, the env file, upgrade and rollback, backups, restore, importing customers and price sheets.
 
 <details>
 <summary><b>Design decisions in brief</b></summary>

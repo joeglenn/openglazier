@@ -104,9 +104,11 @@ test('P1–P8: the SYNTHETIC fixture loads once and every report equals the hand
   expect(await report(page, `suppliers?${PERIOD}`)).toEqual(SYNTHETIC_REPORTS.suppliers);
   expect(await report(page, `visits?${PERIOD}`)).toEqual(SYNTHETIC_REPORTS.visits);
   const { customers } = (await report(page, 'customers')) as {
-    customers: { name: string }[];
+    customers: { customerId: string }[];
   };
-  expect(customers.filter((c) => c.name.startsWith('SYNTHETIC '))).toEqual(
+  // The fixture's own rows: earlier specs on this instance add SYNTHETIC customers too (phase11).
+  const fixtureIds = new Set(SYNTHETIC_REPORTS.customers.map((c) => c.customerId));
+  expect(customers.filter((c) => fixtureIds.has(c.customerId))).toEqual(
     SYNTHETIC_REPORTS.customers,
   );
 
