@@ -909,6 +909,14 @@ it('keeps the newest 3 pre-migration dumps', async () => {});
 - [ ] **Step 4: Run** the test, shellcheck (`-s sh`), the gate and a rebuild with one boot (as in Task 3 Step 4). Expected: PASS. The boot log shows `og-migrate: dumped to /data/backups/pre-p13-dev-….dump` and `applied 0001_account` … on first boot, and `schema up to date` on the second.
 - [ ] **Step 5: Commit:** `git add infra/image apps/api/src/shared/db/migrate-parity.test.ts && git commit -m "build(image): og-migrate with pre-migration dump and contract-rollback guard (Task 4)"`
 
+**Deviations (as built):**
+
+- `_prisma_migrations` is created only after the verified dump (the plan created it first), so a refused or failed dump leaves the database exactly as it was; the read-only test asserts the table is absent.
+- A failed migration exits 1 (not psql's 3) and names the file and the dump taken before the run. Usage errors exit 64.
+- The parity test confirmed Prisma's `checksum` is the SHA-256 of the raw `migration.sql`; schema dumps are compared without pg_dump's comment lines and its random `\restrict` key.
+- The tests share one Testcontainer with one database per test, and read the folder list from `prisma/migrations`, so a new migration (for example Phase 10's `0011_reporting`) needs no test change.
+- Boot log on the image: `dumped to /data/backups/pre-p13-dev-….dump`, `applied 0001_account` … `applied 0010_billing_comms`, then `schema up to date` after a restart.
+
 ### Task 5: `og-restore` and `openglazier verify-key`
 
 **Files:**
