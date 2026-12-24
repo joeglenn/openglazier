@@ -2,6 +2,7 @@ import {
   REPORT_FIXTURE_PERIOD as P,
   SYNTHETIC_REPORTS as X,
   type JobReport,
+  type QuoteReport,
 } from '@openglazier/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
@@ -57,5 +58,38 @@ describe('GET /reports/jobs', () => {
       ['to'],
     ]);
     expect(await errorPaths(`/api/reports/jobs?${period}&dateBy=sent`)).toEqual([400, ['dateBy']]);
+  });
+});
+
+describe('GET /reports/quotes', () => {
+  it('gives the known numbers (exit criterion)', async () => {
+    expect(await api.get<QuoteReport>(`/api/reports/quotes?${period}`)).toEqual(X.quotes);
+  });
+
+  it('a quote sent at 23:30 local on Jan 31 is January’s, 11 days after its enquiry (Review Focus 1)', async () => {
+    const r = await api.get<QuoteReport>(`/api/reports/quotes?${period}`);
+    expect(r.quotes.find((q) => q.number === 'SYN-Q4')).toMatchObject({
+      sentOn: '2025-01-31',
+      enquiryToSentDays: 11,
+    });
+    expect(r.months[0]).toMatchObject({ month: '2025-01', quotesSent: 2 });
+  });
+
+  it('a one-month period has one month and the same win-rate rules', async () => {
+    const r = await api.get<QuoteReport>('/api/reports/quotes?from=2025-02-01&to=2025-02-28');
+    expect(r.months.map((m) => m.month)).toEqual(['2025-02']);
+    expect([r.summary.sent, r.summary.won, r.summary.expired, r.summary.winRateBp]).toEqual([
+      2,
+      1,
+      1,
+      '5000',
+    ]);
+  });
+
+  it('400 on a span over 1,096 days (Review Focus 10)', async () => {
+    expect(await errorPaths('/api/reports/quotes?from=2020-01-01&to=2025-01-01')).toEqual([
+      400,
+      ['to'],
+    ]);
   });
 });

@@ -1,12 +1,18 @@
-import { DashboardSettingsSchema, JobReportQuerySchema } from '@openglazier/contracts';
+import {
+  DashboardSettingsSchema,
+  JobReportQuerySchema,
+  ReportPeriodSchema,
+} from '@openglazier/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { createJobReport } from './jobs.js';
+import type { createQuoteReport } from './quotes.js';
 import type { DashboardService } from './service.js';
 
 /** The Phase 10 reports (reporting.md v1.1), one read-only service each. */
 export interface ReportServices {
   jobs: ReturnType<typeof createJobReport>;
+  quotes: ReturnType<typeof createQuoteReport>;
 }
 
 /** docs/contracts/reporting.md v1.2. */
@@ -23,5 +29,8 @@ export function reportingRoutes(
   // ── reports (Phase 10 lanes B and C)
   r.get('/api/reports/jobs', { schema: { querystring: JobReportQuerySchema } }, (req) =>
     reports.jobs.get(req.query),
+  );
+  r.get('/api/reports/quotes', { schema: { querystring: ReportPeriodSchema } }, (req) =>
+    reports.quotes.get(req.query),
   );
 }

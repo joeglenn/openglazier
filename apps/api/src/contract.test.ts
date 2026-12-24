@@ -165,6 +165,7 @@ import {
   RefundCreateSchema,
   AgingSchema,
   JobReportSchema,
+  QuoteReportSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -3038,6 +3039,12 @@ describe('auth-setup contract v1.3', () => {
       const r = await ok({ url: `/api/reports/jobs?${period}`, auth }, 200, JobReportSchema);
       expect(r.jobs.map((j) => j.number)).toEqual(['SYN-J1', 'SYN-J2', 'SYN-J3']);
       await problem({ url: '/api/reports/jobs?from=2025-01-01', auth }, 400, 'VALIDATION_FAILED');
+    });
+
+    it('quotes', async () => {
+      const r = await ok({ url: `/api/reports/quotes?${period}`, auth }, 200, QuoteReportSchema);
+      expect(r.summary.sent).toBe(6);
+      await problem({ url: '/api/reports/quotes?to=2025-01-01', auth }, 400, 'VALIDATION_FAILED');
     });
   });
 

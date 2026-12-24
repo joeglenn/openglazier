@@ -67,6 +67,7 @@ import {
   type RoutingService,
 } from './modules/scheduling/index.js';
 import { createJobReport } from './modules/reporting/jobs.js';
+import { createQuoteReport } from './modules/reporting/quotes.js';
 import { createDashboardService } from './modules/reporting/service.js';
 import {
   createJobService,
@@ -245,6 +246,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     dashboard: createDashboardService({ prisma, quotes, clock }),
     reports: {
       jobs: createJobReport({ prisma }),
+      quotes: createQuoteReport({ prisma }),
     },
   });
   // ── scheduling (Phase 7 lane B)
