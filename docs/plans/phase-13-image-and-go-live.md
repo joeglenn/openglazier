@@ -975,6 +975,14 @@ Then shellcheck and the gate. Expected: PASS and the exit codes shown.
 
 - [ ] **Step 5: Commit:** `git add infra/image apps/api/src/cli.ts apps/api/src/modules/account/verify-key.test.ts && git commit -m "feat(ops): og-restore (dump, restic, import) and openglazier verify-key (Task 5)"`
 
+**Deviations (as built):**
+
+- `og-restore` checks `/data/.lock` before it writes anything (restic and the imported key land in `/data` before step 3), then again after `init-data`.
+- It runs `init-data` with `sh`: a one-off `--entrypoint og-restore` container never ran `/init`, so `with-contenv` has no saved environment to load.
+- `pg_restore` reads the dump on stdin (`postgres` cannot read `og`'s 0700 `backups/`) into a new `openglazier_restore` database, which replaces `openglazier` only once the restore completed (review fix: the plan dropped the live database first, so a truncated or wrong dump lost the current data).
+- `db-ensure.sql` takes the password with `\getenv pw PGPASSWORD` instead of `psql -v pw=…`: argv is readable by every user in the container, environ is not (review fix).
+- Proved on the image (a throwaway script, not committed; everything it made was removed): first boot under `--memory 3g` (healthy, one setup token, `datcollate` `C.UTF-8`, memory.peak 365 MiB after boot and `seed-sample`); a second container on the live volume stops with the lock message; `og-restore` on a running volume exits 75; recreating on the same volume keeps both secrets byte-identical, `PG_VERSION`'s inode (no second initdb), the data and the TOTP secret, and prints no setup token; a different `APP_ENCRYPTION_KEY` stops the container with the "differs" message and leaves the key file alone; an image with a failing `0099_broken` migration stops with the psql error after a readable `pre-p13-broken-….dump` whose sidecar lists it, and the previous image then starts on the untouched data; a truncated dump makes `og-restore` exit 1 and the current data still starts; `og-restore <dump>` on the stopped volume exits 0 and the data is the dump's; `--import` onto a fresh volume carries the key, data and files (owned by `og`) and starts with no setup token; `--import` with a wrong key exits 1 with the `verify-key` message; `--import` onto a volume with another key refuses; `--from-restic` from a local repository onto a fresh volume restores and starts with the data and files.
+
 ---
 
 ## Lane B: backups, ops-check, customer import, Settings

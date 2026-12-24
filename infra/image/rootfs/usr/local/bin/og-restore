@@ -1,0 +1,65 @@
+#!/bin/sh
+# Restores OpenGlazier onto a STOPPED volume, as a one-off container (spec §8.2):
+#   docker run --rm -v openglazier:/data --entrypoint og-restore <image> <file.dump>
+#   … --from-restic [snapshot]   (RESTIC_* in env: config/ with the key, files/ and the newest dump)
+#   … --import <dir>             (<dir>/openglazier.dump, optional files/ and app-encryption-key)
+# Exit 0 restored, 1 restore or key failed, 64 usage, 75 the volume is in use.
+set -eu
+usage() { echo "usage: og-restore <file.dump> | --from-restic [snapshot] | --import <dir>" >&2; exit 64; }
+fail() { echo "og-restore: $1" >&2; exit 1; }
+[ $# -ge 1 ] || usage
+key=/data/config/app-encryption-key
+# Before anything is written: the running container's postgres holds this lock.
+exec 9>/data/.lock
+flock -n 9 || { echo "og-restore: Another OpenGlazier container is using this volume. Stop it first: docker stop openglazier" >&2; exit 75; }
+exec 9>&-
+case $1 in
+  --from-restic)
+    [ $# -le 2 ] || usage
+    restic restore "${2:-latest}" --target / --include /data/backups --include /data/files --include /data/config \
+      || fail "restic restore failed"
+    # shellcheck disable=SC2012 # dump names have no newlines; newest first by mtime
+    dump=$(ls -1t /data/backups/*.dump 2>/dev/null | head -1)
+    [ -n "$dump" ] || fail "the snapshot has no dump in /data/backups" ;;
+  --import)
+    [ $# -eq 2 ] || usage
+    src=$2 dump=$2/openglazier.dump
+    [ -f "$dump" ] || fail "$dump not found"
+    if [ -f "$src/app-encryption-key" ]; then
+      if [ -f "$key" ]; then
+        [ "$(cat "$key")" = "$(cat "$src/app-encryption-key")" ] || fail "this volume already has another key; use a fresh volume"
+      else
+        install -d -o og -g og -m 0700 /data/config
+        install -o og -g og -m 0600 "$src/app-encryption-key" "$key.tmp" && mv "$key.tmp" "$key"
+      fi
+    fi ;;
+  -*) usage ;;
+  *)
+    [ $# -eq 1 ] || usage
+    dump=$1
+    [ -f "$dump" ] || fail "$dump not found" ;;
+esac
+# Layout, secrets and initdb on a fresh volume; refuses a wrong key or Postgres major (75/78).
+sh /usr/local/lib/og/init-data
+. /usr/local/lib/og/env.sh
+exec 9>/data/.lock
+flock -n 9 || exit 75
+pg() { s6-setuidgid postgres "$@"; }
+pg pg_ctl -D /data/pgdata -w -s -l /tmp/og-restore-postgres.log \
+  -o "-c listen_addresses='' -c unix_socket_directories=/run/postgresql" start || { cat /tmp/og-restore-postgres.log >&2; fail "postgres did not start"; }
+trap 'pg pg_ctl -D /data/pgdata -w -s -m fast stop' EXIT
+psqlsu() { pg psql -X -q -v ON_ERROR_STOP=1 -h /run/postgresql -U postgres -d postgres "$@"; }
+psqlsu -f /usr/local/lib/og/db-ensure.sql || fail "could not create the role"
+# Into a new database, swapped in only when complete: a bad dump never costs the current data.
+psqlsu -c 'DROP DATABASE IF EXISTS openglazier_restore WITH (FORCE)' -c 'CREATE DATABASE openglazier_restore OWNER openglazier' \
+  || fail "could not create the restore database"
+# stdin, because postgres cannot read og's 0700 backups dir. Objects owned by another role land as openglazier.
+pg pg_restore --no-owner --no-acl --role=openglazier --exit-on-error --single-transaction \
+  -h /run/postgresql -U postgres -d openglazier_restore <"$dump" || fail "pg_restore of $dump failed; the current data is untouched"
+psqlsu -c 'DROP DATABASE openglazier WITH (FORCE)' -c 'ALTER DATABASE openglazier_restore RENAME TO openglazier' \
+  || fail "could not swap in the restored database"
+if [ "$1" = --import ] && [ -d "$src/files" ]; then
+  cp -a "$src/files/." /data/files/ && chown -R og:og /data/files
+fi
+openglazier verify-key || fail "the restored data needs the key it was created with"
+echo "Restored $dump. Start OpenGlazier normally; pending migrations run on start, after a fresh dump."

@@ -28,7 +28,7 @@ import { sweepReminders } from './modules/comms/index.js';
 import { loadHardwareProfile } from './modules/design/index.js';
 import { seedReportFixture } from './modules/reporting/fixture.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
-import { deriveKey } from './shared/crypto.js';
+import { deriveKey, open } from './shared/crypto.js';
 import { createPrisma } from './shared/db/prisma.js';
 import { AppError, ConflictError, ValidationError } from './shared/errors.js';
 import { createJobQueue } from './shared/jobs/job-queue.js';
@@ -45,10 +45,12 @@ export interface CliIo {
   readonly sweep?: () => Promise<number>;
   /** Only `seed-report-fixture` reads it (OG_ALLOW_SYNTHETIC=1); absent refuses. */
   readonly allowSynthetic?: boolean;
+  /** Only `verify-key` uses it: the configured APP_ENCRYPTION_KEY. */
+  readonly encryptionKey?: Buffer;
 }
 
 const USAGE =
-  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier seed-report-fixture | openglazier sweep-reminders | openglazier load-hardware-profile < profile.json | openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file>';
+  'usage: openglazier setup-token | openglazier reset-password <email> < new-password | openglazier seed-sample | openglazier seed-report-fixture | openglazier sweep-reminders | openglazier verify-key | openglazier load-hardware-profile < profile.json | openglazier import-price-sheet --supplier <name> --profile <profile.json> [--effective-from YYYY-MM-DD] [--commit] <sheet-file>';
 
 async function resetPassword(email: string | undefined, io: CliIo): Promise<number> {
   const user =
@@ -152,6 +154,28 @@ async function importPriceSheet(args: readonly string[], io: CliIo): Promise<num
   return 0;
 }
 
+/** After a restore: does the configured key open what the database holds sealed? */
+async function verifyKey(key: Buffer, io: CliIo): Promise<number> {
+  const sealed = await io.prisma.user.findMany({
+    where: { totpSecretEnc: { not: null } },
+    select: { totpSecretEnc: true },
+  });
+  if (sealed.length === 0) {
+    io.print('Nothing is sealed yet; any key works.');
+    return 0;
+  }
+  try {
+    for (const u of sealed) if (u.totpSecretEnc) open(key, u.totpSecretEnc);
+  } catch {
+    io.print(
+      'APP_ENCRYPTION_KEY does not open the stored TOTP secret: this is not the key this database was created with.',
+    );
+    return 1;
+  }
+  io.print('The key opens the stored TOTP secret.');
+  return 0;
+}
+
 /** `openglazier <command>`; returns the exit code. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const [command, arg] = argv;
@@ -207,6 +231,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     );
     return 0;
   }
+  if (command === 'verify-key' && io.encryptionKey) return verifyKey(io.encryptionKey, io);
   if (command === 'sweep-reminders' && io.sweep) {
     // The running app's email/sms workers send what this queues, as after its own 15-minute sweep.
     io.print(`Queued reminders for ${String(await io.sweep())} document(s).`);
@@ -236,6 +261,7 @@ if (entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url
       readStdin: () => text(process.stdin),
       allowSynthetic: config.allowSynthetic,
       imports: createImportService(prisma, cpu, storage, clock),
+      encryptionKey: config.encryptionKey,
       sweep: async () => {
         const boss = new PgBoss({
           connectionString: config.databaseUrl,

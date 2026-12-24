@@ -1,5 +1,5 @@
 #!/command/with-contenv sh
 set -eu
 . /usr/local/lib/og/env.sh
-s6-setuidgid postgres psql -X -q -v ON_ERROR_STOP=1 -v pw="$PGPASSWORD" -h /run/postgresql -U postgres -d postgres -f /usr/local/lib/og/db-ensure.sql
+s6-setuidgid postgres psql -X -q -v ON_ERROR_STOP=1 -h /run/postgresql -U postgres -d postgres -f /usr/local/lib/og/db-ensure.sql
 exec s6-setuidgid og og-migrate /app/prisma/migrations
