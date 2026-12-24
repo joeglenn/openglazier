@@ -134,6 +134,18 @@ describe('use from stock on a job', () => {
     expect(await onHand()).toBe(0);
   });
 
+  it('after a dropped connection the next press resends the same key, so a use that landed is not doubled', async () => {
+    const sent = recordUses();
+    const { user, panel } = await jobPage();
+    server.use(http.post('/api/jobs/:id/stock-uses', () => HttpResponse.error(), { once: true }));
+    await user.click(within(panel).getByRole('button', { name: 'Use' }));
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(/Cannot reach/);
+    await user.click(within(panel).getByRole('button', { name: 'Use' }));
+    expect(await screen.findByText(/Used from stock: 1 × SYN-HINGE/)).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.key).toBe(sent[1]?.key);
+  });
+
   it('Put back sends a negative quantity', async () => {
     const sent = recordUses();
     const { user, panel } = await jobPage();

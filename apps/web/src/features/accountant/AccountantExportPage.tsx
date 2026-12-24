@@ -119,7 +119,7 @@ function Totals({ e }: { e: AccountantExport }) {
               {label}
             </Text>
             <Text fw={600}>{total}</Text>
-            <Text size="xs" c="dimmed">{`${count} rows`}</Text>
+            <Text size="xs" c="dimmed">{`${count} ${count === '1' ? 'row' : 'rows'}`}</Text>
           </Card>
         ))}
       </SimpleGrid>

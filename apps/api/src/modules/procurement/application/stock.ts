@@ -8,6 +8,9 @@ import { addEntry } from '../../diary/index.js';
 /**
  * Atomic `on_hand = on_hand + delta` per SKU; bumps `version` so a stale catalogue edit is a 409.
  * An unknown SKU is not stocked.
+ * shortcut: lines hold the SKU text, so renaming a catalogue SKU leaves older PO lines on the old
+ * one and receiving them adds nothing; key lines by hardware item id in a migration if a rename
+ * screen is ever added.
  */
 export async function addToStock(
   tx: Tx,

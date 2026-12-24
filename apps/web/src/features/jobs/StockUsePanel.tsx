@@ -1,7 +1,7 @@
 import { Button, Card, Group, NumberInput, Select, Text, Title } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { errorMessage } from '../../api/client.js';
+import { NetworkError, errorMessage } from '../../api/client.js';
 import { hardwareQuery } from '../catalog/api.js';
 import { uuid } from '../field/uuid.js';
 import { procurementApi } from '../procurement/api.js';
@@ -22,8 +22,9 @@ export function StockUsePanel({ jobId }: { jobId: string }) {
         { hardwareItemId: itemId ?? '', qty: n },
         (key.current ??= uuid()),
       ),
-    onSettled: async () => {
-      key.current = null;
+    onSettled: async (_item, err) => {
+      // No answer (offline) may still have committed: the next press resends the same key.
+      if (!(err instanceof NetworkError)) key.current = null;
       await Promise.all(
         [['diary'], ['catalog'], ['dashboard']].map((k) =>
           queryClient.invalidateQueries({ queryKey: k }),

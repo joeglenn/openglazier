@@ -183,8 +183,6 @@ function AddLine({ poId, run }: { poId: string; run: (fn: Write) => void }) {
         version,
       }),
     );
-    setDescription('');
-    setSku(null);
   };
   return (
     <Group align="end" wrap="wrap">
@@ -477,7 +475,8 @@ export function PurchaseOrderPage() {
         {po.lines.length === 0 && <Text c="dimmed">No lines.</Text>}
         {draft && (
           <Card.Section withBorder inheritPadding py="xs" mt="xs">
-            <AddLine poId={id} run={run} />
+            {/* Remounts (clears) only once a line is added, so a refused line keeps what was typed. */}
+            <AddLine key={po.lines.length} poId={id} run={run} />
           </Card.Section>
         )}
       </Card>

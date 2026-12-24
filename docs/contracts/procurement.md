@@ -27,7 +27,7 @@ Owner: the procurement context (`apps/api/src/modules/procurement`, Phase 6 Task
 
 **Every PO write carries the PO's `version`** (header, line, self-check, send, acknowledge, receive, cancel); a stale one is `409 CONFLICT`. Line writes and line deletes bump the PO's `version`.
 
-**Stock on receive:** receiving changes a hardware line's catalogue item (`hardware_items.on_hand`) by the change in its received quantity, only for a line with a SKU and no cut length. A replay changes nothing; lowering a received quantity subtracts. Each change is one atomic `on_hand ± n` that bumps the item's `version` ([catalog.md](./catalog.md)). Stock may go negative.
+**Stock on receive:** receiving changes a hardware line's catalogue item (`hardware_items.on_hand`) by the change in its received quantity, only for a line with a SKU and no cut length. A replay changes nothing; lowering a received quantity subtracts. Each change is one atomic `on_hand ± n` that bumps the item's `version` ([catalog.md](./catalog.md)). Stock may go negative. A line names its item by SKU text: after the catalogue item's SKU is renamed (only through `PUT /catalog/hardware/:id`; the app has no rename screen), lines that still name the old SKU add nothing when received.
 
 **A sent PO is locked:** its lines, supplier and job never change (`409 PO_LOCKED`). After sending only `expectedAt`, `notes`, acknowledgement, received quantities and actual costs move. Any line or header change on a draft clears `selfCheck`.
 

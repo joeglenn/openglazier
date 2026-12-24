@@ -163,9 +163,9 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 - **Scope:** I13, A8.
 - **Plan:** [`plans/phase-11-accountant-export-and-stock.md`](plans/phase-11-accountant-export-and-stock.md) (3 h): a GST/HST summary by code with suggested return lines, invoices, credit notes, payments and refunds and receivables aging for any period, as five CSV files and a PDF built from the Phase 9 ledger views, with four computed ties (receivables roll-forward, documents, tax rows, aging); stock moved by PO receiving and "Use from stock" on the job, and a Low stock card. No migration.
 - **Exit criteria:**
-  - For a chosen period the export gives a GST summary (collected, by code), invoices, payments, credit notes and receivables aging as CSV and PDF; each total ties to the ledger, and a void or credit note in the period is reflected exactly once.
-  - Receiving a PO adds stock, "used on job" subtracts it, and the below-reorder card lists the item.
-  - Gate green.
+  - ✅ For a chosen period the export gives a GST summary (collected, by code), invoices, payments, credit notes and receivables aging as CSV and PDF; each total ties to the ledger, and a void or credit note in the period is reflected exactly once. The SYNTHETIC Q1 2027 ledger gives the hand-computed totals with all four ties against the real api and Postgres (`reporting/accountant.test.ts`: Q1, the period edge in company time, the void reflected once, CSV, PDF); on the real stack a deposit paid today is in today's export, which ties, and its CSV and PDF download through Caddy (`e2e-real/phase11.spec.ts`); the PDF renders through real Chromium (`shared/pdf/accountant-pdf.test.ts`). **Not run on the real stack:** the Q1 2027 dates themselves (the instance's clock is today).
+  - ✅ Receiving a PO adds stock, "used on job" subtracts it, and the below-reorder card lists the item (`e2e-real/phase11.spec.ts`: a stock PO for 4 received in full adds 4 once, a replayed receive adds nothing, Use from stock 4 takes them off with a diary line; `procurement/stock.test.ts` for races and stale versions).
+  - ✅ Gate green (Task 13: gate, `test:pdf`, `e2e:docker`, `e2e:real` on the branch head).
 
 ## Phase 12: Deferred (only on request)
 

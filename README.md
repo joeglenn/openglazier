@@ -18,7 +18,7 @@ send quotes the customer accepts online, order the glass, and run the job — on
 </div>
 
 > [!WARNING]
-> **Early development — not ready for real jobs yet.** Phases 0–10 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone, and **card payments have never run against Stripe**: no Stripe keys exist yet, so they are tested only against a fake gateway); the accountant export is still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+> **Early development — not ready for real jobs yet.** Phases 0–11 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone, and **card payments have never run against Stripe**: no Stripe keys exist yet, so they are tested only against a fake gateway); the single-image deploy (Phase 13) is still being finished. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
 
 ---
 
@@ -101,9 +101,14 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 - ✅ Quote win/loss, turnaround, a revenue forecast and month-by-month seasonality; a 13-week cash-flow forecast; customer lifetime value and payment habits; supplier on-time rate, lead times and reworks; booked vs logged visit time and reschedules.
 - ✅ Every report and list exports to CSV that opens safely in a spreadsheet (text that looks like a formula is defused).
 
+### 📒 Accountant export and stock
+
+- ✅ **Accountant export** for any period: GST/HST collected by code with _suggested_ return lines (the accountant confirms them), invoices, credit notes, payments and refunds, and receivables aging, as five CSV files and a PDF. Four totals are checked against the ledger on every export; if one fails, the page and the PDF say **DOES NOT TIE**.
+- ✅ **Hardware stock:** receiving a purchase order adds to the catalogue count once (a repeated receive adds nothing), "Use from stock" on a job takes items off with a diary line, and a **Low stock** dashboard card lists items at or below their reorder point.
+
 ### 🚧 Still to come
 
-Accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
+Single-image deploy.
 
 ## Screenshots
 
@@ -145,7 +150,7 @@ packages/
 ## Quality
 
 - TypeScript strict everywhere, `typescript-eslint` strictTypeChecked, layering enforced by dependency-cruiser.
-- **~2,230 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
+- **~2,250 unit and integration tests** (real Postgres via Testcontainers), ≥90 % coverage on core and pricing, property/fuzz tests on geometry and the DXF reader.
 - **Browser e2e** against a mock API and a **real-stack e2e** (Postgres + api + Caddy + Chromium + a local SMTP catcher) — both in CI on every push.
 - Pinned golden hashes for every design template, checked in Chromium, Firefox and WebKit.
 
