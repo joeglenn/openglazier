@@ -4,7 +4,6 @@ import { NotFound } from '../ErrorBoundary.js';
 /** Sections in the nav that later phases build (docs/roadmap.md). */
 export const SECTIONS: Readonly<Record<string, { label: string; phase: number }>> = {
   designs: { label: 'Designs', phase: 3 },
-  reports: { label: 'Reports', phase: 10 },
 };
 
 export function ComingSoon({ section }: { section: string }) {

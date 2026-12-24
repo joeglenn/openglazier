@@ -59,7 +59,12 @@ export function ReportTable<T>({
         <Text c="dimmed">Nothing in this period.</Text>
       ) : (
         <Table.ScrollContainer minWidth={columns.length * 96} scrollAreaProps={{ type: 'auto' }}>
-          <Table aria-labelledby={id} highlightOnHover>
+          <Table
+            aria-labelledby={id}
+            highlightOnHover
+            // Numbers, dates and job numbers stay on one line; the container scrolls instead.
+            style={{ whiteSpace: 'nowrap' }}
+          >
             <Table.Thead>
               <Table.Tr>
                 {columns.map((c, i) => (

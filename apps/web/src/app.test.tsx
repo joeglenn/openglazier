@@ -35,14 +35,6 @@ describe('boot guard', () => {
 });
 
 describe('shell', () => {
-  it('shows one shared placeholder for sections not built yet', async () => {
-    resetMockDb(seededOwner());
-    renderApp('/reports');
-    expect(
-      await screen.findByRole('heading', { name: /reports is coming in phase 10/i }),
-    ).toBeInTheDocument();
-  });
-
   it('answers unknown sections with not found', async () => {
     resetMockDb(seededOwner());
     renderApp('/nope');

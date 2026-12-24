@@ -13,6 +13,7 @@ import {
 import { ApiError, NetworkError, errorMessage, shouldRetry } from './api/client.js';
 import { meQuery, setupStatusQuery } from './api/endpoints.js';
 import { NotFound, RouteError } from './ErrorBoundary.js';
+import { reportsSearch } from './features/reports/search.js';
 import { RootLayout, Shell } from './Shell.js';
 import { ComingSoon } from './routes/coming-soon.js';
 import { LoginPage } from './routes/login.js';
@@ -352,6 +353,16 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
       component: lazyRouteComponent(
         () => import('./features/procurement/PurchaseOrderPage.js'),
         'PurchaseOrderPage',
+      ),
+    }),
+    // Phase 10: six read-only reports; tab and period in the URL, so a report is a bookmark.
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'reports',
+      validateSearch: reportsSearch,
+      component: lazyRouteComponent(
+        () => import('./features/reports/ReportsPage.js'),
+        'ReportsPage',
       ),
     }),
   ] as const;
