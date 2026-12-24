@@ -129,7 +129,17 @@ export function InvoicesPage() {
         );
   return (
     <Stack>
-      <Title order={2}>Invoices</Title>
+      <Group justify="space-between">
+        <Title order={2}>Invoices</Title>
+        <RouterAnchor
+          to="/accountant-export"
+          display="inline-flex"
+          mih={44}
+          style={{ alignItems: 'center' }}
+        >
+          Accountant export
+        </RouterAnchor>
+      </Group>
       <AgingSummary value={bucket} onChange={setBucket} />
       <Group grow align="end">
         <NativeSelect

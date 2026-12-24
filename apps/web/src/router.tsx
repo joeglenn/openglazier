@@ -365,6 +365,15 @@ export function createAppRouter(history: RouterHistory = createBrowserHistory())
         'ReportsPage',
       ),
     }),
+    // Phase 11: the accountant export (I13).
+    createRoute({
+      getParentRoute: () => appRoute,
+      path: 'accountant-export',
+      component: lazyRouteComponent(
+        () => import('./features/accountant/AccountantExportPage.js'),
+        'AccountantExportPage',
+      ),
+    }),
   ] as const;
   // Public pages: no app chrome and no session check.
   const enquireRoute = createRoute({
