@@ -2137,3 +2137,11 @@ Expected: exit 0, `packages/pricing` coverage ≥ 90%. Then run `ponytail:ponyta
 6. **Records:** is regenerating an export on demand enough, or do you want each filed period's PDF and CSVs kept as frozen copies (and the period locked against backdated payments)? [Regenerate; no lock; the six-year retention is covered by the immutable ledger and the backups.]
 7. **Out of scope, confirm you get them elsewhere:** Stripe processing fees and payouts (Stripe statements), purchases and input tax credits (line 106, from supplier invoices), and cheque numbers (not in `payments.csv` yet). [Not in the export.]
 8. **Format:** one CSV per section, dollars with two decimals, ISO dates, comma-separated: does it import into your software as is? [Yes.]
+
+## Deviations (Lanes A and B, Tasks 2–6)
+
+- Task 3: Phase 10 shipped `toCsv(columns, rows)` (`{ header, value }` columns, a UTF-8 BOM, money cells `{ cents }`) in `packages/contracts/src/csv.ts`; `accountantCsv` declares one column list per file instead of header + cell arrays. `documents` may import `contracts`, so no `csv.ts` was added. The tests' `lines()` already strips the BOM.
+- Task 3: dependency-cruiser does allow `documents → pricing`, but the Q1 fixture stays a hand-written literal (`accountant.fixture.test-support.ts`), so the pricing maths and the documents fixture are two independent checks of the same hand-computed ledger.
+- Task 4: "DOES NOT TIE: do not file from this export. Report it as a bug." prints at the top of the document, above the GST summary, not inside the ties section; each failed tie is also ✗, and a failed roll-forward prints `≠`. The aging list's footer is the sum of its rows (not `closingAr`), so an aging mismatch shows in the list itself.
+- Task 4: the return lines read "Suggested line 101/103/107" and "Suggested net tax", and the note says "have your accountant confirm every line before you file".
+- Task 6: the company time zone is read inside the `REPEATABLE READ` transaction; the CSV reply also sends `x-content-type-options: nosniff`, like `sendPdf`.

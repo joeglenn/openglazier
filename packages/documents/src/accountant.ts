@@ -282,7 +282,15 @@ ${table(
     BUCKET[r.bucket],
     money(r.balance),
   ]),
-  ['Closing receivables', '', '', '', '', money(t.closingAr)],
+  // The rows' own sum, so a failed aging tie shows as a footer that differs from the ties line.
+  [
+    'Total',
+    '',
+    '',
+    '',
+    '',
+    money(e.aging.rows.reduce((s, r) => s.add(Money.fromJSON(r.balance)), Money.zero()).toJSON()),
+  ],
 )}
 <table><tbody>
 ${AGING_BUCKETS.map((b) => line(BUCKET[b], e.aging.totals[b])).join('\n')}
