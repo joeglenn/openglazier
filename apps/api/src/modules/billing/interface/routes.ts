@@ -4,6 +4,7 @@ import {
   InvoiceCreateSchema,
   InvoiceListQuerySchema,
   InvoiceUpdateSchema,
+  AgingQuerySchema,
   IssueSchema,
   ManualPaymentSchema,
   RefundCreateSchema,
@@ -14,12 +15,14 @@ import { z } from 'zod';
 import type { Config } from '../../../config.js';
 import { actorOf } from '../../../shared/http/auth-hook.js';
 import { originOf, sendPdf } from '../../sales/index.js';
+import type { PrismaClient } from '@prisma/client';
+import type { PdfRenderer } from '../../../shared/pdf/pdf-renderer.js';
+import type { ObjectStorage } from '../../../shared/storage/object-storage.js';
+import { companyToday } from '../../../shared/today.js';
+import { aging } from '../application/aging.js';
 import type { InvoiceService } from '../application/invoices.js';
 import type { PaymentService } from '../application/payments.js';
 import { receiptPdf } from '../application/portal.js';
-import type { PdfRenderer } from '../../../shared/pdf/pdf-renderer.js';
-import type { ObjectStorage } from '../../../shared/storage/object-storage.js';
-import type { PrismaClient } from '@prisma/client';
 
 const params = z.object({ id: z.uuid() });
 const versionQuery = z.object({ version: z.coerce.number().int().nonnegative() });
@@ -30,12 +33,18 @@ export function billingRoutes(
   {
     invoices,
     payments,
-    receipts,
+    prisma,
+    storage,
+    pdf,
+    clock,
     config,
   }: {
     invoices: InvoiceService;
     payments: PaymentService;
-    receipts: { prisma: PrismaClient; storage: ObjectStorage; pdf: PdfRenderer };
+    prisma: PrismaClient;
+    storage: ObjectStorage;
+    pdf: PdfRenderer;
+    clock: () => Date;
     config: Config;
   },
 ): void {
@@ -106,12 +115,10 @@ export function billingRoutes(
       reply.code(201).send(await payments.refund(req.params.id, req.body, actorOf(req, config))),
   );
   r.get('/api/payments/:id/receipt.pdf', { schema: { params } }, async (req, reply) => {
-    const { bytes, filename } = await receiptPdf(
-      receipts.prisma,
-      receipts.storage,
-      receipts.pdf,
-      req.params.id,
-    );
+    const { bytes, filename } = await receiptPdf(prisma, storage, pdf, req.params.id);
     return sendPdf(reply, bytes, filename);
   });
+  r.get('/api/aging', { schema: { querystring: AgingQuerySchema } }, async (req) =>
+    aging(prisma, req.query.asOf ?? (await companyToday(prisma, clock()))),
+  );
 }

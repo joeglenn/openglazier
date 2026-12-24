@@ -12,6 +12,8 @@ import {
 } from '@openglazier/contracts';
 import type { Contact as ContactRow, Customer as CustomerRow, PrismaClient } from '@prisma/client';
 import { dbConflicts } from '../../shared/db/conflicts.js';
+import { companyToday } from '../../shared/today.js';
+import { customerBalance } from '../billing/index.js';
 import { likeText } from '../../shared/db/prisma.js';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
 
@@ -73,7 +75,10 @@ async function removed(entity: string, id: string, p: Promise<{ count: number }>
   if ((await dbConflicts(p)).count === 0) throw new NotFoundError(entity, id);
 }
 
-export function createCrmService(prisma: PrismaClient): CrmService {
+export function createCrmService(
+  prisma: PrismaClient,
+  clock: () => Date = () => new Date(),
+): CrmService {
   const customerExists = async (id: string) => {
     if ((await prisma.customer.count({ where: { id } })) === 0) {
       throw new NotFoundError('Customer', id);
@@ -110,10 +115,13 @@ export function createCrmService(prisma: PrismaClient): CrmService {
           },
         });
         if (row === null) throw new NotFoundError('Customer', id);
+        const open = await customerBalance(prisma, id, await companyToday(prisma, clock()));
         return {
           ...customerDto(row),
           contacts: row.contacts.map(contactDto),
           sites: row.sites.map((s) => SiteSchema.parse(s)),
+          openBalance: open.toJSON(),
+          creditLimitExceeded: row.creditLimitCents !== null && open.cents > row.creditLimitCents,
         };
       },
       create: async (input) =>

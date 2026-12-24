@@ -222,7 +222,5 @@ export function createInvoicePortal(deps: InvoicePortalDeps) {
       if (!owned) throw badLink();
       return receiptPdf(prisma, storage, deps.pdf, paymentId);
     },
-
-    portalInvoice,
   };
 }

@@ -1663,6 +1663,12 @@ it('the job shows INVOICED, then PAID after the final is paid, then INVOICE_OVER
 - [ ] **Step 4: Run** the same command + contract → PASS, then the gate.
 - [ ] **Step 5: Commit and push** — `git commit -m "feat(billing): aging, job billing milestones, ledger read model for the accountant export"`
 
+**Deviations (Lane C, as built):**
+
+- `billing/index.ts` also exports `customerBalance(db, customerId, asOf)`. The customer page gets it through `crm`: `CustomerDetail` gains `openBalance` and `creditLimitExceeded` (crm.md v1.2), both with zod defaults so older mocks still parse. `createCrmService(prisma, clock)` takes the clock.
+- `openBalances` returns every issued non-credit invoice (zero and negative balances too); `aging` keeps those above zero. Aging customers are sorted by name. `GET /aging` defaults `asOf` to the company's today.
+- The milestone test runs `jobStatus` over `jobProgress` (the `v_job_progress` from Task 2 already carries the three billing columns); no billing code feeds the milestones.
+
 ---
 
 ## Lane D: web

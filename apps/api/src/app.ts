@@ -213,7 +213,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     config,
     clock,
   });
-  void app.register(crmRoutes, { crm: createCrmService(prisma) });
+  void app.register(crmRoutes, { crm: createCrmService(prisma, clock) });
   void app.register(leadsRoutes, {
     leads: createLeadService(prisma, storage),
     config,
@@ -288,7 +288,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(billingRoutes, {
     invoices,
     payments,
-    receipts: { prisma, storage, pdf: deps.pdf },
+    prisma,
+    storage,
+    pdf: deps.pdf,
+    clock,
     config,
   });
   const invoicePortal = createInvoicePortal({ prisma, storage, pdf: deps.pdf, gateway, clock });

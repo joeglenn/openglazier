@@ -74,6 +74,9 @@ export const SiteSchema = withRow(SiteInputSchema).extend({ customerId: Id });
 export const CustomerDetailSchema = CustomerSchema.extend({
   contacts: z.array(ContactSchema),
   sites: z.array(SiteSchema),
+  /** v1.2 (billing): Σ open balances of issued invoices today; defaults keep older mocks parsing. */
+  openBalance: MoneySchema.default({ cents: '0' }),
+  creditLimitExceeded: z.boolean().default(false),
 });
 
 export const LeadSourceSchema = z.enum(['walk_in', 'phone', 'email', 'web_form']);

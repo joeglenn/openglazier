@@ -12,3 +12,10 @@ export { invoicePortalRoutes } from './interface/portal.routes.js';
 export { applyPayment, createPaymentService, type PaymentService } from './application/payments.js';
 export { createStripeGateway } from './infrastructure/stripe-gateway.js';
 export { webhookRoutes } from './interface/webhook.routes.js';
+export { aging, customerBalance } from './application/aging.js';
+export {
+  ledgerDocuments,
+  ledgerPayments,
+  ledgerTaxLines,
+  openBalances,
+} from './infrastructure/ledger.repo.js';

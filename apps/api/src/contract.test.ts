@@ -163,6 +163,7 @@ import {
   PayInputSchema,
   PaymentPreviewInputSchema,
   RefundCreateSchema,
+  AgingSchema,
 } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
@@ -2991,6 +2992,21 @@ describe('auth-setup contract v1.3', () => {
         },
         400,
         'BAD_SIGNATURE',
+      );
+    });
+
+    it('aging', async () => {
+      const a = await ok(
+        { url: '/api/aging?asOf=2027-03-31', route: '/api/aging', auth },
+        200,
+        AgingSchema,
+      );
+      expect(a.asOf).toBe('2027-03-31');
+      await ok({ url: '/api/aging', auth }, 200, AgingSchema);
+      await problem(
+        { url: '/api/aging?asOf=tomorrow', route: '/api/aging', auth },
+        400,
+        'VALIDATION_FAILED',
       );
     });
   });

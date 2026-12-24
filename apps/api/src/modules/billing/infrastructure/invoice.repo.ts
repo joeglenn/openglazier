@@ -34,7 +34,7 @@ export const INVOICE_INCLUDE = {
     },
   },
   quoteRevision: { select: { quote: { select: { number: true } } } },
-  creditedInvoice: { select: { number: true, totalCents: true, issuedAt: true } },
+  creditedInvoice: { select: { number: true } },
   lines: { orderBy: { sort: 'asc' } },
   taxLines: { orderBy: { code: 'asc' } },
 } as const satisfies Prisma.InvoiceInclude;
