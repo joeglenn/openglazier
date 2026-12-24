@@ -142,6 +142,13 @@ import {
   MessageSchema,
   OnMyWayResultSchema,
   OnMyWaySchema,
+  IntegrationsSchema,
+  MessageTemplateSchema,
+  MessageTemplateUpdateSchema,
+  REMINDERS_DEFAULTS,
+  RemindersSettingsSchema,
+  TestEmailResultSchema,
+  TestEmailSchema,
   BILLING_DEFAULTS,
   BillingSettingsSchema,
   CreditNoteCreateSchema,
@@ -2614,6 +2621,75 @@ describe('auth-setup contract v1.3', () => {
         403,
         'FORBIDDEN',
       );
+    });
+
+    it('message templates, reminders and integrations settings', async () => {
+      const list = await ok(
+        { url: '/api/settings/message-templates', auth },
+        200,
+        z.array(MessageTemplateSchema),
+      );
+      expect(
+        list.find((x) => x.channel === 'email' && x.key === 'invoice.reminder')?.isDefault,
+      ).toBe(true);
+      const tpl = (channel: string, key: string, payload?: unknown) => ({
+        method: payload === undefined ? ('DELETE' as const) : ('PUT' as const),
+        url: `/api/settings/message-templates/${channel}/${key}`,
+        route: '/api/settings/message-templates/:channel/:key',
+        ...(payload === undefined ? {} : { payload }),
+        auth,
+      });
+      const body = MessageTemplateUpdateSchema.parse({
+        subject: 'Overdue: {{number}}',
+        body: 'Hi {{customer}}, {{balance}} is due. {{link}}',
+      });
+      expect(await ok(tpl('email', 'invoice.reminder', body), 200, MessageTemplateSchema)).toEqual({
+        channel: 'email',
+        key: 'invoice.reminder',
+        ...body,
+        isDefault: false,
+      });
+      await problem(
+        tpl('email', 'invoice.reminder', { ...body, body: '{{secret}}' }),
+        400,
+        'VALIDATION_FAILED',
+      );
+      await problem(tpl('fax', 'invoice.reminder', body), 404, 'NOT_FOUND');
+      await noContent(tpl('email', 'invoice.reminder'));
+      await problem(tpl('email', 'nope'), 404, 'NOT_FOUND');
+
+      const reminders = { url: '/api/settings/reminders', auth };
+      expect(await ok(reminders, 200, RemindersSettingsSchema)).toEqual(REMINDERS_DEFAULTS);
+      await ok(
+        { ...reminders, method: 'PUT', payload: REMINDERS_DEFAULTS },
+        200,
+        RemindersSettingsSchema,
+      );
+      await problem(
+        { ...reminders, method: 'PUT', payload: { ...REMINDERS_DEFAULTS, quietStartHour: 24 } },
+        400,
+        'VALIDATION_FAILED',
+      );
+      expect(
+        await ok({ url: '/api/settings/integrations', auth }, 200, IntegrationsSchema),
+      ).toEqual({
+        mail: 'log',
+        stripe: null,
+        sms: false,
+        llm: false,
+      });
+      expect(
+        await ok(
+          {
+            method: 'POST',
+            url: '/api/settings/integrations/test-email',
+            payload: TestEmailSchema.parse({ to: 'owner@example.com' }),
+            auth,
+          },
+          200,
+          TestEmailResultSchema,
+        ),
+      ).toEqual({ ok: false, error: expect.stringMatching(/^Sending is off/) as string });
     });
   });
 

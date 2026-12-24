@@ -18,6 +18,7 @@ import type { PdfRenderer } from '../../shared/pdf/pdf-renderer.js';
 import { SmsRejectedError, type SmsGateway } from '../../shared/sms/sms-gateway.js';
 import type { ObjectStorage } from '../../shared/storage/object-storage.js';
 import { todayIn } from '../../shared/today.js';
+import { mintInvoiceLink } from '../billing/index.js';
 import { addEntry } from '../diary/index.js';
 import { companyBranding, mintToken } from '../sales/index.js';
 import { VISIT_INCLUDE, visitReminderDue } from '../scheduling/index.js';
@@ -82,6 +83,7 @@ interface Subject {
     readonly name: string;
     readonly email: string | null;
     readonly phoneE164: string | null;
+    readonly remindersOptOut: boolean;
   };
   readonly vars: Record<string, string>;
   readonly pdf?: Outgoing['pdf'];
@@ -191,7 +193,7 @@ export async function buildOutgoing(
         const balance = await balanceOf(prisma, inv.id);
         if (data.template === 'invoice.reminder' && balance <= 0n) return null;
         const snap = InvoiceSnapshotSchema.parse(inv.snapshot);
-        const portal = await link('i', () => mintToken(prisma, inv.id, now, 'invoice'));
+        const portal = await link('i', () => mintInvoiceLink(prisma, inv.id, now));
         const today = todayIn(tz, now);
         const credit = inv.kind === 'credit';
         return {
@@ -227,7 +229,7 @@ export async function buildOutgoing(
         if (!p?.invoice.number) return null;
         const inv = p.invoice;
         const balance = await balanceOf(prisma, inv.id);
-        const portal = await link('i', () => mintToken(prisma, inv.id, now, 'invoice'));
+        const portal = await link('i', () => mintInvoiceLink(prisma, inv.id, now));
         const receivedOn = ymd(p.receivedOn);
         return {
           jobId: inv.jobId,
@@ -316,6 +318,8 @@ export async function buildOutgoing(
 
   const s = await load();
   if (s === null) return null;
+  // A STOP (or the owner's tick) between the sweep and the send still stops a reminder.
+  if (REMINDER_TEMPLATES.has(data.template) && s.customer.remindersOptOut) return null;
   const owner = OWNER_TEMPLATES.has(data.template);
   const vars = { ...common, customer: s.customer.name, ...s.vars };
   const meta = {

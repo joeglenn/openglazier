@@ -1272,6 +1272,20 @@ it('reminders_opt_out customers get none; PUT /settings/reminders is audited', a
 - [ ] **Step 4: Run** the same command + the comms folder + contract → PASS, then the gate.
 - [ ] **Step 5: Commit and push** — `git commit -m "feat(comms): 15-minute reminder sweep, once per document and offset, restore-safe"`
 
+**Deviations (Lane B, Tasks 5–8, as built):**
+
+- `MailTransport.verify()` is not built: "Send test email" sends a real test message through the transport and returns its error text, which is what the owner needs. `LLM_BASE_URL` + `LLM_MODEL` are the LLM group; `LLM_API_KEY` is optional (a local model needs none).
+- The send handlers live in `modules/comms/send.ts` (`email-worker.ts` and its test are gone; its real-pg-boss visit-reminder check moved to `send.test.ts`). `Outgoing` carries the rendered subject and text plus the document's HTML, printed after the `messages` row is written, instead of `vars` and ready attachments.
+- Dead letters: `Handler` ctx gains `sourceId`/`sourceOutput` (`startWorkers` fetches with `includeMetadata`), so the dead-letter handler finds the message by the original job id and pins "Email to … failed after 5 retries: <last error>". A job that died before its message was built is only logged.
+- SMS twins are queued by the email handler itself (`invoice.issued`, `visit.changed`), in the transaction that first writes the email's message row, when SMS is on and the customer has a phone. Producers (billing, scheduling) queue `email.send` only. The reminder sweep queues each channel itself.
+- Owner notices (`quote.accepted`, `visit.confirmed`, …) keep the job id on their `messages` row; they add no diary entry. Failure and "Not emailed" entries are pinned `email`/`sms` diary entries.
+- Every email mints its own portal link (raw tokens are never stored). Without `public_base_url` (no domain set yet) messages carry an empty link: `shortcut:` in `send.ts`.
+- A reminder is also dropped by the handler when the customer opted out between the sweep and the send.
+- Inbound SMS: the form parser is scoped to `commsRoutes` (not `app.ts`); a replayed `MessageSid` is ignored through `webhook_events(provider = 'twilio')`. The 403 problem code is `FORBIDDEN`. `CustomerInput.remindersOptOut` (crm.md v1.2) exposes the column.
+- Drafts send the model only `note`/`system` diary lines, with dollar amounts masked (email/SMS entries hold addresses and whole messages).
+- `GET /settings/message-templates` lists the channel × key pairs that have a default (every email key except `message.custom`; SMS for quote sent/follow-up, invoice issued/reminder, the customer visit notices and On my way); `PUT`/`DELETE` on any other pair is `404`. Saves are audited as `settings.templates.update`.
+- `TestDb` exposes its `container` for the `pg_dump`/`pg_restore` test.
+
 ---
 
 ## Lane C: api billing

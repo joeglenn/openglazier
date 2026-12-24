@@ -26,7 +26,9 @@ export type AuditAction =
   | 'creditnote.issue'
   | 'settings.billing.update'
   | 'payment.record'
-  | 'payment.refund';
+  | 'payment.refund'
+  | 'settings.reminders.update'
+  | 'settings.templates.update';
 
 /** Who did it: the owner's id (null from the CLI) and the client IP. */
 export interface Actor {

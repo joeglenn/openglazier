@@ -2,6 +2,7 @@ import type { Message, OnMyWayResult, Visit } from '@openglazier/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestDb, type TestDb } from '../../shared/db/test-db.js';
 import { createFakeLlmDrafter } from '../../shared/llm/llm-drafter.js';
+import { MailRejectedError, createFakeMailTransport } from '../../shared/mail/mail-transport.js';
 import { codeOf, ownerClient, seedCustomer } from '../sales/sales.test-support.js';
 import type { RoutingService } from '../scheduling/index.js';
 import {
@@ -28,11 +29,12 @@ let wired: DbTestApp;
 const plainJobs = createRecordingJobQueue();
 const wiredJobs = createRecordingJobQueue();
 const llm = createFakeLlmDrafter('Hi Jo, we will be there Tuesday.');
+const mail = createFakeMailTransport();
 let auth: Auth;
 beforeAll(async () => {
   db = await startTestDb();
   plain = await buildDbTestApp(db, { jobs: plainJobs, routing, llm: null });
-  wired = await buildDbTestApp(db, { jobs: wiredJobs, routing, llm, env: TWILIO });
+  wired = await buildDbTestApp(db, { jobs: wiredJobs, routing, llm, mail, env: TWILIO });
   auth = await completeSetup(plain);
   await db.prisma.companyProfile.updateMany({ data: { name: 'Example Glass Co.' } });
 });
@@ -130,6 +132,24 @@ describe('job messages', () => {
     expect(prompt).toContain('Accepted at [amount], glass ordered');
     expect(prompt).toContain('say the glass is in');
     expect(prompt).not.toContain('1 Example St');
+  });
+});
+
+describe('integrations', () => {
+  it('shows what is configured; the test email reports the SMTP reply text', async () => {
+    const api = ownerClient(wired, auth);
+    expect(await api.get('/api/settings/integrations')).toEqual({
+      mail: 'smtp',
+      stripe: null,
+      sms: true,
+      llm: true,
+    });
+    const test = () =>
+      api.post('/api/settings/integrations/test-email', { to: 'owner@example.com' });
+    expect(await test()).toEqual({ ok: true, error: null });
+    expect(mail.sent.at(-1)?.to).toBe('owner@example.com');
+    mail.failNext(new MailRejectedError('550 5.7.1 relay denied'));
+    expect(await test()).toEqual({ ok: false, error: '550 5.7.1 relay denied' });
   });
 });
 

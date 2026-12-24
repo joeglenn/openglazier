@@ -6,7 +6,7 @@ import { LOGIN_WINDOW_MS } from './modules/account/auth.service.js';
 import { createDnsLookup } from './modules/account/domain-name.js';
 import { createSessionStore } from './modules/account/sessions.js';
 import { createSetupService } from './modules/account/setup.service.js';
-import { createSendHandlers } from './modules/comms/index.js';
+import { createSendHandlers, sweepReminders } from './modules/comms/index.js';
 import { expireQuotes } from './modules/sales/index.js';
 import { partsForRole } from './roles.js';
 import { createCpuPool } from './shared/cpu/cpu-pool.js';
@@ -64,6 +64,7 @@ const app = parts.http
       cpu,
       jobs,
       pdf,
+      mail,
     })
   : undefined;
 if (parts.http) {
@@ -79,6 +80,7 @@ if (parts.workers) {
   const sessions = createSessionStore(prisma);
   await boss.schedule('account.sweep-sessions', '0 * * * *');
   await boss.schedule('sales.expire-quotes', '0 * * * *');
+  await boss.schedule('comms.reminder-sweep', '*/15 * * * *');
   const send = createSendHandlers({ prisma, mail, sms, pdf, storage, jobs, clock, log });
   await startWorkers(boss, {
     'account.sweep-sessions': {
@@ -99,6 +101,18 @@ if (parts.workers) {
       handler: async (data, ctx) => {
         await send.sms(data, ctx);
         await sleep(1000);
+      },
+    },
+    'comms.reminder-sweep': {
+      concurrency: 1,
+      handler: async () => {
+        const queued = await sweepReminders({
+          prisma,
+          jobs,
+          smsConfigured: sms !== null,
+          now: clock(),
+        });
+        if (queued > 0) log.info({ queued }, 'reminders queued');
       },
     },
     'email.dead': { concurrency: 1, handler: send.emailDead },

@@ -16,7 +16,7 @@ Owner: the comms context (`apps/api/src/modules/comms`, Phase 9 Tasks 5–8). Zo
 | `OnMyWay`               | `lat?`, `lng?` (the phone's position)                                                                                                                                                             |
 | `OnMyWayResult`         | `sent`, `etaMinutes \| null`, `smsUri \| null` (an `sms:` link with the same text when Twilio is off)                                                                                             |
 
-**Templates** are plain text with `{{name}}` substitution (no conditionals or loops). The defaults live in code; `message_templates` holds only the owner's overrides, and `DELETE` returns a template to its default. Variables per key:
+**Templates** are plain text with `{{name}}` substitution (no conditionals or loops). The defaults live in code; `message_templates` holds only the owner's overrides, and `DELETE` returns a template to its default. Email has a default for every key except `message.custom` (the owner's own text); SMS has one for `quote.sent`, `quote.follow-up`, `invoice.issued`, `invoice.reminder`, `visit.appointment`, `visit.reminder`, `visit.changed` and `visit.on-my-way`. Other pairs are `404`. The company footer (and, on reminders, how to stop them) is added after the template, so no override can drop it. Variables per key:
 
 | Key                                                    | Variables                                                                  |
 | ------------------------------------------------------ | -------------------------------------------------------------------------- |
@@ -45,7 +45,7 @@ Owner: the comms context (`apps/api/src/modules/comms`, Phase 9 Tasks 5–8). Zo
 | `GET /jobs/:id/messages`                           |                         | `200 Message[]` (newest first) · `404`                                                                           |
 | `POST /jobs/:id/messages`                          | `MessageCreate`         | `201 Message` (`queued`) · `404` · `400 subject` (email needs one) · `422 NO_ADDRESS` · `422 SMS_NOT_CONFIGURED` |
 | `POST /jobs/:id/message-drafts`                    | `DraftRequest`          | `200 { body }` (never sent by itself) · `404` (job unknown, or no LLM configured) · `503 EXTERNAL_SERVICE_ERROR` |
-| `GET /settings/message-templates`                  |                         | `200 MessageTemplate[]` (every channel × key)                                                                    |
+| `GET /settings/message-templates`                  |                         | `200 MessageTemplate[]` (every channel × key that has a default; see Templates)                                  |
 | `PUT /settings/message-templates/:channel/:key`    | `MessageTemplateUpdate` | `200 MessageTemplate` · `400 body` (unknown variable) · `404` (unknown channel or key)                           |
 | `DELETE /settings/message-templates/:channel/:key` |                         | `204` (back to the default; also when none was saved) · `404`                                                    |
 | `GET /settings/reminders`                          |                         | `200 RemindersSettings` (`REMINDERS_DEFAULTS` until saved)                                                       |
@@ -56,9 +56,9 @@ Owner: the comms context (`apps/api/src/modules/comms`, Phase 9 Tasks 5–8). Zo
 
 ### Public route (no session)
 
-| Route                       | Request                     | Response                                                                 |
-| --------------------------- | --------------------------- | ------------------------------------------------------------------------ |
-| `POST /webhooks/twilio/sms` | form + `X-Twilio-Signature` | `200 text/xml <Response/>` · `403` (signature mismatch; nothing written) |
+| Route                       | Request                     | Response                                                                           |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| `POST /webhooks/twilio/sms` | form + `X-Twilio-Signature` | `200 text/xml <Response/>` · `403 FORBIDDEN` (signature mismatch; nothing written) |
 
 The signature is base64(HMAC-SHA1(auth token, URL + every POST parameter name and value in sorted order)), where the URL is `public_base_url` + the path (not the internal address behind Caddy). An inbound SMS writes an `in` message and a diary entry on the customer's latest open job. `STOP` sets the customer's `remindersOptOut`; `START` clears it.
 

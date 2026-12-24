@@ -77,6 +77,8 @@ import { registerErrorHandler } from './shared/http/error-handler.js';
 import { registerRateLimit } from './shared/http/rate-limit.js';
 import type { JobQueue } from './shared/jobs/job-queue.js';
 import { createLlmDrafter, type LlmDrafter } from './shared/llm/llm-drafter.js';
+import { createLogMailTransport, type MailTransport } from './shared/mail/mail-transport.js';
+import { createSmtpTransport } from './shared/mail/smtp.js';
 import type { PdfRenderer } from './shared/pdf/pdf-renderer.js';
 import { filesRoutes } from './shared/storage/files.routes.js';
 import type { ObjectStorage } from './shared/storage/object-storage.js';
@@ -95,6 +97,8 @@ export interface AppDeps {
   readonly routing?: RoutingService;
   /** Tests pass a fake; otherwise built from config (null: no AI drafts). */
   readonly llm?: LlmDrafter | null;
+  /** main.ts passes the one the workers use; otherwise built from config (SMTP or the log). */
+  readonly mail?: MailTransport;
 }
 
 /** Fastify with zod schemas and problem+json errors, but no routes and no auth. */
@@ -249,18 +253,23 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     clock,
   });
   // ── comms (Phase 9 lane B)
+  const llm = deps.llm === undefined ? config.llm && createLlmDrafter(config.llm) : deps.llm;
   void app.register(commsRoutes, {
     messages: createMessageService({
       prisma,
       jobs: deps.jobs,
       smsConfigured: config.twilio !== null,
       routing,
-      llm: deps.llm === undefined ? config.llm && createLlmDrafter(config.llm) : deps.llm,
+      llm,
       clock,
     }),
     prisma,
     config,
     log: deps.log,
+    mail:
+      deps.mail ??
+      (config.smtp ? createSmtpTransport(config.smtp) : createLogMailTransport(deps.log)),
+    llmConfigured: llm !== null,
   });
   // ── billing (Phase 9 lane C)
   const invoices = createInvoiceService({ prisma, jobs: deps.jobs, pdf: deps.pdf, storage, clock });

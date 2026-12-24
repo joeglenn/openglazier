@@ -1,7 +1,17 @@
-import { TEMPLATE_VARS, type Channel, type TemplateKey } from '@openglazier/contracts';
+import {
+  CHANNELS,
+  TEMPLATE_KEYS,
+  TEMPLATE_VARS,
+  type Channel,
+  type MessageTemplate,
+  type MessageTemplateUpdate,
+  type TemplateKey,
+} from '@openglazier/contracts';
 import { esc } from '@openglazier/documents';
 import type { PrismaClient } from '@prisma/client';
+import { audit, type Actor } from '../../shared/audit.js';
 import type { Tx } from '../../shared/db/prisma.js';
+import { NotFoundError, fieldError } from '../../shared/errors.js';
 
 export interface TemplateText {
   readonly subject: string | null;
@@ -170,4 +180,68 @@ export async function templateFor(
 ): Promise<TemplateText | null> {
   const row = await db.messageTemplate.findUnique({ where: { channel_key: { channel, key } } });
   return row ? { subject: row.subject, body: row.body } : (DEFAULT_TEMPLATES[channel][key] ?? null);
+}
+
+/** Every channel × key that has a default (message.custom is the owner's own text, so it has none). */
+export async function listTemplates(db: Tx | PrismaClient): Promise<MessageTemplate[]> {
+  const saved = await db.messageTemplate.findMany();
+  return CHANNELS.flatMap((channel) =>
+    TEMPLATE_KEYS.flatMap((key) => {
+      const d = DEFAULT_TEMPLATES[channel][key];
+      if (d === undefined) return [];
+      const o = saved.find((r) => r.channel === channel && r.key === key);
+      return [
+        {
+          channel,
+          key,
+          subject: o ? o.subject : d.subject,
+          body: o?.body ?? d.body,
+          isDefault: !o,
+        },
+      ];
+    }),
+  );
+}
+
+/** The `channel`/`key` of a route, or 404 when that pair has no template. */
+export function templateKey(channel: string, key: string): { channel: Channel; key: TemplateKey } {
+  const c = CHANNELS.find((x) => x === channel);
+  const k = TEMPLATE_KEYS.find((x) => x === key);
+  if (c === undefined || k === undefined || DEFAULT_TEMPLATES[c][k] === undefined) {
+    throw new NotFoundError('Message template', `${channel}/${key}`);
+  }
+  return { channel: c, key: k };
+}
+
+export async function saveTemplate(
+  prisma: PrismaClient,
+  channel: Channel,
+  key: TemplateKey,
+  t: MessageTemplateUpdate,
+  actor: Actor,
+): Promise<MessageTemplate> {
+  const subject = channel === 'sms' ? null : t.subject;
+  const unknown = unknownVariables(`${subject ?? ''} ${t.body}`, key);
+  if (unknown.length > 0) {
+    throw fieldError('body', `Unknown variable: ${unknown.map((n) => `{{${n}}}`).join(', ')}`);
+  }
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.messageTemplate.upsert({
+      where: { channel_key: { channel, key } },
+      create: { channel, key, subject, body: t.body },
+      update: { subject, body: t.body, version: { increment: 1 } },
+    });
+    await audit(tx, {
+      action: 'settings.templates.update',
+      entity: 'message_templates',
+      entityId: row.id,
+      diff: { channel, key, subject, body: t.body },
+      ...actor,
+    });
+    return { channel, key, subject, body: t.body, isDefault: false };
+  });
+}
+
+export async function resetTemplate(prisma: PrismaClient, channel: Channel, key: TemplateKey) {
+  await prisma.messageTemplate.deleteMany({ where: { channel, key } });
 }
