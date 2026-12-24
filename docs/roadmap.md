@@ -19,7 +19,7 @@
 | 8     | Field PWA                                                      | 7       | [`plans/phase-08-field-pwa.md`](plans/phase-08-field-pwa.md)                                                     |
 | 9     | Invoicing, payments, messages, reminders                       | 8       | [`plans/phase-09-invoicing-payments-messages.md`](plans/phase-09-invoicing-payments-messages.md)                 |
 | 10    | Reporting                                                      | 3       | just in time                                                                                                     |
-| 11    | Accountant export and stock                                    | 3       | just in time                                                                                                     |
+| 11    | Accountant export and stock                                    | 3       | [`plans/phase-11-accountant-export-and-stock.md`](plans/phase-11-accountant-export-and-stock.md)                 |
 | 13    | Package as a single image + go-live on DO                      | 6       | just in time                                                                                                     |
 |       | **Subtotal to go-live**                                        | **89**  |                                                                                                                  |
 | 14    | Web configurator and custom report builder (after go-live)     | 4       | just in time                                                                                                     |
@@ -160,6 +160,7 @@ Phase 12 keeps its number so older references stay valid. It is a bucket, not a 
 
 - **Goal:** the accountant gets everything for a period without re-keying, and hardware stock warns before it runs out. QuickBooks Online sync (I8) moved to Phase 12 by owner decision.
 - **Scope:** I13, A8.
+- **Plan:** [`plans/phase-11-accountant-export-and-stock.md`](plans/phase-11-accountant-export-and-stock.md) (3 h): a GST/HST summary by code with suggested return lines, invoices, credit notes, payments and refunds and receivables aging for any period, as five CSV files and a PDF built from the Phase 9 ledger views, with four computed ties (receivables roll-forward, documents, tax rows, aging); stock moved by PO receiving and "Use from stock" on the job, and a Low stock card. No migration.
 - **Exit criteria:**
   - For a chosen period the export gives a GST summary (collected, by code), invoices, payments, credit notes and receivables aging as CSV and PDF; each total ties to the ledger, and a void or credit note in the period is reflected exactly once.
   - Receiving a PO adds stock, "used on job" subtracts it, and the below-reorder card lists the item.
