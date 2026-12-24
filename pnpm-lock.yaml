@@ -314,9 +314,6 @@ importers:
       piscina:
         specifier: ^5.4.0
         version: 5.4.0
-      prisma:
-        specifier: ^6.19.3
-        version: 6.19.3(typescript@6.0.3)
       puppeteer-core:
         specifier: ^26.3.0
         version: 26.3.0
@@ -348,6 +345,9 @@ importers:
       ical.js:
         specifier: ^2.2.1
         version: 2.2.1
+      prisma:
+        specifier: ^6.19.3
+        version: 6.19.3(typescript@6.0.3)
       tsx:
         specifier: ^4.23.16
         version: 4.23.16

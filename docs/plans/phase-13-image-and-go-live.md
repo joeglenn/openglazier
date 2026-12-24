@@ -664,6 +664,13 @@ Expected: about 850 MB, under budget; `dist/` and the migrations are in `/app` (
 
 - [ ] **Step 5: Commit:** `git add .dockerignore infra/image apps/api/package.json pnpm-lock.yaml && git commit -m "build(image): Dockerfile and size budget (Task 2)"` and push at once (lane C waits for it).
 
+**Deviations (as built):**
+
+- Measured **847 MB** (`size.sh`, budget 900).
+- `libreadline8t64` added to the apt list: `psql` from the PGDG build links it, and the plan's list left `ldd` reporting it missing.
+- `apt-get purge` of `libcap2-bin`/`xz-utils` runs before the `dpkg --force-depends` purge of the Mesa stack, so apt never runs with libgbm1's dependencies broken.
+- The dev box's Docker had no buildx plugin (BuildKit features such as `ADD --checksum` and cache mounts need it); it was installed in user space at `~/.docker/cli-plugins/docker-buildx` (v0.39.1, checksum-verified).
+
 ### Task 3: s6 services, first boot, Caddy
 
 **Files:**

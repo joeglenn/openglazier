@@ -40,7 +40,6 @@
     "pg-boss": "^12.43.0",
     "pino": "^10.4.0",
     "piscina": "^5.4.0",
-    "prisma": "^6.19.3",
     "puppeteer-core": "^26.3.0",
     "read-excel-file": "^9.3.31",
     "sharp": "^0.35.6",
@@ -53,6 +52,7 @@
     "@types/node": "catalog:",
     "@types/nodemailer": "^8.0.2",
     "ical.js": "^2.2.1",
+    "prisma": "^6.19.3",
     "tsx": "^4.23.16",
     "typescript": "catalog:"
   },
