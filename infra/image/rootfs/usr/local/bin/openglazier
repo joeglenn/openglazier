@@ -1,0 +1,4 @@
+#!/bin/sh
+# The owner CLI inside the container: docker exec -i openglazier openglazier <command>.
+. /usr/local/lib/og/env.sh
+cd /app && exec s6-setuidgid og node dist/cli.js "$@"

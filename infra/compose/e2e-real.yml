@@ -52,7 +52,7 @@ services:
     tmpfs: [/data]
 
   caddy:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     network_mode: service:openglazier
     volumes:
       - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro

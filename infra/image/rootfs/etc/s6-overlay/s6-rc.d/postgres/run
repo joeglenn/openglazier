@@ -1,0 +1,8 @@
+#!/command/with-contenv sh
+# Holds /data/.lock for the container's lifetime via fd 9, inherited by the postmaster.
+exec 9>/data/.lock
+flock -n 9 || exit 75
+exec s6-notifyoncheck -d -n 0 -w 500 s6-setuidgid postgres postgres -D /data/pgdata \
+  -c listen_addresses='' -c unix_socket_directories=/run/postgresql \
+  -c shared_buffers="${PG_SHARED_BUFFERS:-1GB}" -c effective_cache_size=3GB -c work_mem=16MB \
+  -c maintenance_work_mem=256MB -c max_connections=40 -c max_parallel_workers_per_gather=0 -c jit=off

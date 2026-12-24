@@ -1,0 +1,4 @@
+#!/command/with-contenv sh
+. /usr/local/lib/og/env.sh
+echo 500 >/proc/self/oom_score_adj # an OOM takes Node/Chromium (s6 restarts them) before Postgres
+cd /app && exec s6-setuidgid og node dist/main.js

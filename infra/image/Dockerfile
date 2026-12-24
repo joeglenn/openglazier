@@ -34,6 +34,8 @@ ADD --checksum=sha256:e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=pg /usr/lib/postgresql/16 /usr/lib/postgresql/16
 COPY --from=pg /usr/share/postgresql/16 /usr/share/postgresql/16
+# Debian's postgresql.conf.sample in 16/ is a symlink to this one.
+COPY --from=pg /usr/share/postgresql/postgresql.conf.sample /usr/share/postgresql/postgresql.conf.sample
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 # shortcut: libgbm1 drags in Mesa's GPU stack (~200 MB of LLVM) that headless printing never loads; apt then sees libgbm1 as broken, and the image never runs apt again. Drop when Debian splits it out.
@@ -53,7 +55,8 @@ RUN apt-get update \
 COPY --from=build /out/app /app
 COPY --from=build /out/srv /srv
 COPY infra/caddy/Caddyfile /etc/caddy/Caddyfile
-ENV PATH=/usr/lib/postgresql/16/bin:$PATH \
+COPY infra/image/rootfs/ /
+ENV PATH=/command:/usr/lib/postgresql/16/bin:$PATH \
     OG_VERSION=${OG_VERSION} \
     NODE_ENV=production \
     NODE_OPTIONS=--max-old-space-size=1536 \

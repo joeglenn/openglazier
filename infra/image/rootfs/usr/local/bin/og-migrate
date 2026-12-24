@@ -1,0 +1,3 @@
+#!/bin/sh
+# Placeholder until Task 4 (og-migrate with pre-migration dump and contract-rollback guard).
+exit 0

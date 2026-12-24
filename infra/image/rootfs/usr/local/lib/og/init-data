@@ -1,0 +1,40 @@
+#!/command/with-contenv sh
+# First boot and every boot, as root: /data layout, the volume lock, secrets, initdb. Idempotent.
+set -eu
+# The container itself exits 1 on any refusal (s6-overlay halts with s6-rc's code); og-restore sees $1.
+die() { echo "openglazier: $2" >&2; exit "$1"; }
+mountpoint -q /data || echo "openglazier: WARNING /data is not a volume; data is lost when this container is removed" >&2
+install -d -o og -g og -m 0755 /data
+exec 9>/data/.lock
+flock -n 9 || die 75 "Another OpenGlazier container is using this volume. Stop it first: docker stop openglazier"
+exec 9>&-
+install -d -o og -g og -m 0700 /data/config /data/backups /data/backups/.status
+install -d -o og -g og -m 0750 /data/files
+install -d -o caddy -g caddy -m 0700 /data/caddy
+install -d -o postgres -g postgres -m 2775 /run/postgresql
+rand() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+put() { (umask 077 && printf '%s\n' "$2" >"$1.tmp" && chown og:og "$1.tmp" && mv "$1.tmp" "$1"); }
+key=/data/config/app-encryption-key
+if [ -n "${APP_ENCRYPTION_KEY:-}" ]; then
+  printf '%s' "$APP_ENCRYPTION_KEY" | grep -Eqx '[0-9a-fA-F]{64}' || die 78 "APP_ENCRYPTION_KEY must be 64 hex characters"
+  if [ -f "$key" ]; then
+    [ "$(cat "$key")" = "$APP_ENCRYPTION_KEY" ] || die 78 "APP_ENCRYPTION_KEY differs from $key; the TOTP secret and signed links need the stored key. Remove the env value or supply the stored one."
+  else put "$key" "$APP_ENCRYPTION_KEY"; fi
+else [ -f "$key" ] || put "$key" "$(rand)"; fi
+[ -f /data/config/db-password ] || put /data/config/db-password "$(rand)"
+if [ -f /data/pgdata/PG_VERSION ]; then
+  v=$(cat /data/pgdata/PG_VERSION)
+  [ "$v" = 16 ] || die 78 "The data directory is PostgreSQL $v; this image runs 16. See docs/ops/README.md, Postgres major upgrade."
+elif [ -e /data/pgdata ] && [ -n "$(ls -A /data/pgdata)" ]; then
+  die 78 "/data/pgdata is not empty but has no PG_VERSION; refusing to touch it."
+else
+  # A crash mid-initdb leaves only pgdata.init/, which is redone here.
+  rm -rf /data/pgdata /data/pgdata.init
+  install -d -o postgres -g postgres -m 0700 /data/pgdata.init
+  (cd /tmp && s6-setuidgid postgres initdb -D /data/pgdata.init -U postgres -E UTF8 --locale=C.UTF-8 --auth-local=peer --auth-host=reject >/dev/null)
+  printf '%s\n' 'local all postgres peer' 'local openglazier openglazier scram-sha-256' >/data/pgdata.init/pg_hba.conf
+  chown postgres:postgres /data/pgdata.init/pg_hba.conf
+  mv /data/pgdata.init /data/pgdata
+fi
+# A volume restored or copied as root (docker cp) gets its owners back.
+if find /data/files ! -user og -print -quit | grep -q .; then chown -R og:og /data/files; fi

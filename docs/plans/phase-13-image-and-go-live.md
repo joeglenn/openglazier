@@ -816,6 +816,15 @@ Expected: healthy within 3 minutes; the outputs shown in the comments; shellchec
 
 - [ ] **Step 5: Commit:** `git add infra && git commit -m "build(image): s6 services, first boot, Caddy (Task 3)"` and push at once.
 
+**Deviations (as built):**
+
+- The `user` bundle lives in `etc/s6-overlay/user-bundles.d/user/contents.d/`: s6-overlay 3.2.3.2 warns that `s6-rc.d/user` is deprecated.
+- Debian's `/usr/share/postgresql/16/postgresql.conf.sample` is a symlink to `../postgresql.conf.sample`, so the Dockerfile copies that file too (initdb failed without it).
+- `/command` is first on the image `PATH`, so `docker exec … openglazier` and the `with-contenv` scripts find `s6-setuidgid`; the Dockerfile copies `rootfs/` over `/`.
+- A refused oneshot stops the container with exit status **1**, not 75/78: s6-overlay halts with s6-rc's own code. The `openglazier: …` line in `docker logs` carries the reason; `og-restore`, which runs `init-data` directly, still gets 75.
+- `DATABASE_URL` in `env.sh` carries `$PGPASSWORD` (the plan's text shows it masked).
+- Checked on the image: healthy, `/readyz` all ok, one `Setup token` line, listeners only `127.0.0.1:3000`, `:80` and `:443` (no 5432, no 2019), `node` runs as `og` with `oom_score_adj` 500. With the placeholder `og-migrate` the schema was applied by hand with `psql` for this check; Task 4 makes it automatic.
+
 ### Task 4: `og-migrate`: guard, pre-migration dump, apply
 
 **Files:**
