@@ -1,6 +1,4 @@
 import {
-  ACCOUNTANT_FILES,
-  AccountantExportSchema,
   CommitResultSchema,
   ContactInputSchema,
   ContactSchema,
@@ -173,6 +171,7 @@ import {
   SupplierReportSchema,
   VisitReportSchema,
 } from '@openglazier/contracts';
+import { ACCOUNTANT_FILES, AccountantExportSchema } from '@openglazier/contracts';
 import { DESIGN_MODULES, TEMPLATE_20x30 } from '@openglazier/core/design-modules';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -1886,6 +1885,43 @@ describe('auth-setup contract v1.3', () => {
     });
   });
 
+  describe('accountant contract v1', () => {
+    it('the export as JSON, the five CSV files and the PDF', async () => {
+      const q = '?from=2027-01-01&to=2027-03-31';
+      const e = await ok({ url: `/api/accountant-export${q}`, auth }, 200, AccountantExportSchema);
+      expect([e.from, e.to]).toEqual(['2027-01-01', '2027-03-31']);
+      for (const file of ACCOUNTANT_FILES) {
+        const res = await call({
+          url: `/api/accountant-export/${file}${q}`,
+          route: '/api/accountant-export/:file',
+          auth,
+        });
+        expect([file, res.statusCode, res.headers['content-type']]).toEqual([
+          file,
+          200,
+          'text/csv; charset=utf-8',
+        ]);
+      }
+      const pdf = await call({ url: `/api/accountant-export.pdf${q}`, auth });
+      expect([pdf.statusCode, pdf.headers['content-type']]).toEqual([200, 'application/pdf']);
+      await problem(
+        { url: '/api/accountant-export?from=2027-03-31&to=2027-01-01', auth },
+        400,
+        'VALIDATION_FAILED',
+      );
+      await problem(
+        {
+          url: `/api/accountant-export/ledger.csv${q}`,
+          route: '/api/accountant-export/:file',
+          auth,
+        },
+        400,
+        'VALIDATION_FAILED',
+      );
+      await problem({ url: `/api/accountant-export${q}` }, 401, 'UNAUTHENTICATED');
+    });
+  });
+
   describe('sales contract v1.1: tasks', () => {
     it('task create, list, update, complete, reopen, due lists and delete', async () => {
       const customer = await db.prisma.customer.create({
@@ -3087,43 +3123,6 @@ describe('auth-setup contract v1.3', () => {
       const v = await ok({ url: `/api/reports/visits?${period}`, auth }, 200, VisitReportSchema);
       expect(v.totals.visits).toBe(2);
       await problem({ url: '/api/reports/visits', auth }, 400, 'VALIDATION_FAILED');
-    });
-  });
-
-  describe('accountant contract v1', () => {
-    it('the export as JSON, the five CSV files and the PDF', async () => {
-      const q = '?from=2027-01-01&to=2027-03-31';
-      const e = await ok({ url: `/api/accountant-export${q}`, auth }, 200, AccountantExportSchema);
-      expect([e.from, e.to]).toEqual(['2027-01-01', '2027-03-31']);
-      for (const file of ACCOUNTANT_FILES) {
-        const res = await call({
-          url: `/api/accountant-export/${file}${q}`,
-          route: '/api/accountant-export/:file',
-          auth,
-        });
-        expect([file, res.statusCode, res.headers['content-type']]).toEqual([
-          file,
-          200,
-          'text/csv; charset=utf-8',
-        ]);
-      }
-      const pdf = await call({ url: `/api/accountant-export.pdf${q}`, auth });
-      expect([pdf.statusCode, pdf.headers['content-type']]).toEqual([200, 'application/pdf']);
-      await problem(
-        { url: '/api/accountant-export?from=2027-03-31&to=2027-01-01', auth },
-        400,
-        'VALIDATION_FAILED',
-      );
-      await problem(
-        {
-          url: `/api/accountant-export/ledger.csv${q}`,
-          route: '/api/accountant-export/:file',
-          auth,
-        },
-        400,
-        'VALIDATION_FAILED',
-      );
-      await problem({ url: `/api/accountant-export${q}` }, 401, 'UNAUTHENTICATED');
     });
   });
 
