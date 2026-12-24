@@ -76,4 +76,5 @@ The invoice link is `<base>/i/<token>`: a `portal_tokens` row with `subject_kind
 ## Changelog
 
 - v1 (Phase 9 Task 1): first version.
+- v1, Phase 11 note (no wire change): `ManualPayment.receivedOn` must not be before the invoice's `issuedOn` (`400 receivedOn`).
 - v1, Task 11 notes (no wire change): `refund.created` is handled beside `charge.refunded`; payments to one invoice are serialised; `PAYMENTS_OFF` and `BAD_SIGNATURE` without Stripe.

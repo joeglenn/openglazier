@@ -67,6 +67,6 @@ describe('dashboard', () => {
     await screen.findByRole('region', { name: 'Tasks due' });
     const names = cardNames();
     expect(names).not.toContain('Quotes to follow up');
-    expect(names.slice(-2)).toEqual(['Tasks due', 'Overdue invoices']);
+    expect(names.slice(-3)).toEqual(['Tasks due', 'Overdue invoices', 'Low stock']);
   });
 });

@@ -109,6 +109,7 @@ describe('dashboard', () => {
         'ready-to-invoice',
         'overdue-invoices',
         'tasks-due',
+        'low-stock',
       ],
       hidden: [],
     });
@@ -125,6 +126,7 @@ describe('dashboard', () => {
       'install-ready',
       'awaiting-delivery',
       'ready-to-invoice',
+      'low-stock',
     ]);
     const bad = await api.raw('PUT', '/api/settings/dashboard', { order: ['weather'], hidden: [] });
     expect(bad.statusCode).toBe(400);
@@ -135,6 +137,6 @@ describe('dashboard', () => {
       data: { dashboard: { order: ['retired-card', 'tasks-due'], hidden: ['retired-card'] } },
     });
     const s = await api.get<DashboardSettings>('/api/settings/dashboard');
-    expect([s.order[0], s.order.length, s.hidden]).toEqual(['tasks-due', 7, []]);
+    expect([s.order[0], s.order.length, s.hidden]).toEqual(['tasks-due', 8, []]);
   });
 });

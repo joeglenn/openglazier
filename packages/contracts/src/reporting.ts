@@ -13,6 +13,8 @@ export const DASHBOARD_CARDS = [
   'ready-to-invoice',
   'overdue-invoices',
   'tasks-due',
+  // Appended, so saved orders keep theirs.
+  'low-stock',
 ] as const;
 export const DashboardCardIdSchema = z.enum(DASHBOARD_CARDS);
 
@@ -23,7 +25,7 @@ export const DashboardSettingsSchema = z.object({
 });
 
 export const DashboardItemSchema = z.object({
-  kind: z.enum(['job', 'quote', 'po', 'task']),
+  kind: z.enum(['job', 'quote', 'po', 'task', 'hardware']),
   id: z.uuid(),
   label: z.string(),
   sub: z.string(),

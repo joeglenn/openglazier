@@ -145,6 +145,7 @@ const TITLES: Record<DashboardCardId, string> = {
   'ready-to-invoice': 'Ready to invoice',
   'overdue-invoices': 'Overdue invoices',
   'tasks-due': 'Tasks due',
+  'low-stock': 'Low stock',
 };
 const settingsOf = (db: WorkDb) => db.dashboard ?? { order: [...DASHBOARD_CARDS], hidden: [] };
 
@@ -181,6 +182,9 @@ function cardItems(db: WorkDb, id: DashboardCardId): DashboardItem[] {
           since: q.sentAt,
           href: `/quotes/${q.id}`,
         }));
+    // TODO(Task 10)
+    case 'low-stock':
+      return [];
     case 'install-ready':
       return jobsIn('AWAITING_INSTALL');
     case 'awaiting-delivery':

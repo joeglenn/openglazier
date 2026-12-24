@@ -21,6 +21,7 @@ const LABEL: Readonly<Record<DashboardCardId, string>> = {
   'ready-to-invoice': 'Ready to invoice',
   'overdue-invoices': 'Overdue invoices',
   'tasks-due': 'Tasks due',
+  'low-stock': 'Low stock',
 };
 const EMPTY: Partial<Record<DashboardCardId, string>> = {
   'overdue-invoices': 'Invoices arrive in a later phase.',
@@ -31,6 +32,7 @@ const SINCE: Readonly<Record<DashboardItem['kind'], string>> = {
   quote: 'sent',
   po: 'expected',
   task: 'due',
+  hardware: '', // TODO(Task 12)
 };
 const sinceText = (i: DashboardItem, s: string) =>
   `${SINCE[i.kind]} ${s.length === 10 ? s : day(s)}`;

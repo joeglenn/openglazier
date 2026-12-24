@@ -22,6 +22,7 @@ const TITLES: Record<DashboardCardId, string> = {
   'ready-to-invoice': 'Ready to invoice',
   'overdue-invoices': 'Overdue invoices',
   'tasks-due': 'Tasks due',
+  'low-stock': 'Low stock',
 };
 const MAX_ITEMS = 20;
 
@@ -159,7 +160,8 @@ export function createDashboardService({
           sub: jobNumbers.get(x.jobId) ?? '',
           since: x.dueOn,
           href: `/jobs/${x.jobId}`,
-        })),
+        })), // TODO(Task 9)
+        'low-stock': [],
       };
       const groups = new Map<string, number>();
       for (const p of pos) groups.set(p.supplierName, (groups.get(p.supplierName) ?? 0) + 1);

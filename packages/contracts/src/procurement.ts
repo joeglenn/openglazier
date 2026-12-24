@@ -3,7 +3,7 @@ import { BpSchema, MoneySchema, Name, withRow } from './catalog.js';
 import { ResultHashSchema } from './design.js';
 
 /**
- * Zod mirror of docs/contracts/procurement.md v1.3: purchase orders, lines, receipts, reworks and
+ * Zod mirror of docs/contracts/procurement.md v1.4: purchase orders, lines, receipts, reworks and
  * job costing. Routes are relative to `/api`.
  */
 
@@ -40,6 +40,8 @@ export const PoLineInputSchema = z.object({
   qty: z.int().min(1).max(10_000),
   unitCost: MoneySchema,
   jobItemId: Id.nullable().default(null),
+  /** Hardware lines only: a catalogue SKU, so receiving adds to its stock. Omitted = keep the line's SKU. */
+  sku: z.string().min(1).max(100).nullable().optional(),
 });
 /** Line writes carry the PO's `version`. */
 export const PoLineWriteSchema = PoLineInputSchema.extend({ version: Version });
@@ -142,6 +144,17 @@ export const JobCostingSchema = z.object({
   labour: z.object({ minutes: z.int().nonnegative(), cost: MoneySchema }),
 });
 
+export const StockUseSchema = z.object({
+  hardwareItemId: Id,
+  /** Positive takes from stock for this job; negative puts unused items back. */
+  qty: z
+    .int()
+    .min(-10_000)
+    .max(10_000)
+    .refine((n) => n !== 0, 'Not zero'),
+});
+
+export type StockUse = z.infer<typeof StockUseSchema>;
 export type PoStatus = z.infer<typeof PoStatusSchema>;
 export type PoLineKind = z.infer<typeof PoLineKindSchema>;
 export type ReworkFault = z.infer<typeof ReworkFaultSchema>;

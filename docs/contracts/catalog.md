@@ -1,4 +1,4 @@
-# Catalogue and price-sheet import API contract (v1.3)
+# Catalogue and price-sheet import API contract (v1.4)
 
 Owner: the catalog branch (Phase 2, Tasks 8–11). Zod schemas: `packages/contracts/src/catalog.ts`. Every route is under `/api` and is authenticated: the shared rules and errors of [`auth-setup.md`](auth-setup.md) v1.3 apply (`409 SETUP_REQUIRED`, `401 UNAUTHENTICATED`, `403 CSRF_FAILED`, `400 VALIDATION_FAILED` with `errors[].path`). Errors are `application/problem+json`.
 
@@ -15,13 +15,13 @@ Each resource has the same four routes. `PUT` sends the `version` it read; a sta
 | `PUT /catalog/<res>/:id`    | `Input & {version}` | `200 Dto` · `404 NOT_FOUND` · `409 CONFLICT` (stale version, or unique clash) |
 | `DELETE /catalog/<res>/:id` |                     | `204` · `404 NOT_FOUND` · `409 CONFLICT` (still referenced)                   |
 
-| `<res>`          | Input schema         | Unique                                        | Notes                                                                   |
-| ---------------- | -------------------- | --------------------------------------------- | ----------------------------------------------------------------------- |
-| `suppliers`      | `SupplierInput`      | `name`                                        | `kind`: `glass` · `hardware` · `both`                                   |
-| `glass-products` | `GlassProductInput`  | `supplierId` + `glassType` + `thicknessTicks` | `thicknessTicks` is a positive integer; `glassType` a slug (`low-iron`) |
-| `hardware`       | `HardwareItemInput`  | `sku`                                         | `geometry` is JSON, checked by the design rules from Phase 3            |
-| `cutouts`        | `CutoutDefInput`     | `name`                                        | `shape` is JSON                                                         |
-| `styles`         | `HardwareStyleInput` | `name`                                        | `mapping` is JSON                                                       |
+| `<res>`          | Input schema         | Unique                                        | Notes                                                                                                                                                                                    |
+| ---------------- | -------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `suppliers`      | `SupplierInput`      | `name`                                        | `kind`: `glass` · `hardware` · `both`                                                                                                                                                    |
+| `glass-products` | `GlassProductInput`  | `supplierId` + `glassType` + `thicknessTicks` | `thicknessTicks` is a positive integer; `glassType` a slug (`low-iron`)                                                                                                                  |
+| `hardware`       | `HardwareItemInput`  | `sku`                                         | `geometry` is JSON, checked by the design rules from Phase 3. `onHand` also changes through PO receiving and "Use from stock" ([procurement.md](./procurement.md)), which bump `version` |
+| `cutouts`        | `CutoutDefInput`     | `name`                                        | `shape` is JSON                                                                                                                                                                          |
+| `styles`         | `HardwareStyleInput` | `name`                                        | `mapping` is JSON                                                                                                                                                                        |
 
 Tax codes (I11) live under settings, with the same four routes (`DELETE` answers `409` once documents use the code; deactivate it instead):
 
@@ -132,4 +132,5 @@ Parsing is inline in the request (in the CPU pool, so the event loop stays free)
 - v1 (2026-12-23): first version.
 - v1.1 (2026-12-23): item categories.
 - v1.2 (2026-12-23): profile `matrix` layout, `notAvailable`, `per_linin`, `pricePattern`, positional `#n` columns, table `priceUnit`, `pdfRowTolerancePt`, `pdfSpanColumns`; band and family keys; commit `effectiveFrom`.
+- v1.4 (Phase 11): `onHand` also moves with receiving and stock use, which bump the item's `version`, so a form opened before them gets `409 CONFLICT`.
 - v1.3 (2026-12-23): `POST /catalog/price-books/:id/retire` and `/restore`; SAMPLE suppliers (`SAMPLE – ` names) lose every key a real book prices.

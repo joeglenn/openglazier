@@ -88,6 +88,7 @@ describe('phase 6 contracts', () => {
       'awaiting-delivery',
       'ready-to-invoice',
       'overdue-invoices',
+      'low-stock',
     ]);
   });
 

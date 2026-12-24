@@ -1,4 +1,4 @@
-# Reporting API contract (v1.1): the dashboard and the reports
+# Reporting API contract (v1.2): the dashboard and the reports
 
 Owner: the reporting context (`apps/api/src/modules/reporting`, Phase 6 Task 8; reports Phase 10). Zod mirror: `packages/contracts/src/reporting.ts`. Every route is under `/api`, needs a session and, on non-GET, the `x-csrf-token` header, and can return the common errors in [auth-setup.md](./auth-setup.md#errors-every-authenticated-route-can-return-v13). Errors are `application/problem+json`.
 
@@ -6,9 +6,9 @@ Owner: the reporting context (`apps/api/src/modules/reporting`, Phase 6 Task 8; 
 
 | Schema              | Fields                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DashboardCardId`   | `quotes-follow-up`, `install-ready`, `awaiting-delivery`, `overdue-pos`, `ready-to-invoice`, `overdue-invoices`, `tasks-due`                                                                                                                                                                                                                               |
+| `DashboardCardId`   | `quotes-follow-up`, `install-ready`, `awaiting-delivery`, `overdue-pos`, `ready-to-invoice`, `overdue-invoices`, `tasks-due`, `low-stock`                                                                                                                                                                                                                  |
 | `DashboardSettings` | `order: DashboardCardId[]` (duplicates dropped, missing cards appended, so it is always a permutation), `hidden: DashboardCardId[]`. Stored in `instance_settings.dashboard`; the default is every card in the order above, none hidden.                                                                                                                   |
-| `Dashboard`         | `cards: { id, title, count, items: { kind: job \| quote \| po \| task, id, label, sub, since: string \| null, href }[] (≤ 20), groups?: { label, count }[] }[]`, in `order` without the hidden cards. `groups` only on `overdue-pos` (by supplier). `since` is a timestamp, or a `YYYY-MM-DD` date for due and expected dates.                             |
+| `Dashboard`         | `cards: { id, title, count, items: { kind: job \| quote \| po \| task \| hardware, id, label, sub, since: string \| null, href }[] (≤ 20), groups?: { label, count }[] }[]`, in `order` without the hidden cards. `groups` only on `overdue-pos` (by supplier). `since` is a timestamp, or a `YYYY-MM-DD` date for due and expected dates.                 |
 | `ReportPeriod`      | `from`, `to`: company-local `YYYY-MM-DD` dates, `from ≤ to`, at most 1,096 days. Errors name `to` (a malformed date names its own field).                                                                                                                                                                                                                  |
 | `JobReportQuery`    | `ReportPeriod` + `dateBy: accepted \| installed \| invoiced \| paid` (default `accepted`): the `v_job_progress` milestone that must fall in the period.                                                                                                                                                                                                    |
 | `CashFlowQuery`     | `asOf?: date` (default the company's today), `weeks?: 1–26` (default 13).                                                                                                                                                                                                                                                                                  |
@@ -24,6 +24,8 @@ Owner: the reporting context (`apps/api/src/modules/reporting`, Phase 6 Task 8; 
 | `CustomerReport`    | `customers: { customerId, name, type, jobs, invoicedJobs, kind: repeat \| one-off \| prospect, firstJobOn, lastJobOn, lifetimeValue, invoiced, paid, balance, overdue, paidInvoices, paidOnTime, onTimeBp, medianDaysToPay }[]` (by name), `summary: { repeat, oneOff, prospects }`.                                                                       |
 | `SupplierReport`    | `suppliers: { supplierId, name, kind, leadDays, pos, received, open, overdueOpen, onTime, onTimeBp, medianLeadDays, ordered, receivedCost, variance, reworks: { supplier, me, site_condition } }[]` (by name).                                                                                                                                             |
 | `VisitReport`       | `visits: { visitId, jobId, jobNumber, kind, startsOn, crew, bookedMinutes, loggedMinutes, varianceMinutes, reschedules }[]` (by start), `totals: { visits, bookedMinutes, loggedMinutes, varianceMinutes, reschedules, rescheduledVisits }`.                                                                                                               |
+
+**`low-stock`** ("Low stock"): hardware items with a `reorder_point` and `on_hand <= reorder_point` (negative counts too), fewest-above-reorder first, then by SKU. Item `kind: hardware`, `label` `<sku> · <name>`, `sub` `On hand <n> · reorder at <m>`, `since: null`.
 
 ## Rules (reports)
 
@@ -61,3 +63,4 @@ Owner: the reporting context (`apps/api/src/modules/reporting`, Phase 6 Task 8; 
 
 - v1 (Phase 6): first version.
 - v1.1 (Phase 10): the six reports; CSV export is client-side through `toCsv` (`packages/contracts`).
+- v1.2 (Phase 11): card `low-stock`, item `kind: hardware` (appended, so a saved order gains it last).
