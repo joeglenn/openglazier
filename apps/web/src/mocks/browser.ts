@@ -13,6 +13,7 @@ import { fieldHandlers } from './field-handlers.js';
 import { billingHandlers } from './billing-handlers.js';
 import { commsHandlers } from './comms-handlers.js';
 import { reportingHandlers } from './reporting-handlers.js';
+import { opsHandlers } from './ops-handlers.js';
 import { handlers } from './handlers.js';
 
 export async function startMockWorker(): Promise<void> {
@@ -30,6 +31,7 @@ export async function startMockWorker(): Promise<void> {
     ...billingHandlers,
     ...commsHandlers,
     ...reportingHandlers,
+    ...opsHandlers,
     ...diaryHandlers,
     ...handlers,
   ).start({

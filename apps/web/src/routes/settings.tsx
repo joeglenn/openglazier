@@ -59,6 +59,14 @@ const TABS = {
       })),
     ),
   },
+  backups: {
+    label: 'Backups',
+    panel: lazy(() =>
+      import('../features/settings/BackupsSettings.js').then((m) => ({
+        default: m.BackupsSettingsPanel,
+      })),
+    ),
+  },
 } as const;
 export type SettingsTab = keyof typeof TABS;
 

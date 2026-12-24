@@ -1256,6 +1256,12 @@ it('Back up now → POST, then the started message; a 409 shows the problem deta
 - [ ] **Step 4: Run** the tests, the gate and `pnpm --filter @openglazier/web build` (the initial-bundle assertion still holds). Expected: PASS.
 - [ ] **Step 5: Commit:** `git add apps/web && git commit -m "feat(web): Settings → Backups status and Back up now (Task 9)"`
 
+**Deviations (as built):**
+
+- The query and the POST live in `BackupsSettings.tsx` (two calls; no separate `api.ts`).
+- The image hint is both the disabled button's native `title` and a visible line under it: a `title` never shows on a phone.
+- The "Offsite repository" row appears only when one is set. The mock starts as the image goes live (local dumps, offsite not set up); tests set `mockBackups.status`.
+
 ---
 
 ## Lane C: proof and delivery
