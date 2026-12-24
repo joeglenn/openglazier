@@ -67,7 +67,7 @@ function harness(o: { sms?: boolean; jobs?: JobQueue } = {}) {
     clock: () => new Date(),
     log: silent,
   };
-  return { mail, sms, jobs, send: createSendHandlers(deps) };
+  return { mail, sms, jobs, deps, send: createSendHandlers(deps) };
 }
 
 let n = 0;
@@ -243,6 +243,22 @@ describe('send handlers', () => {
     );
     expect((await diary(job.id)).map((e) => [e.body, e.pinned])).toEqual([
       ['Not emailed: Jo Smith has no email address (invoice.issued)', true],
+    ]);
+  });
+
+  it('SMTP_URL unset (the log transport): nothing is sent, the message is skipped with the reason and the diary is pinned', async () => {
+    const { job, inv } = await issuedInvoice();
+    const h = harness();
+    const logged = { ...h.mail, kind: 'log' as const };
+    const send = createSendHandlers({ ...h.deps, mail: logged });
+    await send.email({ template: 'invoice.issued', invoiceId: inv.id }, ctx());
+    expect(h.mail.sent).toEqual([]);
+    expect(await db.prisma.message.findFirst({ where: { jobId: job.id } })).toMatchObject({
+      status: 'skipped',
+      error: 'Email is not set up: SMTP_URL is not set',
+    });
+    expect((await diary(job.id)).map((e) => [e.body, e.pinned])).toEqual([
+      ['Not emailed: email is not set up, SMTP_URL is not set (invoice.issued)', true],
     ]);
   });
 

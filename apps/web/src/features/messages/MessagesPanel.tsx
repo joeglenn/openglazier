@@ -76,6 +76,12 @@ function Composer({ jobId }: { jobId: string }) {
             { value: 'sms', label: i?.sms ? 'Text' : 'Text (not set up)', disabled: !i?.sms },
           ]}
         />
+        {channel === 'email' && i?.mail === 'log' && (
+          <Alert color="yellow">
+            Email is not set up, so nothing is sent: messages are only recorded (Settings →
+            Messages).
+          </Alert>
+        )}
         {channel === 'email' && (
           <TextInput
             label="Subject"

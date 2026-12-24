@@ -404,27 +404,31 @@ export function createSendHandlers(deps: SendDeps): {
       body: out.text,
       queueJobId,
     };
-    const save = async (tx: Tx, status: 'queued' | 'skipped') => {
+    const save = async (tx: Tx, status: 'queued' | 'skipped', error: string | null = null) => {
       if (prior !== null) {
-        await tx.message.update({ where: { id: prior.id }, data: { ...row, status } });
+        await tx.message.update({ where: { id: prior.id }, data: { ...row, status, error } });
         return prior.id;
       }
       if (out.smsTwin) await jobs.send(tx, 'sms.send', data);
-      return (await tx.message.create({ data: { ...row, status } })).id;
+      return (await tx.message.create({ data: { ...row, status, error } })).id;
     };
 
-    if (out.to === null) {
+    // Never record a message as sent when nothing left the box (spec §5.5).
+    const unset = channel === 'email' && mail.kind === 'log';
+    if (out.to === null || unset) {
+      const what = channel === 'email' ? 'emailed' : 'texted';
+      const addr = channel === 'email' ? 'email address' : 'mobile number';
+      const [error, note] =
+        out.to === null
+          ? [null, `Not ${what}: ${out.toName} has no ${addr} (${data.template})`]
+          : [
+              'Email is not set up: SMTP_URL is not set',
+              `Not emailed: email is not set up, SMTP_URL is not set (${data.template})`,
+            ];
       await prisma.$transaction(async (tx) => {
-        await save(tx, 'skipped');
+        await save(tx, 'skipped', error);
         if (out.jobId !== null) {
-          const what = channel === 'email' ? 'emailed' : 'texted';
-          const addr = channel === 'email' ? 'email address' : 'mobile number';
-          await addEntry(tx, {
-            jobId: out.jobId,
-            kind: channel,
-            body: `Not ${what}: ${out.toName} has no ${addr} (${data.template})`,
-            pinned: true,
-          });
+          await addEntry(tx, { jobId: out.jobId, kind: channel, body: note, pinned: true });
         }
       });
       return;

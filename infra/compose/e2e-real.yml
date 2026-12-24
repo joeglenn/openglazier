@@ -24,11 +24,17 @@ services:
       STORAGE_FS_ROOT: /tmp/storage
       APP_ENCRYPTION_KEY: ${OG_E2E_KEY:?}
       PRISMA_HIDE_UPDATE_MESSAGE: '1'
-    command: sh -c 'export CHROMIUM_PATH=$$(ls /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1) && ./node_modules/.bin/prisma migrate deploy && exec node dist/main.js'
+      # Real SMTP into Mailpit; OG_NO_SMTP=1 boots the same instance with no SMTP_URL at all.
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: OpenGlazier Test <billing@example.com>
+      OG_NO_SMTP: ${OG_NO_SMTP:-}
+    command: sh -c 'export CHROMIUM_PATH=$$(ls /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1) && if [ "$$OG_NO_SMTP" = 1 ]; then unset SMTP_URL MAIL_FROM; fi && ./node_modules/.bin/prisma migrate deploy && exec node dist/main.js'
     # Docker's default seccomp profile refuses the user namespace Chromium's sandbox needs.
     # TEST ONLY: unconfined keeps the sandbox on without CAP_SYS_ADMIN or --no-sandbox.
     security_opt: [seccomp=unconfined]
-    depends_on: { postgres: { condition: service_healthy } }
+    depends_on:
+      postgres: { condition: service_healthy }
+      mailpit: { condition: service_started }
     healthcheck:
       test:
         [
@@ -39,6 +45,11 @@ services:
         ]
       interval: 1s
       retries: 60
+
+  # Catches the app's real SMTP; its API (:8025) is how phase9.spec.ts reads what was sent.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    tmpfs: [/data]
 
   caddy:
     image: caddy:2.10-alpine
@@ -65,5 +76,11 @@ services:
       CI: ${CI:-}
       OG_SHOTS: ${OG_SHOTS:?}
       OG_SETUP_TOKEN: ${OG_SETUP_TOKEN:-}
+      OG_NO_SMTP: ${OG_NO_SMTP:-}
       E2E_BASE_URL: http://openglazier
+      E2E_MAILPIT_URL: http://mailpit:8025
+      # phase9.spec.ts runs `openglazier sweep-reminders` (apps/api/dist/cli.js) against the instance.
+      DATABASE_URL: postgresql://og:og@postgres:5432/og
+      STORAGE_FS_ROOT: /tmp/storage
+      APP_ENCRYPTION_KEY: ${OG_E2E_KEY:?}
     command: ./node_modules/.bin/playwright test -c playwright.real.config.ts

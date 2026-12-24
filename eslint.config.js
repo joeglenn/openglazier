@@ -23,4 +23,20 @@ export default [
       ],
     },
   },
+  {
+    // The owner reaches the app over plain HTTP on the LAN before a domain is set: not a secure
+    // context, so crypto.randomUUID is undefined there (the e2e-real stack is plain HTTP too).
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/**/*.test.{ts,tsx}', 'apps/web/src/test/**', 'apps/web/src/mocks/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'crypto',
+          property: 'randomUUID',
+          message: 'Use uuid() from features/field/uuid.ts: it works outside secure contexts.',
+        },
+      ],
+    },
+  },
 ];

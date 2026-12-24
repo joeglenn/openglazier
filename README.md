@@ -18,7 +18,7 @@ send quotes the customer accepts online, order the glass, and run the job — on
 </div>
 
 > [!WARNING]
-> **Early development — not ready for real jobs yet.** Phases 0–8 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone); invoicing/payments, reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
+> **Early development — not ready for real jobs yet.** Phases 0–9 of the [roadmap](docs/roadmap.md) are built and tested (the field app is not yet checked on a real phone, and **card payments have never run against Stripe**: no Stripe keys exist yet, so they are tested only against a fake gateway); reporting and the accountant export are still to come. All hardware ratings, gaps and sample prices in the repo are **SYNTHETIC** placeholders.
 
 ---
 
@@ -76,7 +76,7 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 ### Scheduling
 
 - ✅ Day, week and month calendar of work-order visits with crew lanes; drag to book or move (keyboard and touch through a dialog), blocked time, double-booking and travel-time warnings (OpenRouteService, or a straight-line estimate without a key).
-- ✅ Customers confirm or ask for another time from a private **appointment link**; a reminder is queued for the day before and dropped if the visit moves (emails are logged until sending arrives with invoicing).
+- ✅ Customers confirm or ask for another time from a private **appointment link**; a reminder is queued for the day before and dropped if the visit moves (emailed, or texted with Twilio).
 - ✅ A private **iCal feed** for your phone's calendar, revocable by regenerating it, and a daily **run sheet** PDF.
 
 ### 📱 Field app (phones, offline)
@@ -86,9 +86,18 @@ Every designer gives a front elevation and plan drawing, per-panel shop drawings
 - ✅ **Works with no signal:** changes queue on the phone, survive a reload, and sync **exactly once** when it reconnects (idempotency keys; background sync on Android).
 - ✅ Crew phones pair by a single-use link and see only their own visits, with no prices; the owner can revoke a phone at any time. Labour time shows in job costing.
 
+### 💵 Invoicing, payments and messages
+
+- ✅ Deposit, progress and final invoices from the accepted quote, each with its own GST, so they add up to the quote to the cent; **issued invoices are locked** (database trigger) and corrections are credit notes. Invoice, credit-note and receipt PDFs.
+- ✅ Manual payments (cash, cheque, e-transfer) with receipts emailed automatically, refunds, receivables **aging**, credit-limit warnings, and job statuses that follow (invoiced → paid / overdue).
+- ✅ A private **invoice link** for the customer with the job's before/after photos.
+- 🚧 **Card payments through Stripe** (optional Canadian-rules credit-card surcharge, off by default) are built but **untested against Stripe**: there are no Stripe keys yet, so only a fake gateway and locally signed webhooks have exercised them. Without keys the invoice page says online card payment isn't available.
+- ✅ Real email through any SMTP provider (tested against a local SMTP catcher): quotes, invoices, receipts, reminders and appointments, each logged on the job; failures are pinned in the diary, and with no SMTP set up nothing is sent and the app says so. Optional Twilio SMS and "On my way" texts.
+- ✅ Quote follow-ups and payment reminders from one sweep that sends each reminder **once**, even after a database restore; customers can opt out.
+
 ### 🚧 Still to come
 
-Invoicing, Stripe payments, email and reminders · reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
+Reporting · accountant export (GST summary, sales, payments, aging) and stock · single-image deploy.
 
 ## Screenshots
 

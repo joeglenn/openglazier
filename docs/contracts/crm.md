@@ -49,6 +49,5 @@ Constants: `ENQUIRY_MAX_PHOTOS = 5`, `UPLOAD_MAX_BYTES = 25 MiB`.
 ## Changelog
 
 - v1 (2026-12-23): first version.
-- v1.2 (Phase 9 Task 12): `CustomerDetail` gains `openBalance` and `creditLimitExceeded` (from billing's open balances).
 - v1.1 (2026-12-23): enquiry photos are capped at 10 MiB each and 30 MiB together (`413 REQUEST_REJECTED`), because the public form buffers them.
-- v1.2 (Phase 9 Task 7): `CustomerInput.remindersOptOut`.
+- v1.2 (Phase 9): `CustomerInput.remindersOptOut` (Task 7); `CustomerDetail` gains `openBalance` and `creditLimitExceeded` from billing's open balances (Task 12).

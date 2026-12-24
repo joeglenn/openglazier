@@ -17,6 +17,7 @@ import { useRef, useState } from 'react';
 import { ApiError, errorMessage } from '../../api/client.js';
 import { companyQuery } from '../../api/endpoints.js';
 import { formatMoney } from '../catalog/format.js';
+import { uuid } from '../field/uuid.js';
 import { billingApi, invalidateBilling, type ManualPaymentBody } from './api.js';
 
 /** "$1,234.50" → "1,234.50", the form a money field is typed in. */
@@ -42,7 +43,7 @@ export function PaymentDialog({ invoice, onClose }: { invoice: Invoice; onClose:
   const queryClient = useQueryClient();
   const { data: company } = useQuery(companyQuery);
   // One key per dialog: a resubmit after a lost answer is a replay, never a second payment.
-  const [key] = useState(() => crypto.randomUUID());
+  const [key] = useState(uuid);
   const [method, setMethod] = useState<ManualPaymentBody['method']>('cash');
   const [amount, setAmount] = useState(plain(invoice.balance));
   const today = company ? zonedParts(new Date(), company.timezone).date : '';

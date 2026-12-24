@@ -72,7 +72,7 @@ describe('billing and message settings, job messages, on my way', () => {
     expect(loadWork().templates).toEqual([]);
   });
 
-  it('the composer sends an email and the message appears as queued; SMS is disabled when not configured', async () => {
+  it('the composer sends an email and the message appears as queued; SMS is disabled and missing SMTP is said when not configured', async () => {
     const { job } = await acceptedJob();
     renderApp(`/jobs/${job.id}`);
     const user = userEvent.setup();
@@ -80,6 +80,8 @@ describe('billing and message settings, job messages, on my way', () => {
     await waitFor(() => {
       expect(within(panel).getByRole('radio', { name: 'Text (not set up)' })).toBeDisabled();
     });
+    // The mock's mail is the log transport (no SMTP_URL): the composer says nothing is sent.
+    expect(within(panel).getByText(/Email is not set up, so nothing is sent/)).toBeInTheDocument();
     await user.type(within(panel).getByLabelText('Message'), 'We will install on Wednesday.');
     await user.click(within(panel).getByRole('button', { name: 'Send' }));
     expect(await within(panel).findByText('Required')).toBeInTheDocument();

@@ -15,6 +15,7 @@ import {
   type DbTestApp,
   type RecordingJobQueue,
 } from '../../test-app.js';
+import { runCli } from '../../cli.js';
 import { inSendingHours, sweepReminders } from './reminders.js';
 import { createSendHandlers } from './send.js';
 
@@ -237,5 +238,18 @@ describe('reminder sweep', () => {
     const later = await invoiceDue('2027-03-01');
     expect((await sweep(at('2027-03-02', '12:00'), later.id)).sent).toEqual([]);
     await api.put('/api/settings/reminders', REMINDERS_DEFAULTS);
+  });
+
+  it('`openglazier sweep-reminders` runs one sweep now and says how many documents it queued', async () => {
+    const out: string[] = [];
+    const io = {
+      prisma: db.prisma,
+      clock: () => new Date(),
+      print: (l: string) => out.push(l),
+      readStdin: () => Promise.resolve(''),
+    };
+    expect(await runCli(['sweep-reminders'], { ...io, sweep: () => Promise.resolve(2) })).toBe(0);
+    expect(out).toEqual(['Queued reminders for 2 document(s).']);
+    expect(await runCli(['sweep-reminders'], io)).toBe(2); // no sweep wired: usage
   });
 });
