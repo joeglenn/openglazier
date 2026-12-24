@@ -8,6 +8,7 @@ export * from './diary.js';
 export * from './flat-glass.js';
 export * from './procurement.js';
 export * from './reporting.js';
+export * from './reporting-fixture.js';
 export * from './zoned.js';
 export * from './conflicts.js';
 export * from './scheduling.js';
